@@ -14,12 +14,13 @@ const (
 	ActionStart   Action = "Start"
 	ActionStop    Action = "Stop"
 	ActionRestart Action = "Restart"
+	ActionDelete  Action = "Delete"
 )
 
 // verb returns the limactl subcommand of an action.
 func (a Action) verb() (string, bool) {
 	switch a {
-	case ActionStart, ActionStop, ActionRestart:
+	case ActionStart, ActionStop, ActionRestart, ActionDelete:
 		return strings.ToLower(string(a)), true
 	default:
 		return "", false

@@ -236,8 +236,15 @@ func TestIntegrationInstance(t *testing.T) {
 		t.Errorf("messages = %q, want the protection refusal", messages)
 	}
 
+	client := Client{Runner: runner}
+	if _, err := client.Do(context.Background(), ActionDelete, name); !errors.As(err, &exitErr) {
+		t.Errorf("Do(Delete) of a protected instance: error = %v", err)
+	}
+
 	mustRun(t, runner, "unprotect", "--", name)
-	mustRun(t, runner, "delete", "--", name)
+	if _, err := client.Do(context.Background(), ActionDelete, name); err != nil {
+		t.Errorf("Do(Delete) error = %v", err)
+	}
 	if got := listInstances(t, runner); len(got) != 0 {
 		t.Errorf("instances = %d after delete, want none", len(got))
 	}
