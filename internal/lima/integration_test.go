@@ -199,8 +199,9 @@ func TestIntegrationInstance(t *testing.T) {
 	}
 
 	var exitErr *ExitError
-	if _, err := run(t, runner, "stop", "--", name); !errors.As(err, &exitErr) {
-		t.Errorf("stop of a stopped instance: error = %v, want a failure", err)
+	diagnostic, err := Client{Runner: runner}.Do(context.Background(), ActionStop, name)
+	if !errors.As(err, &exitErr) || diagnostic.ExitCode == 0 || len(diagnostic.Messages) == 0 {
+		t.Errorf("stop of a stopped instance: error = %v, diagnostic = %+v, want a failure", err, diagnostic)
 	}
 
 	mustRun(t, runner, "protect", "--", name)
