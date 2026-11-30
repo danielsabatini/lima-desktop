@@ -1,0 +1,343 @@
+package inventory
+
+import (
+	"context"
+	"errors"
+	"slices"
+	"strings"
+	"sync"
+	"time"
+
+	"lima-desktop/internal/environment"
+	"lima-desktop/internal/lima"
+)
+
+const (
+	// confirmationWindow is how long the expected state is awaited after limactl
+	// succeeds, and confirmationPause is the wait between two listings.
+	confirmationWindow = 10 * time.Second
+	confirmationPause  = time.Second
+	// Above these durations the interface warns that an operation is slow. The
+	// operation is never failed because of time.
+	slowStartThreshold = 3 * time.Minute
+	slowStopThreshold  = time.Minute
+	// OutcomeUnconfirmed is an operation that ended without the expected state.
+	OutcomeUnconfirmed Outcome = "Unconfirmed"
+)
+
+// ErrOperationInProgress reports a second operation on the same instance.
+var ErrOperationInProgress = errors.New("another operation is in progress for this instance")
+
+// State is the phase of an operation. It belongs to the application and is never
+// the state of the instance, which only Lima reports.
+type State string
+
+// Possible values of State.
+const (
+	StateRequested   State = "Requested"
+	StateRunning     State = "Running"
+	StateConfirming  State = "Confirming"
+	StateSucceeded   State = "Succeeded"
+	StateFailed      State = "Failed"
+	StateUnconfirmed State = "Unconfirmed"
+	StateDiscarded   State = "Discarded"
+)
+
+// OperationResult is how an operation ended.
+type OperationResult struct {
+	Outcome Outcome
+	// Context, Cause, Retryable and SuggestedAction describe a failure.
+	Context         string
+	Cause           string
+	Retryable       bool
+	SuggestedAction string
+	// Message summarizes the result.
+	Message    string
+	Diagnostic lima.Diagnostic
+}
+
+// Operation is an action requested by the user on an instance.
+type Operation struct {
+	Action       lima.Action
+	InstanceName string
+	StartedAt    time.Time
+	// FinishedAt is zero while the operation is active.
+	FinishedAt time.Time
+	State      State
+	// Result is nil while the operation is active.
+	Result *OperationResult
+}
+
+// Active reports an operation that has not ended.
+func (o Operation) Active() bool {
+	return o.State == StateRequested || o.State == StateRunning || o.State == StateConfirming
+}
+
+// Elapsed is the duration of the operation, up to now if it is active.
+func (o Operation) Elapsed(now time.Time) time.Duration {
+	if !o.FinishedAt.IsZero() {
+		now = o.FinishedAt
+	}
+	return now.Sub(o.StartedAt)
+}
+
+// SlowThreshold is the duration expected for the action.
+func (o Operation) SlowThreshold() time.Duration {
+	if o.Action == lima.ActionStop {
+		return slowStopThreshold
+	}
+	return slowStartThreshold
+}
+
+// Slow reports an active operation that takes longer than expected.
+func (o Operation) Slow(now time.Time) bool {
+	return o.Active() && o.Elapsed(now) > o.SlowThreshold()
+}
+
+// RunFunc performs an action, normally lima.Client.Do.
+type RunFunc func(ctx context.Context, action lima.Action, name string) (lima.Diagnostic, error)
+
+// Request describes an operation to perform.
+type Request struct {
+	Env    environment.Environment
+	Action lima.Action
+	Name   string
+	List   ListFunc
+	Run    RunFunc
+}
+
+// Tracker runs operations, at most one per instance, and remembers the latest
+// one of each instance. It is safe for concurrent use.
+type Tracker struct {
+	store *Store
+	now   func() time.Time
+	// wait pauses and reports false if ctx ended.
+	wait     func(ctx context.Context, delay time.Duration) bool
+	onChange func(Operation)
+
+	// mu protects operations.
+	mu         sync.Mutex
+	operations map[string]Operation
+}
+
+// NewTracker returns a tracker that records listings in store. onChange is
+// called, from the goroutine of the operation, after each change of state. now,
+// wait and onChange may be nil.
+func NewTracker(
+	store *Store,
+	now func() time.Time,
+	wait func(context.Context, time.Duration) bool,
+	onChange func(Operation),
+) *Tracker {
+	if now == nil {
+		now = time.Now
+	}
+	if wait == nil {
+		wait = sleep
+	}
+	if onChange == nil {
+		onChange = func(Operation) {
+			// The caller does not follow the changes.
+		}
+	}
+	return &Tracker{store: store, now: now, wait: wait, onChange: onChange, operations: map[string]Operation{}}
+}
+
+func sleep(ctx context.Context, delay time.Duration) bool {
+	select {
+	case <-ctx.Done():
+		return false
+	case <-time.After(delay):
+		return true
+	}
+}
+
+// Start reserves the instance for an operation and returns the function that
+// performs it, to be run away from the interface. The function blocks until the
+// operation ends or ctx is cancelled while the result is being confirmed.
+func (t *Tracker) Start(request Request) (execute func(context.Context), err error) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+
+	if t.operations[request.Name].Active() {
+		return nil, ErrOperationInProgress
+	}
+	t.operations[request.Name] = Operation{
+		Action:       request.Action,
+		InstanceName: request.Name,
+		StartedAt:    t.now(),
+		State:        StateRequested,
+	}
+	return func(ctx context.Context) { t.execute(ctx, request) }, nil
+}
+
+func (t *Tracker) execute(ctx context.Context, request Request) {
+	what := strings.ToLower(string(request.Action)) + " instance " + request.Name
+
+	// The action is checked against a new listing right before it runs (FR-026).
+	instance, found, err := t.observe(ctx, request)
+	if err != nil {
+		t.finish(request.Name, StateDiscarded, failure(what, err, lima.Diagnostic{}))
+		return
+	}
+	if !found {
+		t.finish(request.Name, StateDiscarded, failure(what,
+			&lima.Error{Context: what, Cause: "the instance no longer exists"}, lima.Diagnostic{}))
+		return
+	}
+	if check := Check(request.Env, instance, false, request.Action); !check.Allowed {
+		t.finish(request.Name, StateDiscarded, failure(what,
+			&lima.Error{Context: what, Cause: check.Reason}, lima.Diagnostic{}))
+		return
+	}
+
+	t.advance(request.Name, StateRunning)
+	diagnostic, err := request.Run(ctx, request.Action, request.Name)
+	if err != nil {
+		// The observed state is updated after a failure too (FR-030).
+		if latest, ok, listErr := t.observe(ctx, request); listErr == nil && ok {
+			diagnostic = diagnostic.WithInstance(latest)
+		}
+		t.finish(request.Name, StateFailed, failure(what, err, diagnostic))
+		return
+	}
+
+	t.advance(request.Name, StateConfirming)
+	t.confirm(ctx, request, what, diagnostic)
+}
+
+// confirm waits until a listing started after limactl ended shows the expected
+// state. Success is never assumed from the exit code alone.
+func (t *Tracker) confirm(ctx context.Context, request Request, what string, diagnostic lima.Diagnostic) {
+	expected := lima.StateRunning
+	if request.Action == lima.ActionStop {
+		expected = lima.StateStopped
+	}
+
+	deadline := t.now().Add(confirmationWindow)
+	for {
+		instance, found, err := t.observe(ctx, request)
+		if err == nil && found && instance.State == expected {
+			t.finish(request.Name, StateSucceeded, OperationResult{
+				Outcome: OutcomeSucceeded, Context: what, Message: "Succeeded", Diagnostic: diagnostic,
+			})
+			return
+		}
+		if !t.now().Before(deadline) {
+			t.finish(request.Name, StateUnconfirmed, OperationResult{
+				Outcome: OutcomeUnconfirmed, Context: what, Retryable: true,
+				Message: unconfirmedMessage(instance, found, err), Diagnostic: diagnostic.WithInstance(instance),
+			})
+			return
+		}
+		if !t.wait(ctx, confirmationPause) {
+			return
+		}
+	}
+}
+
+func unconfirmedMessage(instance lima.Instance, found bool, err error) string {
+	switch {
+	case err != nil:
+		return "Completed, but the state could not be confirmed"
+	case !found:
+		return "Completed, but Lima no longer reports the instance"
+	default:
+		return "Completed, but Lima reports " + string(instance.State)
+	}
+}
+
+// observe performs a listing, records it and returns the instance of the request.
+func (t *Tracker) observe(ctx context.Context, request Request) (lima.Instance, bool, error) {
+	observation := t.store.Begin()
+	observation.Instances, observation.Err = request.List(ctx)
+	t.store.Apply(observation)
+	if observation.Err != nil {
+		return lima.Instance{}, false, observation.Err
+	}
+	index := slices.IndexFunc(observation.Instances, func(i lima.Instance) bool { return i.Name == request.Name })
+	if index < 0 {
+		return lima.Instance{}, false, nil
+	}
+	return observation.Instances[index], true, nil
+}
+
+// failure describes an error as the result of an operation.
+func failure(what string, err error, diagnostic lima.Diagnostic) OperationResult {
+	result := OperationResult{Outcome: OutcomeFailed, Context: what, Cause: err.Error(), Diagnostic: diagnostic}
+	var structured *lima.Error
+	if errors.As(err, &structured) {
+		result.Cause = structured.Cause
+		result.Retryable = structured.Retryable
+		result.SuggestedAction = structured.SuggestedAction
+	}
+	result.Message = "Could not " + what + ": " + result.Cause
+	return result
+}
+
+func (t *Tracker) advance(name string, state State) {
+	t.update(name, func(operation *Operation) { operation.State = state })
+}
+
+func (t *Tracker) finish(name string, state State, result OperationResult) {
+	t.update(name, func(operation *Operation) {
+		operation.State = state
+		operation.Result = &result
+		operation.FinishedAt = t.now()
+	})
+}
+
+func (t *Tracker) update(name string, change func(*Operation)) {
+	t.mu.Lock()
+	operation := t.operations[name]
+	change(&operation)
+	t.operations[name] = operation
+	t.mu.Unlock()
+
+	// Called without the lock, so that it may use the tracker.
+	t.onChange(operation)
+}
+
+// Operation returns the latest operation of an instance.
+func (t *Tracker) Operation(name string) (Operation, bool) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	operation, ok := t.operations[name]
+	return operation, ok
+}
+
+// Active reports whether the instance has an operation in progress.
+func (t *Tracker) Active(name string) bool {
+	operation, _ := t.Operation(name)
+	return operation.Active()
+}
+
+// ActiveCount is the number of operations in progress.
+func (t *Tracker) ActiveCount() int {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	count := 0
+	for _, operation := range t.operations {
+		if operation.Active() {
+			count++
+		}
+	}
+	return count
+}
+
+// LastFailure returns the most recently finished operation that did not succeed.
+func (t *Tracker) LastFailure() (Operation, bool) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	var last Operation
+	found := false
+	for _, operation := range t.operations {
+		if operation.Active() || operation.State == StateSucceeded {
+			continue
+		}
+		if !found || operation.FinishedAt.After(last.FinishedAt) {
+			last, found = operation, true
+		}
+	}
+	return last, found
+}

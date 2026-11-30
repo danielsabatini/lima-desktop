@@ -1,0 +1,47 @@
+package inventory
+
+import (
+	"slices"
+
+	"lima-desktop/internal/environment"
+	"lima-desktop/internal/lima"
+)
+
+// Availability tells whether an action may be requested and, if not, why.
+type Availability struct {
+	Allowed bool
+	// Reason is shown to the user; it is empty when the action is allowed.
+	Reason string
+}
+
+// eligibleStates returns the observed states in which Lima accepts an action.
+func eligibleStates(action lima.Action) []lima.State {
+	switch action {
+	case lima.ActionStart:
+		// "limactl start" also recovers instances left broken by a crash.
+		return []lima.State{lima.StateStopped, lima.StateBroken}
+	case lima.ActionStop, lima.ActionRestart:
+		return []lima.State{lima.StateRunning}
+	default:
+		return nil
+	}
+}
+
+// Check is the single rule of action availability (FR-025). It is a pure
+// function: active tells whether the instance already has an operation.
+func Check(env environment.Environment, instance lima.Instance, active bool, action lima.Action) Availability {
+	reason := ""
+	switch {
+	case env.Readiness != environment.Ready:
+		reason = "Lima is not ready"
+	case active:
+		reason = "Another operation is in progress for this instance"
+	case lima.ValidateName(instance.Name) != nil:
+		reason = "The instance name is not valid"
+	case instance.RequiresNewerLima(env.LimaVersion):
+		reason = "Requires Lima " + instance.MinimumLimaVersion + " or later"
+	case !slices.Contains(eligibleStates(action), instance.State):
+		reason = "Not available while the instance is " + string(instance.State)
+	}
+	return Availability{Allowed: reason == "", Reason: reason}
+}
