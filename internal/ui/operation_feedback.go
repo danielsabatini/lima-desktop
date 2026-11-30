@@ -25,6 +25,8 @@ func progressLabel(action lima.Action) string {
 		return "Starting…"
 	case lima.ActionStop:
 		return "Stopping…"
+	case lima.ActionDelete:
+		return "Deleting…"
 	default:
 		return "Restarting…"
 	}

@@ -78,6 +78,7 @@ type Window struct {
 	details   *detailsView
 	actions   *actionsPanel
 	feedback  *feedbackPanel
+	notice    *notice
 }
 
 // lister is what the background work needs from a ready environment.
@@ -138,7 +139,11 @@ func newWindow(app fyne.App, services Services, dispatch dispatcher) *Window {
 	// Fyne has no minimum window size; an invisible area enforces one.
 	minimum := canvas.NewRectangle(color.Transparent)
 	minimum.SetMinSize(fyne.NewSize(minimumWidth, minimumHeight))
-	content := container.NewBorder(w.bar.content, nil, nil, nil, views)
+	// The window is laid out again when the notice appears or goes away.
+	var content *fyne.Container
+	w.notice = newNotice(func() { content.Refresh() })
+	top := container.NewVBox(w.bar.content, w.notice.content)
+	content = container.NewBorder(top, nil, nil, nil, views)
 	w.window.SetContent(container.NewStack(minimum, content))
 	w.window.Resize(fyne.NewSize(windowWidth, windowHeight))
 	// Ctrl+R, or Command+R on macOS.
@@ -399,13 +404,17 @@ func (w *Window) rowState(instance lima.Instance) rowState {
 }
 
 // request starts an action chosen by the user, asking for confirmation if it
-// interrupts a running instance.
+// interrupts or deletes an instance.
 func (w *Window) request(action lima.Action, name string, opener fyne.Focusable) {
-	if action == lima.ActionStart {
-		w.perform(action, name)
-		return
+	perform := func() { w.perform(action, name) }
+	switch action {
+	case lima.ActionStart:
+		perform()
+	case lima.ActionDelete:
+		confirmDelete(w.window, name, opener, perform)
+	default:
+		confirmAction(w.window, action, name, opener, perform)
 	}
-	confirmAction(w.window, action, name, opener, func() { w.perform(action, name) })
 }
 
 // perform runs an operation. The tracker checks the action again before running.
@@ -436,7 +445,22 @@ func (w *Window) operationChanged(operation inventory.Operation) {
 			"instance", operation.InstanceName, "state", string(operation.State), "result", result.Message)
 	}
 	if w.ctx.Err() == nil {
-		w.dispatch.onUI(w.render)
+		w.dispatch.onUI(func() { w.showOperation(operation) })
+	}
+}
+
+// showOperation displays a change of an operation. A deleted instance leaves the
+// list, so its success is announced above the content (FR-040).
+func (w *Window) showOperation(operation inventory.Operation) {
+	if operation.Action == lima.ActionDelete && operation.State == inventory.StateSucceeded {
+		w.tracker.Forget(operation.InstanceName)
+		w.notice.show("Instance " + operation.InstanceName + " was deleted")
+	}
+	w.render()
+	// The focus of an instance that no longer exists goes to the list.
+	deleted := operation.Action == lima.ActionDelete && operation.State == inventory.StateSucceeded
+	if deleted && w.listing.selected == "" && w.window.Canvas().Overlays().Top() == nil {
+		w.window.Canvas().Focus(w.listing.widget)
 	}
 }
 

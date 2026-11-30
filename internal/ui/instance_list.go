@@ -124,6 +124,8 @@ type instanceRow struct {
 	alert     *widget.Icon
 	// actions are the quick buttons, in the order of lifecycleActions.
 	actions []*widget.Button
+	// buttons, end and title are laid out again when the buttons change.
+	buttons, end, title *fyne.Container
 }
 
 func newInstanceRow() *instanceRow {
@@ -142,21 +144,21 @@ func newInstanceRow() *instanceRow {
 	for _, action := range lifecycleActions {
 		row.actions = append(row.actions, widget.NewButton(string(action), nil))
 	}
+	row.buttons = container.NewHBox()
+	for _, button := range row.actions {
+		row.buttons.Add(button)
+	}
+	row.end = container.NewHBox(row.alert, row.status, row.buttons)
+	row.title = container.NewBorder(nil, nil, nil, row.end, row.name)
 	row.ExtendBaseWidget(row)
 	return row
 }
 
 // CreateRenderer builds the visual content of the row.
 func (r *instanceRow) CreateRenderer() fyne.WidgetRenderer {
-	buttons := container.NewHBox()
-	for _, button := range r.actions {
-		buttons.Add(button)
-	}
-	end := container.NewHBox(r.alert, r.status, buttons)
-	title := container.NewBorder(nil, nil, nil, end, r.name)
 	// Each label has its own padding, so the lines overlap it to stay close.
 	text := container.New(layout.NewCustomPaddedVBoxLayout(-theme.InnerPadding()),
-		title, r.machine, r.resources)
+		r.title, r.machine, r.resources)
 	content := container.NewBorder(nil, nil, container.NewCenter(r.icon), nil, text)
 	// The padding keeps the buttons away from the divider.
 	return widget.NewSimpleRenderer(container.NewPadded(content))
@@ -186,6 +188,11 @@ func (r *instanceRow) show(
 	} else {
 		r.alert.Hide()
 	}
+	// A reused row keeps the layout of what it showed before. The inner
+	// containers go first, so that the outer ones see their new sizes.
+	r.buttons.Refresh()
+	r.end.Refresh()
+	r.title.Refresh()
 }
 
 // offeredInRow reports the quick actions of a state: Start, or Stop and Restart.

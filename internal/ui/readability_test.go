@@ -8,6 +8,7 @@ import (
 	"fyne.io/fyne/v2/test"
 	"fyne.io/fyne/v2/widget"
 
+	"lima-desktop/internal/inventory"
 	"lima-desktop/internal/lima"
 )
 
@@ -124,5 +125,78 @@ func TestInstanceRowIsCompact(t *testing.T) {
 
 	if got >= 3*line {
 		t.Errorf("row height = %v, want less than three spaced lines of %v", got, line)
+	}
+}
+
+// A row is reused for other instances and states: the buttons it starts to show
+// must be placed, not left where the hidden ones were.
+func TestReusedRowPlacesItsButtons(t *testing.T) {
+	window := openWindow(t, runningAndStopped())
+	window.window.Resize(fyne.NewSize(minimumWidth, minimumHeight))
+	selectInstance(t, window, "db")
+
+	// The row that showed "db" now shows "web".
+	test.Tap(window.actions.button(lima.ActionDelete))
+	var entry *confirmEntry
+	walkWindow(window, func(object fyne.CanvasObject) {
+		if found, ok := object.(*confirmEntry); ok {
+			entry = found
+		}
+	})
+	entry.SetText("db")
+	test.Tap(&findFocusable(t, window, "Delete").Button)
+
+	rows := 0
+	walkWindow(window, func(object fyne.CanvasObject) {
+		if row, ok := object.(*instanceRow); ok {
+			rows++
+			assertButtonsPlaced(t, row)
+		}
+	})
+	if rows == 0 {
+		t.Fatal("no row to check")
+	}
+}
+
+// The notice takes its own space above the list and gives it back.
+func TestNoticeDoesNotCoverTheList(t *testing.T) {
+	window := openWindow(t, runningAndStopped())
+	window.window.Resize(fyne.NewSize(minimumWidth, minimumHeight))
+	driver := fyne.CurrentApp().Driver()
+	listTop := func() float32 { return driver.AbsolutePositionForObject(window.listing.widget).Y }
+	before := listTop()
+
+	window.showOperation(inventory.Operation{
+		InstanceName: "db", Action: lima.ActionDelete, State: inventory.StateSucceeded,
+	})
+
+	content := window.notice.content
+	if bottom := driver.AbsolutePositionForObject(content).Y + content.Size().Height; listTop() < bottom {
+		t.Errorf("the list starts at %v, under the notice that ends at %v", listTop(), bottom)
+	}
+	test.Tap(findButton(t, window, "Dismiss"))
+	if got := listTop(); got != before {
+		t.Errorf("the list starts at %v after Dismiss, want %v", got, before)
+	}
+}
+
+// assertButtonsPlaced checks that the visible buttons start where the buttons
+// start and end inside the row.
+func assertButtonsPlaced(t *testing.T, row *instanceRow) {
+	t.Helper()
+	driver := fyne.CurrentApp().Driver()
+	edge := driver.AbsolutePositionForObject(row).X + row.Size().Width
+	first := true
+	for _, button := range row.actions {
+		if !button.Visible() {
+			continue
+		}
+		if first && button.Position().X != 0 {
+			t.Errorf("%s of %s starts at %v", button.Text, row.name.Text, button.Position().X)
+		}
+		first = false
+		if right := driver.AbsolutePositionForObject(button).X + button.Size().Width; right > edge {
+			t.Errorf("%s of %s ends at %v, after the row at %v", button.Text, row.name.Text, right, edge)
+		}
 	}
 }

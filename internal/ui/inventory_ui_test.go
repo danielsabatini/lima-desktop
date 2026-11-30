@@ -91,6 +91,9 @@ func (f *fakeServices) act(_ context.Context, action lima.Action, name string) (
 			f.instances[i].State = state
 		}
 	}
+	if action == lima.ActionDelete {
+		f.instances = slices.DeleteFunc(f.instances, func(i lima.Instance) bool { return i.Name == name })
+	}
 	return f.diagnostic, nil
 }
 
@@ -165,6 +168,11 @@ func walk(root fyne.CanvasObject, visit func(fyne.CanvasObject)) {
 		return
 	}
 	visit(root)
+	if button, ok := root.(*keyButton); ok {
+		// Also seen as the button it extends.
+		visit(&button.Button)
+		return
+	}
 	switch object := root.(type) {
 	case *fyne.Container:
 		for _, child := range object.Objects {

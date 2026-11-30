@@ -17,6 +17,10 @@ const (
 // lifecycleActions are offered in this order everywhere (FR-052).
 var lifecycleActions = []lima.Action{lima.ActionStart, lima.ActionStop, lima.ActionRestart}
 
+// panelActions adds the deletion, offered only in the details panel to avoid
+// removing an instance by accident.
+var panelActions = append(append([]lima.Action{}, lifecycleActions...), lima.ActionDelete)
+
 // actionHandler receives the action chosen by the user, the instance and the
 // control that was used.
 type actionHandler func(action lima.Action, name string, opener fyne.Focusable)
@@ -41,7 +45,7 @@ type actionsPanel struct {
 
 func newActionsPanel(onAction actionHandler) *actionsPanel {
 	panel := &actionsPanel{controls: map[lima.Action]*actionControl{}, content: container.NewVBox()}
-	for _, action := range lifecycleActions {
+	for _, action := range panelActions {
 		control := &actionControl{
 			reason:  wrappedLabel(""),
 			command: container.NewStack(),
@@ -50,6 +54,9 @@ func newActionsPanel(onAction actionHandler) *actionsPanel {
 		control.button.OnTapped = func() { onAction(action, panel.instance, control.button) }
 		control.toggle = widget.NewButton(showCommandLabel, func() { panel.toggleCommand(action) })
 		control.toggle.Importance = widget.LowImportance
+		if action == lima.ActionDelete {
+			control.button.Importance = widget.DangerImportance
+		}
 		panel.controls[action] = control
 		panel.content.Add(container.NewHBox(control.button, control.toggle))
 		panel.content.Add(control.reason)
@@ -73,8 +80,8 @@ func (p *actionsPanel) show(instance *lima.Instance, check func(lima.Action) inv
 		}
 	}
 	previous := ""
-	for i := len(lifecycleActions) - 1; i >= 0; i-- {
-		action := lifecycleActions[i]
+	for i := len(panelActions) - 1; i >= 0; i-- {
+		action := panelActions[i]
 		control := p.controls[action]
 		availability := check(action)
 		setEnabled(control.button, availability.Allowed)

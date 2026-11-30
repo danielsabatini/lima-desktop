@@ -1,6 +1,8 @@
 package ui
 
 import (
+	"strings"
+
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/container"
 	"fyne.io/fyne/v2/widget"
@@ -26,6 +28,12 @@ var detailFields = []struct {
 	{"Architecture", func(i lima.Instance) string { return orNotAvailable(i.Arch) }},
 	{"Virtualization driver", func(i lima.Instance) string { return orNotAvailable(i.VMType) }},
 	{"Directory", func(i lima.Instance) string { return orNotAvailable(i.Dir) }},
+	{"Deletion protection", func(i lima.Instance) string {
+		if i.Protected {
+			return "Protected"
+		}
+		return "Not protected"
+	}},
 }
 
 // detailsView shows the selected instance. It is read only.
@@ -34,8 +42,10 @@ type detailsView struct {
 	instance fyne.CanvasObject
 	form     *widget.Form
 	// body stacks the form and the extra parts.
-	body    *fyne.Container
-	values  map[string]*widget.Label
+	body   *fyne.Container
+	values map[string]*widget.Label
+	// problem shows what Lima reports about the instance, already redacted.
+	problem *widget.Label
 	content fyne.CanvasObject
 }
 
@@ -52,7 +62,9 @@ func newDetailsView(above, below fyne.CanvasObject) *detailsView {
 	}
 	view.empty = container.NewCenter(widget.NewLabel(noSelectionMessage))
 	view.form = form
-	view.body = container.NewVBox(above, form, below)
+	view.problem = wrappedLabel("")
+	view.problem.Hide()
+	view.body = container.NewVBox(above, form, view.problem, below)
 	// The padding keeps the content away from the divider.
 	view.instance = container.NewVScroll(container.NewPadded(view.body))
 	view.content = container.NewStack(view.empty, view.instance)
@@ -74,8 +86,25 @@ func (v *detailsView) show(instance *lima.Instance) {
 			label.SetText(value)
 		}
 	}
+	v.showProblems(*instance)
 	v.empty.Hide()
 	v.instance.Show()
+}
+
+// showProblems displays the message and the errors that Lima reports.
+func (v *detailsView) showProblems(instance lima.Instance) {
+	problems := instance.Errors
+	if instance.Message != "" {
+		problems = append([]string{instance.Message}, problems...)
+	}
+	if len(problems) == 0 {
+		v.problem.Hide()
+		return
+	}
+	if text := "Lima reports a problem:\n" + strings.Join(problems, "\n"); v.problem.Text != text {
+		v.problem.SetText(text)
+	}
+	v.problem.Show()
 }
 
 // value returns the text shown for a field.
