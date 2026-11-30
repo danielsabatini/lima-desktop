@@ -387,18 +387,19 @@ essas teclas no canvas enquanto o diálogo está aberto e devolve o foco ao cont
     avaliação registrada no `research.md` da funcionalidade afetada, aprovada pelo responsável.
   - **Pipeline de qualidade**: para o princípio VI, o pipeline de qualidade é o alvo **`make
     verify`**, que executa `make check` e depois `make sonar`. Ele MUST passar antes de cada
-    integração na branch principal.
+    integração nas branches `dev`, `stg` e `main` (constituição 1.7.0).
   - **Portabilidade**: o `make check` executa também `go vet` com `GOOS=darwin` e `GOOS=windows`
     sobre os pacotes que não usam o Fyne (`internal/lima`, `internal/environment`,
     `internal/inventory`, `internal/platform`, `internal/applog` e `internal/singleinstance`),
     verificando que nenhuma decisão impede a execução nessas plataformas (princípio VII).
   - **Limitação conhecida**: sem repositório remoto, o bloqueio da integração por falha de gate é
-    procedimental (execução do `make verify`). Quando o repositório for publicado, a branch
-    principal MUST ter proteção que exija o CI aprovado.
+    procedimental (execução do `make verify`). Quando o repositório for publicado, as branches
+    `dev`, `stg` e `main` MUST ter proteção que exija o CI aprovado.
   - **CI**: `.github/workflows/ci.yml` executa `make check` em `ubuntu-latest`, após instalar as
-    dependências de desenvolvimento do Fyne listadas na documentação oficial. A análise do
-    SonarQube é executada com `make sonar` antes da integração na branch principal, porque o
-    servidor do projeto é self-hosted e não é exposto ao CI público.
+    dependências de desenvolvimento do Fyne listadas na documentação oficial. O CI roda em pull
+    requests e em envios a `dev`, `stg` e `main`. A análise do SonarQube é executada com `make
+    sonar` antes dessas integrações, porque o servidor do projeto é self-hosted e não é exposto ao
+    CI público.
 - **Rationale**: Princípio VI (lint explícito, SonarQube, cobertura e quality gates) e AGENTS.md
   5.3 (sequência fixa vira script versionado). O SonarQube Community Build suporta Go e importa
   relatórios externos de `go vet`, `golangci-lint` (checkstyle) e `gosec`, além da cobertura do `go

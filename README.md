@@ -80,7 +80,16 @@ Os pré-requisitos e o guia de preparação estão em
 |---|---|
 | `make check` | Formatação, análise, testes, integração com o Lima e vulnerabilidades |
 | `make sonar` | Análise no SonarQube do projeto; exige `SONAR_TOKEN` no ambiente |
-| `make verify` | `check` seguido de `sonar`; deve passar antes de integrar na branch principal |
+| `make verify` | `check` seguido de `sonar`; deve passar antes de integrar na `dev`, na `stg` ou na `main` |
+
+## Branches
+
+| Branch | Role |
+|---|---|
+| `NNN-nome` | Funcionalidade: sai da `dev` e volta para a `dev` |
+| `dev` | Integração |
+| `stg` | Homologação: recebe somente a `dev` |
+| `main` | Produção: recebe somente a `stg` e guarda as tags de versão |
 
 ## License
 

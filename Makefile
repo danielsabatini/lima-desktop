@@ -71,7 +71,7 @@ sonar: sonar-reports
 		-v "$(CURDIR):/usr/src" \
 		$(SONAR_SCANNER_IMAGE) -Dsonar.qualitygate.wait=true
 
-# Full quality pipeline; must pass before merging into main.
+# Full quality pipeline; must pass before merging into dev, stg or main.
 verify:
 	$(MAKE) check
 	$(MAKE) sonar
