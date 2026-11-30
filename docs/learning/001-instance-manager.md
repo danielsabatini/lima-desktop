@@ -143,3 +143,11 @@ com o local no código e a documentação oficial.
 | `atomic.Bool` | `CompareAndSwap` garante uma única rodada de consultas por vez | `Window.askGuests` | [sync/atomic](https://pkg.go.dev/sync/atomic#Bool.CompareAndSwap) |
 | Maps | Um mapa guarda, em memória, o sistema de cada instância | `internal/inventory/guests.go` | [Go maps in action](https://go.dev/blog/maps) |
 
+## Embedding
+
+| Concept | Explanation | Where | Reference |
+|---|---|---|---|
+| Embedding | Um tipo inclui outro e herda os métodos dele, sem herança de classes | `confirmEntry`, `keyButton` | [Effective Go: Embedding](https://go.dev/doc/effective_go#embedding) |
+| Method override | Um método do tipo externo substitui o do tipo incluído, que ainda pode ser chamado | `keyButton.TypedKey` | [Spec: Selectors](https://go.dev/ref/spec#Selectors) |
+| Custom widgets | `ExtendBaseWidget` avisa o Fyne de que o tipo externo é o widget | `newKeyButton` | [Extending widgets](https://docs.fyne.io/extend/extending-widgets/) |
+
