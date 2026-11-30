@@ -55,8 +55,10 @@ Instância com `errors` não vazio mostra também o ícone de alerta ao lado do 
 
 - Ordem alfabética por nome, sem diferenciar maiúsculas de minúsculas.
 - A seleção é preservada pelo nome entre atualizações do inventário.
-- Nomes longos são truncados com reticências na lista; o nome completo aparece nos detalhes e em
-  tooltip.
+- Cada linha tem o indicador de estado e três linhas de texto: nome e estado; driver e
+  arquitetura; CPU, memória e disco alocados.
+- Nomes longos são truncados com reticências na lista; o nome completo aparece nos detalhes (o
+  Fyne não oferece tooltips, R17).
 - A lista rola verticalmente, e a instância selecionada permanece visível após atualizações.
 - Estado anômalo é exibido na própria linha (indicador de alerta); falha de inventário é exibida
   como faixa acima da lista, com "Outdated" e "Try again", sem alterar as linhas.
@@ -131,7 +133,7 @@ Unprotect it with the Lima CLI." O detalhe técnico fica no diagnóstico (Troubl
 
 - Disponibilidade e motivos conforme a tabela "Action availability" de
   [../data-model.md](../data-model.md). Ação indisponível aparece desabilitada, com o motivo em
-  tooltip e em texto auxiliar (FR-055).
+  texto auxiliar (FR-055; o Fyne não oferece tooltips, R17).
 
 ## Dialogs
 

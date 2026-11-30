@@ -14,7 +14,7 @@ O host e sua instalação do Lima, obtidos por descoberta (FR-001–FR-011).
 | Field | Description | Source |
 |---|---|---|
 | `HostOS` | Sistema operacional do host | `info.hostOS`; sem Lima, o runtime do Go |
-| `HostArch` | Arquitetura do host | `info.hostArch`; sem Lima, o runtime do Go |
+| `HostArch` | Arquitetura do host | `info.hostArch`; sem Lima, o runtime do Go, com os nomes usados pelo Lima |
 | `LimaVersion` | Versão instalada do Lima | `info.version` |
 | `LimaHome` | Diretório de dados do Lima em uso | `info.limaHome` |
 | `VMTypes` | Drivers de virtualização disponíveis | `info.vmTypes` |
@@ -33,7 +33,8 @@ O host e sua instalação do Lima, obtidos por descoberta (FR-001–FR-011).
 |---|---|
 | `Name` | `lima` ou o driver padrão do host (no Linux, `qemu`) |
 | `Required` | Se a ausência impede `Readiness = Ready` |
-| `Status` | `Present`, `Missing`, `Inaccessible`, `BelowRecommended` |
+| `Status` | `Present`, `Missing`, `Inaccessible`, `Incompatible`, `BelowRecommended` |
+| `Problem` | Explicação de um `Status` diferente de `Present`, em inglês |
 | `DetectedVersion` | Versão detectada, quando disponível |
 | `Guidance` | `InstallationGuidance` associada, quando `Status ≠ Present` |
 

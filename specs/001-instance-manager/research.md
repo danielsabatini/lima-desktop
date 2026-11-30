@@ -309,6 +309,10 @@ Fyne (<https://github.com/fyne-io/fyne/releases>), página oficial de download d
   tema (sucesso, aviso, erro), sem paleta própria nesta funcionalidade.
 - **Alternatives considered**: Compilar com `-tags accessibility` (experimental).
 
+**Tooltips (2026-11-29)**: o Fyne v2.8.3 não oferece tooltips em seus widgets. Em vez de adicionar
+uma dependência ou um widget próprio (princípio II), o nome completo aparece no painel de detalhes
+e o motivo de uma ação indisponível aparece em texto auxiliar.
+
 ## R18. Testing strategy
 
 - **Decision**:
