@@ -19,6 +19,10 @@ O formato segue [Keep a Changelog 1.1](https://keepachangelog.com/en/1.1.0/), e 
 - Exclusão de instâncias desligadas e não protegidas, confirmada pela digitação do nome. A
   aplicação nunca força a exclusão.
 - Indicação de proteção contra exclusão e dos problemas reportados pelo Lima nos detalhes.
+- Aviso quando a instância selecionada deixa de existir.
+- Aviso ao fechar a janela com operações em andamento, que continuam sendo executadas pelo Lima.
+- Uma única cópia da aplicação por usuário: abrir de novo traz a janela existente para frente.
+- Nova verificação do ambiente quando o Lima é removido ou substituído com a aplicação aberta.
 - Comando equivalente da CLI do Lima para cada ação, pronto para copiar.
 - Área de solução de problemas, com o local do log e o diagnóstico da última falha.
 - Atualização automática da lista, que reflete mudanças feitas pela CLI do Lima.
