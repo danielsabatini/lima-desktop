@@ -1,16 +1,25 @@
 package ui
 
 import (
+	"image/color"
 	"strings"
 
 	"fyne.io/fyne/v2"
+	"fyne.io/fyne/v2/canvas"
 	"fyne.io/fyne/v2/container"
+	"fyne.io/fyne/v2/layout"
+	"fyne.io/fyne/v2/theme"
 	"fyne.io/fyne/v2/widget"
 
 	"lima-desktop/internal/lima"
 )
 
-const noSelectionMessage = "Select an instance to see its details"
+const (
+	noSelectionMessage = "Select an instance to see its details"
+	// tightOverlap is the share of the label padding removed between related
+	// lines.
+	tightOverlap = 1.5
+)
 
 // detailFields are the rows of the details panel. Resources are labelled as
 // allocated: they are not a measure of use (FR-036).
@@ -39,9 +48,13 @@ var detailFields = []struct {
 // detailsView shows the selected instance. It is read only.
 type detailsView struct {
 	empty    fyne.CanvasObject
-	instance fyne.CanvasObject
-	form     *widget.Form
-	// body stacks the form and the extra parts.
+	instance *container.Scroll
+	// header, resources and others are the parts that show the fields.
+	header    fyne.CanvasObject
+	resources fyne.CanvasObject
+	others    fyne.CanvasObject
+	state     *widget.Icon
+	// body stacks every part.
 	body   *fyne.Container
 	values map[string]*widget.Label
 	// problem shows what Lima reports about the instance, already redacted.
@@ -49,27 +62,85 @@ type detailsView struct {
 	content fyne.CanvasObject
 }
 
-// newDetailsView builds the panel, with a part above and one below the fields.
-func newDetailsView(above, below fyne.CanvasObject) *detailsView {
-	view := &detailsView{values: map[string]*widget.Label{}}
-	form := widget.NewForm()
+// newDetailsView builds the panel around the actions, the operation and the
+// control that shows the commands.
+func newDetailsView(actions, operation, commands fyne.CanvasObject) *detailsView {
+	view := &detailsView{values: map[string]*widget.Label{}, state: widget.NewIcon(nil)}
 	for _, field := range detailFields {
 		value := widget.NewLabel("")
-		value.Wrapping = fyne.TextWrapBreak
 		value.Selectable = true
 		view.values[field.label] = value
-		form.Append(field.label, value)
 	}
-	view.empty = container.NewCenter(widget.NewLabel(noSelectionMessage))
-	view.form = form
+
+	name := view.values["Name"]
+	name.SizeName = theme.SizeNameHeadingText
+	name.TextStyle = fyne.TextStyle{Bold: true}
+	name.Truncation = fyne.TextTruncateEllipsis
+	status := container.NewHBox(view.state, view.values["Status"])
+	view.header = container.NewBorder(nil, nil, nil, container.NewCenter(status), name)
+
+	// Each tile says "Allocated": these values are not a measure of use (FR-036).
+	view.resources = container.New(columns{},
+		view.tile("Allocated CPUs"), view.tile("Allocated memory"), view.tile("Allocated disk"),
+	)
+
+	directory := view.values["Directory"]
+	directory.Wrapping = fyne.TextWrapBreak
+	view.others = newFrame(compactBox(
+		container.NewGridWithColumns(2, view.field("Guest OS"), view.field("Architecture")),
+		container.NewGridWithColumns(2, view.field("Virtualization driver"), view.field("Deletion protection")),
+		container.NewBorder(nil, nil, nil, container.NewCenter(commands), view.field("Directory")),
+	))
+
 	view.problem = wrappedLabel("")
 	view.problem.Hide()
-	view.body = container.NewVBox(above, form, view.problem, below)
-	// The padding keeps the content away from the divider.
+	// The labels already have inner padding, so no space is added between the
+	// parts, except between the two frames, which have only their borders.
+	gap := canvas.NewRectangle(color.Transparent)
+	gap.SetMinSize(fyne.NewSize(0, frameGap()))
+	view.body = container.New(layout.NewCustomPaddedVBoxLayout(0),
+		view.header, actions, operation, view.resources, gap, view.others, view.problem)
+	view.empty = container.NewCenter(widget.NewLabel(noSelectionMessage))
+	// The scroll is only needed for what Lima may add, such as long problems. The
+	// padding keeps the content away from the divider.
 	view.instance = container.NewVScroll(container.NewPadded(view.body))
 	view.content = container.NewStack(view.empty, view.instance)
 	view.show(nil)
 	return view
+}
+
+// tile highlights an allocated resource.
+func (v *detailsView) tile(field string) fyne.CanvasObject {
+	value := v.values[field]
+	value.SizeName = theme.SizeNameSubHeadingText
+	value.TextStyle = fyne.TextStyle{Bold: true}
+	value.Truncation = fyne.TextTruncateEllipsis
+	return newFrame(tightBox(captionLabel(field), value))
+}
+
+// field writes the name of a field over its value.
+func (v *detailsView) field(label string) fyne.CanvasObject {
+	value := v.values[label]
+	if value.Wrapping == fyne.TextWrapOff {
+		value.Truncation = fyne.TextTruncateEllipsis
+	}
+	return tightBox(captionLabel(label), value)
+}
+
+// tightBox keeps related lines close, such as a name and its value.
+func tightBox(lines ...fyne.CanvasObject) *fyne.Container {
+	return container.New(layout.NewCustomPaddedVBoxLayout(-tightOverlap*theme.InnerPadding()), lines...)
+}
+
+// compactBox stacks labels close to each other, since each has its own padding.
+func compactBox(objects ...fyne.CanvasObject) *fyne.Container {
+	return container.New(layout.NewCustomPaddedVBoxLayout(-theme.InnerPadding()), objects...)
+}
+
+func captionLabel(text string) *widget.Label {
+	label := widget.NewLabel(text)
+	label.SizeName = theme.SizeNameCaptionText
+	return label
 }
 
 // show displays an instance, or the empty state if it is nil.
@@ -86,6 +157,7 @@ func (v *detailsView) show(instance *lima.Instance) {
 			label.SetText(value)
 		}
 	}
+	v.state.SetResource(statusIcon(instance.State))
 	v.showProblems(*instance)
 	v.empty.Hide()
 	v.instance.Show()

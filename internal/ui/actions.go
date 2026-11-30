@@ -1,8 +1,13 @@
 package ui
 
 import (
+	"strings"
+
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/container"
+	"fyne.io/fyne/v2/dialog"
+	"fyne.io/fyne/v2/layout"
+	"fyne.io/fyne/v2/theme"
 	"fyne.io/fyne/v2/widget"
 
 	"lima-desktop/internal/inventory"
@@ -10,8 +15,8 @@ import (
 )
 
 const (
-	showCommandLabel = "Show CLI command"
-	hideCommandLabel = "Hide CLI command"
+	commandsLabel = "CLI commands"
+	allActions    = "All actions"
 )
 
 // lifecycleActions are offered in this order everywhere (FR-052).
@@ -25,45 +30,50 @@ var panelActions = append(append([]lima.Action{}, lifecycleActions...), lima.Act
 // control that was used.
 type actionHandler func(action lima.Action, name string, opener fyne.Focusable)
 
-// actionControl is one action in the details panel.
-type actionControl struct {
-	button  *widget.Button
-	toggle  *widget.Button
-	reason  *widget.Label
-	command *fyne.Container
-}
-
-// actionsPanel offers the actions on the selected instance, each with the
-// equivalent command of the Lima command line (FR-058).
+// actionsPanel offers the actions on the selected instance in one row, with the
+// reasons of those that are unavailable.
 type actionsPanel struct {
-	controls map[lima.Action]*actionControl
+	buttons  map[lima.Action]*widget.Button
+	reasons  *widget.Label
 	instance string
 	content  *fyne.Container
-	// onResize places the parts again after a command is shown or hidden.
-	onResize func()
+	// commands shows the equivalent commands of the Lima command line (FR-058).
+	commands *widget.Button
 }
 
-func newActionsPanel(onAction actionHandler) *actionsPanel {
-	panel := &actionsPanel{controls: map[lima.Action]*actionControl{}, content: container.NewVBox()}
+func newActionsPanel(onAction actionHandler, onCommands func(name string, opener fyne.Focusable)) *actionsPanel {
+	panel := &actionsPanel{buttons: map[lima.Action]*widget.Button{}, reasons: captionLabel("")}
+	panel.reasons.Wrapping = fyne.TextWrapWord
+	row := container.NewHBox()
 	for _, action := range panelActions {
-		control := &actionControl{
-			reason:  wrappedLabel(""),
-			command: container.NewStack(),
-		}
-		control.button = widget.NewButton(string(action), nil)
-		control.button.OnTapped = func() { onAction(action, panel.instance, control.button) }
-		control.toggle = widget.NewButton(showCommandLabel, func() { panel.toggleCommand(action) })
-		control.toggle.Importance = widget.LowImportance
+		button := widget.NewButtonWithIcon(string(action), actionIcon(action), nil)
+		button.OnTapped = func() { onAction(action, panel.instance, button) }
 		if action == lima.ActionDelete {
-			control.button.Importance = widget.DangerImportance
+			button.Importance = widget.DangerImportance
+			// Away from the other actions, to avoid removing by accident.
+			row.Add(layout.NewSpacer())
 		}
-		panel.controls[action] = control
-		panel.content.Add(container.NewHBox(control.button, control.toggle))
-		panel.content.Add(control.reason)
-		panel.content.Add(control.command)
+		panel.buttons[action] = button
+		row.Add(button)
 	}
+	panel.commands = widget.NewButtonWithIcon(commandsLabel, theme.ComputerIcon(), nil)
+	panel.commands.OnTapped = func() { onCommands(panel.instance, panel.commands) }
+	panel.content = container.New(layout.NewCustomPaddedVBoxLayout(0), row, panel.reasons)
 	panel.content.Hide()
 	return panel
+}
+
+func actionIcon(action lima.Action) fyne.Resource {
+	switch action {
+	case lima.ActionStart:
+		return theme.MediaPlayIcon()
+	case lima.ActionStop:
+		return theme.MediaStopIcon()
+	case lima.ActionDelete:
+		return theme.DeleteIcon()
+	default:
+		return theme.MediaReplayIcon()
+	}
 }
 
 // show updates the panel for an instance, or hides it if instance is nil.
@@ -73,57 +83,66 @@ func (p *actionsPanel) show(instance *lima.Instance, check func(lima.Action) inv
 		p.content.Hide()
 		return
 	}
-	if instance.Name != p.instance {
-		p.instance = instance.Name
-		for action := range p.controls {
-			p.hideCommand(action)
-		}
-	}
-	previous := ""
-	for i := len(panelActions) - 1; i >= 0; i-- {
-		action := panelActions[i]
-		control := p.controls[action]
+	p.instance = instance.Name
+	// Actions unavailable for the same reason share one line.
+	var reasons []string
+	blocked := map[string][]lima.Action{}
+	for _, action := range panelActions {
 		availability := check(action)
-		setEnabled(control.button, availability.Allowed)
-		control.reason.SetText(availability.Reason)
-		// A reason shared with the action below is written only there.
-		setVisible(control.reason, !availability.Allowed && availability.Reason != previous)
-		previous = availability.Reason
-		// A command exists only for names that are safe to paste into a shell.
-		_, safe := lima.CLICommand(action, instance.Name)
-		setVisible(control.toggle, safe)
+		setEnabled(p.buttons[action], availability.Allowed)
+		if availability.Allowed {
+			continue
+		}
+		if _, known := blocked[availability.Reason]; !known {
+			reasons = append(reasons, availability.Reason)
+		}
+		blocked[availability.Reason] = append(blocked[availability.Reason], action)
 	}
+	lines := make([]string, 0, len(reasons))
+	for _, reason := range reasons {
+		names := actionNames(blocked[reason])
+		if len(blocked[reason]) == len(panelActions) {
+			names = allActions
+		}
+		lines = append(lines, names+": "+reason)
+	}
+	p.reasons.SetText(strings.Join(lines, "\n"))
+	setVisible(p.reasons, len(lines) > 0)
+	// A command exists only for names that are safe to paste into a shell.
+	setVisible(p.commands, lima.ValidateName(instance.Name) == nil)
 	p.content.Show()
 }
 
-func (p *actionsPanel) toggleCommand(action lima.Action) {
-	control := p.controls[action]
-	if len(control.command.Objects) > 0 {
-		p.hideCommand(action)
-	} else if command, ok := lima.CLICommand(action, p.instance); ok {
-		control.command.Add(commandRow(command))
-		control.toggle.SetText(hideCommandLabel)
+// actionNames writes a list such as "Start, Stop and Delete".
+func actionNames(actions []lima.Action) string {
+	names := make([]string, 0, len(actions))
+	for _, action := range actions {
+		names = append(names, string(action))
 	}
-	p.content.Refresh()
-	if p.onResize != nil {
-		p.onResize()
+	last := len(names) - 1
+	if last < 1 {
+		return strings.Join(names, "")
 	}
-}
-
-func (p *actionsPanel) hideCommand(action lima.Action) {
-	control := p.controls[action]
-	control.command.RemoveAll()
-	control.toggle.SetText(showCommandLabel)
+	return strings.Join(names[:last], ", ") + " and " + names[last]
 }
 
 // button returns the button of an action.
 func (p *actionsPanel) button(action lima.Action) *widget.Button {
-	return p.controls[action].button
+	return p.buttons[action]
 }
 
-// commandToggle returns the control that reveals the command of an action.
-func (p *actionsPanel) commandToggle(action lima.Action) *widget.Button {
-	return p.controls[action].toggle
+// showCommands lists the command of each action on an instance, without running
+// any of them.
+func (w *Window) showCommands(name string, opener fyne.Focusable) {
+	content := container.NewVBox()
+	for _, action := range panelActions {
+		if command, ok := lima.CLICommand(action, name); ok {
+			content.Add(sectionTitle(string(action)))
+			content.Add(commandRow(command))
+		}
+	}
+	area := dialog.NewCustom(commandsLabel+" for "+name, "Close", container.NewVScroll(content), w.window)
+	showDialog(w.window, area, troubleshootHeight, opener, nil)
 }
 
 func setEnabled(button *widget.Button, enabled bool) {

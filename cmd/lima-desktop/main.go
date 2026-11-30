@@ -20,6 +20,9 @@ import (
 	"lima-desktop/internal/ui"
 )
 
+// appID identifies the application to the desktop and names its preferences.
+const appID = "lima-desktop"
+
 // main only builds the parts of the application and connects them.
 func main() {
 	// Without a home directory the redaction of home paths is skipped and the
@@ -65,7 +68,7 @@ func main() {
 			Redactor: lima.NewRedactor(home, env.LimaHome),
 		}
 	}
-	window := ui.NewWindow(app.New(), ui.Services{
+	window := ui.NewWindow(app.NewWithID(appID), ui.Services{
 		Discover: environment.NewDiscoverer(redactor).Discover,
 		NewLister: func(env environment.Environment) inventory.ListFunc {
 			return client(env).List

@@ -267,7 +267,7 @@ func TestWindowShowsTheInventory(t *testing.T) {
 		t.Errorf("size = %v, want 1024x640", size)
 	}
 	assertShows(t, window,
-		"Lima v2.3.0 · linux/x86_64 · /home/user/.lima",
+		"Lima v2.3.0 | linux/x86_64 | /home/user/.lima",
 		"web", "Running", "db", "Stopped",
 		"Linux | qemu | x86_64", "4 CPU | 8.0 GiB memory | 64.0 GiB disk",
 		"Select an instance to see its details")
@@ -420,7 +420,7 @@ func TestWindowShowsTheGuidedSetup(t *testing.T) {
 	window := openWindow(t, fake)
 
 	assertShows(t, window,
-		"Lima is not available · linux/x86_64",
+		"Lima is not available | linux/x86_64",
 		"Lima is not installed: limactl was not found", "brew install lima",
 		"QEMU is not installed", "apt-get install qemu-system",
 		"Run in a terminal. Requires administrator privileges.", "Official documentation")
@@ -595,16 +595,12 @@ func TestNothingOverlapsAfterPartsAppear(t *testing.T) {
 			previous = object
 		}
 	}
-	// The progress comes first, so that it is seen without scrolling.
-	below("the fields", window.feedback.content, window.details.form)
-	below("the actions", window.details.form, window.actions.content)
+	below("the actions", window.details.header, window.actions.content)
+	below("the operation", window.actions.content, window.feedback.content)
 	below("the list", window.banner.content, window.listStack)
-	stacked("the actions panel", window.actions.content)
+	stacked("the details", window.details.body)
+	stacked("the operation panel", window.feedback.content)
 
-	for _, action := range lifecycleActions {
-		test.Tap(window.actions.commandToggle(action))
-		stacked("the panel after showing the "+string(action)+" command", window.actions.content)
-	}
 	// A reason shared by consecutive actions is written once.
 	if count := strings.Count(visibleText(window), "Another operation is in progress"); count != 1 {
 		t.Errorf("the shared reason is shown %d times", count)

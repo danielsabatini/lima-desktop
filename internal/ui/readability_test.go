@@ -6,6 +6,7 @@ import (
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/container"
 	"fyne.io/fyne/v2/test"
+	"fyne.io/fyne/v2/theme"
 	"fyne.io/fyne/v2/widget"
 
 	"lima-desktop/internal/inventory"
@@ -17,10 +18,8 @@ func TestUnavailabilityReasonUsesTheNormalTextColour(t *testing.T) {
 	window := openWindow(t, runningAndStopped())
 	selectInstance(t, window, "web")
 
-	for action, control := range window.actions.controls {
-		if control.reason.Importance != widget.MediumImportance {
-			t.Errorf("%s reason importance = %v", action, control.reason.Importance)
-		}
+	if got := window.actions.reasons.Importance; got != widget.MediumImportance {
+		t.Errorf("reason importance = %v", got)
 	}
 }
 
@@ -197,6 +196,113 @@ func assertButtonsPlaced(t *testing.T, row *instanceRow) {
 		first = false
 		if right := driver.AbsolutePositionForObject(button).X + button.Size().Width; right > edge {
 			t.Errorf("%s of %s ends at %v, after the row at %v", button.Text, row.name.Text, right, edge)
+		}
+	}
+}
+
+// The name and the state stand out from the other information (FR-004).
+func TestRowHierarchy(t *testing.T) {
+	test.NewTempApp(t)
+	row := newInstanceRow()
+
+	if !row.name.TextStyle.Bold || row.name.SizeName != "" || row.status.SizeName != "" {
+		t.Errorf("name = %+v %q, status size = %q", row.name.TextStyle, row.name.SizeName, row.status.SizeName)
+	}
+	for _, label := range []*widget.Label{row.machine, row.resources} {
+		if label.SizeName != theme.SizeNameCaptionText || label.Importance != widget.MediumImportance {
+			t.Errorf("secondary label: size = %q, importance = %v", label.SizeName, label.Importance)
+		}
+	}
+}
+
+func TestFiveInstancesAreVisible(t *testing.T) {
+	window := openWindow(t, runningAndStopped())
+	window.window.Resize(fyne.NewSize(windowWidth, windowHeight))
+
+	row := newInstanceRow().MinSize().Height + theme.Padding()
+
+	if got := window.listing.widget.Size().Height / row; got < 5 {
+		t.Errorf("visible instances = %.1f, want at least 5", got)
+	}
+}
+
+// Every dialog fits the smallest window (FR-006).
+func TestDialogsFitTheSmallestWindow(t *testing.T) {
+	var held []func()
+	open := map[string]func(*testing.T, *Window){
+		"stop":    func(_ *testing.T, w *Window) { test.Tap(w.actions.button(lima.ActionStop)) },
+		"restart": func(_ *testing.T, w *Window) { test.Tap(w.actions.button(lima.ActionRestart)) },
+		"delete": func(t *testing.T, w *Window) {
+			selectInstance(t, w, "db")
+			test.Tap(w.actions.button(lima.ActionDelete))
+		},
+		"troubleshoot": func(t *testing.T, w *Window) { test.Tap(findButton(t, w, "Troubleshoot")) },
+		"quit": func(t *testing.T, w *Window) {
+			selectInstance(t, w, "db")
+			test.Tap(w.actions.button(lima.ActionStart))
+			w.requestClose()
+		},
+	}
+	for name, show := range open {
+		t.Run(name, func(t *testing.T) {
+			fake := runningAndStopped()
+			fake.heldOperations = &held
+			window := openWindow(t, fake)
+			window.window.Resize(fyne.NewSize(minimumWidth, minimumHeight))
+			selectInstance(t, window, "web")
+
+			show(t, window)
+
+			assertDialogFits(t, window)
+		})
+	}
+}
+
+// assertDialogFits checks that every button of the open dialog is on screen.
+func assertDialogFits(t *testing.T, window *Window) {
+	t.Helper()
+	overlay := window.window.Canvas().Overlays().Top()
+	if overlay == nil {
+		t.Fatal("no dialog is open")
+	}
+	driver := fyne.CurrentApp().Driver()
+	buttons := 0
+	walk(overlay, func(object fyne.CanvasObject) {
+		button, ok := object.(*widget.Button)
+		if !ok {
+			return
+		}
+		buttons++
+		start := driver.AbsolutePositionForObject(button)
+		end := start.AddXY(button.Size().Width, button.Size().Height)
+		if start.X < 0 || start.Y < 0 || end.X > minimumWidth || end.Y > minimumHeight {
+			t.Errorf("%q from %v to %v, outside the window", button.Text, start, end)
+		}
+	})
+	if buttons == 0 {
+		t.Error("the dialog has no buttons")
+	}
+}
+
+// The bar keeps every control on screen when the operation count appears.
+func TestEnvironmentBarFitsWithOperations(t *testing.T) {
+	for _, width := range []float32{minimumWidth, windowWidth} {
+		var held []func()
+		fake := runningAndStopped()
+		fake.heldOperations = &held
+		fake.env.LimaHome = "/home/a-rather-long-user-name/.lima"
+		window := openWindow(t, fake)
+		window.window.Resize(fyne.NewSize(width, minimumHeight))
+		selectInstance(t, window, "db")
+
+		test.Tap(window.actions.button(lima.ActionStart))
+
+		driver := fyne.CurrentApp().Driver()
+		refresh := window.bar.refresh
+		end := driver.AbsolutePositionForObject(refresh).X + refresh.Size().Width
+		if end > width || window.window.Content().MinSize().Width > width {
+			t.Errorf("width %v: Refresh ends at %v, the content needs %v",
+				width, end, window.window.Content().MinSize().Width)
 		}
 	}
 }

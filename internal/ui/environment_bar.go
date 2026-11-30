@@ -19,11 +19,13 @@ type environmentBar struct {
 	refresh      *widget.Button
 	troubleshoot *widget.Button
 	operations   *widget.Label
+	theme        *widget.Select
 	content      fyne.CanvasObject
 }
 
-func newEnvironmentBar(onRefresh, onTroubleshoot func()) *environmentBar {
+func newEnvironmentBar(themeSelector *widget.Select, onRefresh, onTroubleshoot func()) *environmentBar {
 	bar := &environmentBar{
+		theme:    themeSelector,
 		summary:  widget.NewLabel(""),
 		warnings: widget.NewLabel(""),
 		refresh:  widget.NewButtonWithIcon("Refresh", theme.ViewRefreshIcon(), onRefresh),
@@ -38,7 +40,7 @@ func newEnvironmentBar(onRefresh, onTroubleshoot func()) *environmentBar {
 	bar.warnings.Hide()
 	bar.content = container.NewVBox(
 		container.NewBorder(nil, nil, nil,
-			container.NewHBox(bar.operations, bar.troubleshoot, bar.refresh), bar.summary),
+			container.NewHBox(bar.operations, bar.theme, bar.troubleshoot, bar.refresh), bar.summary),
 		bar.warnings,
 		widget.NewSeparator(),
 	)
@@ -49,9 +51,9 @@ func newEnvironmentBar(onRefresh, onTroubleshoot func()) *environmentBar {
 func (b *environmentBar) show(env environment.Environment, applicationWarnings []string) {
 	host := env.HostOS + "/" + env.HostArch
 	if env.LimaVersion == "" {
-		b.summary.SetText("Lima is not available · " + host)
+		b.summary.SetText("Lima is not available" + fieldSeparator + host)
 	} else {
-		b.summary.SetText("Lima " + env.LimaVersion + " · " + host + " · " + env.LimaHome)
+		b.summary.SetText(strings.Join([]string{"Lima " + env.LimaVersion, host, env.LimaHome}, fieldSeparator))
 	}
 
 	warnings := append(env.Warnings(), applicationWarnings...)
