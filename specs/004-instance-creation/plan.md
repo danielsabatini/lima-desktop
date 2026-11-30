@@ -46,6 +46,9 @@ internal/inventory/creation.go    # Limites, valores iniciais e validação
 internal/inventory/operations.go  # Criação como operação
 internal/ui/create_dialog.go      # Janela "New instance"
 internal/ui/window.go             # Botão, início após criar e aviso "Outdated"
+internal/ui/activity_steps.go     # Etapas das operações na atividade
+internal/ui/protection.go         # Proteção contra exclusão
+internal/ui/details_view.go       # Área "Instance information"
 ```
 
 As dependências entre pacotes não mudam.

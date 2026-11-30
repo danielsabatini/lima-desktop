@@ -19,6 +19,13 @@ Registro da validação em 2026-11-30, no ambiente de referência (Linux AMD64, 
 uma máquina e confere as etapas do início e do reinício, passou nas duas versões; ele é opcional
 (`LIMA_DESKTOP_IT_LIFECYCLE=1`) e foi executado antes da inclusão da proteção.
 
+## Adjustments After the First Approval
+
+Em 2026-11-30, após a primeira integração, o responsável pediu e aprovou: o cadeado mostrando o
+estado da instância; os motivos e problemas movidos para a área "Instance information", distinta da
+"Activity"; e avisos sobre pastas alcançadas, recursos, recuperação e convidados Windows e FreeBSD,
+sem repetir informações de outras telas. `make verify` aprovado sobre o código final.
+
 ## Observed Durations
 
 Medidas pelo log da aplicação no host de referência: exclusão em 1 s; desligamento de Linux entre 2
@@ -38,6 +45,8 @@ pediu ajustes durante a validação e aprovou o conjunto em 2026-11-30.
 | US4 Aviso de lista desatualizada | Auto | Aprovado |
 | US5 Etapas das operações | Auto, Integration, Manual | Aprovado, após passar a uma linha por etapa e três linhas visíveis |
 | US6 Proteção contra exclusão | Auto, Integration, Manual | Aprovado |
+| Cadeado conforme o estado e motivo com a solução | Auto, Manual | Aprovado em ajuste posterior |
+| Área "Instance information" | Auto, Integration, Manual | Aprovado em ajuste posterior |
 | Janela de 800 × 600 e 1024 × 768 | Auto | Aprovado |
 
 ## Success Criteria
@@ -67,5 +76,6 @@ pediu ajustes durante a validação e aprovou o conjunto em 2026-11-30.
 - As etapas dependem do texto das mensagens do Lima; versões entre 2.0.0 e 2.3.0 não foram
   verificadas, e não há porcentagem dos downloads.
 - Sem tooltips: na janela mínima, o botão de proteção mostra somente o cadeado.
+- A área "Instance information" pode exigir rolagem quando o conteúdo não couber.
 - O local das instâncias, o formato do disco e a exclusão preservando o disco não podem ser
   escolhidos.

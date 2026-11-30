@@ -71,6 +71,7 @@ Campos explicitamente **ignorados**: `identityFile`, `templates`, `defaultTempla
 | `memory` | integer (bytes) | Recursos alocados |
 | `disk` | integer (bytes) | Recursos alocados |
 | `protected` | boolean | Disponibilidade de exclusão |
+| `config.mounts` | lista | `location` e `writable` ([004](../../004-instance-creation/research.md)) |
 | `message` | string, opcional | Diagnóstico |
 | `errors` | array de strings, opcional | Diagnóstico e estado anômalo |
 | `config.minimumLimaVersion` | string, opcional | Compatibilidade da instância |

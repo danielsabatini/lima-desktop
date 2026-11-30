@@ -59,3 +59,12 @@ A criação é uma `Operation` com a ação `Create`.
 | Ligar após criar | Nova operação `Start`, somente após `Succeeded` e com a aplicação aberta |
 | Proteger após criar | Operação `Protect` após `Succeeded`, antes do início; o início não depende do resultado dela |
 | `Protect` e `Unprotect` | Permitidas nos estados `Stopped`, `Running` e `Broken`; sucesso quando a listagem mostra o novo valor de `protected` |
+
+## Mount
+
+| Field | Description | Rule |
+|---|---|---|
+| `Location` | Pasta do computador que a instância alcança | Redigida; a pasta pessoal é "~" |
+| `Writable` | Se a instância pode alterá-la | Falso quando o Lima não informa |
+
+`Instance.MountsKnown` distingue "nenhuma pasta" de uma configuração não informada.

@@ -230,6 +230,6 @@ as condições da coluna forem verdadeiras; caso contrário, fica desabilitada c
 | Nome inválido | "The instance name is not valid" |
 | Incompatível | "Requires Lima <versão> or later" |
 | Estado não elegível | "Not available while the instance is <estado>" |
-| Protegida | "Instance is protected against deletion" |
+| Protegida | "Instance is protected against deletion. Use Unprotect first" ([004](../004-instance-creation/contracts/ui.md)) |
 
 Antes de executar, a mesma regra é reavaliada contra uma listagem nova (FR-026, R8).

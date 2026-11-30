@@ -43,3 +43,6 @@ De cima para baixo:
 
 - Na barra do ambiente, um seletor com "System theme", "Light theme" e "Dark theme".
 - Preferência `theme` com os valores `system`, `light` e `dark`.
+
+> A [funcionalidade 004](../../004-instance-creation/contracts/ui.md) move os motivos e os problemas
+> para a área "Instance information", abaixo dos detalhes.

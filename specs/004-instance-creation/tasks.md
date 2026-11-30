@@ -71,3 +71,12 @@
 T001–T006 → US1 → US2 → US3 → US4 → US5 → T021. US4 não depende das anteriores. US5 foi
 acrescentada durante a validação. Commits somente com
 aprovação do responsável.
+
+## Phase 11: Protection Icon
+
+- [X] T035 [US6] Testar e ajustar o cadeado, que passa a mostrar o estado, e o motivo da exclusão em `internal/ui/protection.go` e `internal/inventory/availability.go` (spec FR-025)
+- [X] T036 [US6] Executar `make verify` e validar com o responsável
+- [X] T037 Testar e mover os motivos e os problemas para a área "Instance information", distinta da "Activity", em `internal/ui/details_view.go`, `actions.go`, `window.go` e `details_test.go` (spec FR-028, FR-029)
+- [X] T038 Executar `make verify` e validar com o responsável
+- [X] T039 Testar e mostrar os avisos da instância em `internal/ui/instance_notes.go` e `details_view.go` (spec FR-028)
+- [X] T040 Testar e mostrar as pastas alcançadas e os demais avisos em `internal/lima/list.go`, `mounts_test.go` e `internal/ui/instance_notes.go`, para `data-model.md` `Mount.Location` e `Mount.Writable` (spec FR-028)

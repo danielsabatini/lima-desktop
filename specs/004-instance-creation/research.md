@@ -148,3 +148,37 @@ Verificado em 2026-11-30.
   <https://github.com/dweymouth/fyne-tooltip> (0.5.0, BSD-3-Clause), não revisada nem testada aqui.
 - **Decision** (responsável, 2026-11-30): sem tooltips no momento.
 - **Alternatives considered**: a biblioteca de terceiro; um tooltip próprio.
+
+## R12. Notes of the instance information
+
+- **Finding**: o Lima documenta como experimentais os convidados
+  [Windows](https://lima-vm.io/docs/usage/guests/windows) e
+  [FreeBSD](https://lima-vm.io/docs/usage/guests/freebsd/). No 2.3.0, o desligamento pelo QEMU aperta
+  o botão de energia e, sem resposta em 3 minutos, encerra o QEMU (observado em um convidado Windows
+  em 2026-11-30 e confirmado no código `pkg/driver/qemu/qemu_driver.go`). O disco é `qcow2` e cresce
+  conforme o uso (R9).
+- **Decision** (responsável, 2026-11-30): três avisos: disco, recursos alocados e, para Windows e
+  FreeBSD, suporte experimental e desligamento demorado. O prazo é descrito como "alguns minutos",
+  pois só foi verificado no 2.3.0.
+
+## R13. More notes of the instance information
+
+Verificado no 2.0.0 e no 2.3.0, em 2026-11-30.
+
+- **Finding**: `limactl list --json` traz `config.mounts[]`, com `location` e `writable`; a chave
+  falta quando não há pastas, e no modo simples (`plain`) a lista fica vazia. `limactl edit` aceita
+  `--cpus`, `--memory` e `--disk` com a instância desligada ("cannot edit a running instance") e
+  recusa reduzir o disco. O Lima aceita `start` em instâncias `Broken` (001, R7).
+- **Decision** (responsável, 2026-11-30): avisos sobre as pastas alcançadas, a recuperação de
+  instâncias `Broken`, a distribuição visível somente em execução e a alteração de recursos. Sem
+  repetir o que outras telas informam.
+- **Security**: somente o caminho e a permissão de cada pasta são lidos, com a pasta pessoal escrita
+  como "~".
+
+## R14. Differences between releases
+
+- **Finding**: o Lima documenta os convidados FreeBSD desde o 2.1.0 e Windows desde o 2.2.0, ambos
+  experimentais. Os demais avisos valem igualmente no 2.0.0 e no 2.3.0: pastas compartilhadas,
+  `limactl edit` somente com a instância desligada e sem reduzir o disco, `start` em `Broken` e o
+  encerramento forçado do QEMU após 3 minutos (`pkg/driver/qemu/qemu_driver.go` nas duas versões).
+- **Decision** (responsável, 2026-11-30): informar a versão somente nos avisos que dependem dela.

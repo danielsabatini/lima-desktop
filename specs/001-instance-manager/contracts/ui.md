@@ -205,3 +205,5 @@ exibição seguem o tema padrão (R17).
 
 > A [funcionalidade 004](../../004-instance-creation/contracts/ui.md) acrescenta "Protect" e
 > "Unprotect"; a orientação para desproteger pela CLI deixa de valer.
+> Os motivos das ações indisponíveis e os problemas da instância ficam na área "Instance
+> information", abaixo dos detalhes.
