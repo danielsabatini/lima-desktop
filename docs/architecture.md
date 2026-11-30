@@ -20,7 +20,6 @@ verdade, consultada pela CLI oficial `limactl`.
 | `specs/` | Especificações, planos e tarefas por funcionalidade |
 | `scripts/` | Scripts versionados: download do Lima para testes e integração opcional do ícone |
 | `bin/` | Binários baixados para testes; fora do controle de versão |
-| `.github/workflows/` | Integração contínua |
 | `.specify/` | Arquivos do Spec Kit, inclusive a constituição |
 | `Makefile` | Quality gates |
 | `.golangci.yml`, `sonar-project.properties` | Configuração da análise de código |
