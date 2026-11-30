@@ -18,6 +18,8 @@ instâncias, está implementada.
   diretório, proteção contra exclusão e problemas reportados pelo Lima.
 - Iniciar, desligar, reiniciar e excluir instâncias. A exclusão é confirmada pela digitação do nome
   e nunca é forçada.
+- Área **Activity**, no rodapé, com as operações em andamento e as 50 mais recentes da sessão. A
+  divisória ajusta a altura, também pelas setas quando tem o foco.
 - Comandos equivalentes da CLI do Lima, prontos para copiar, no botão **CLI commands**.
 - Identidade visual própria, com tema claro, escuro ou o do sistema, escolhido na barra superior.
 - Uma única cópia da aplicação por usuário. Fechá-la nunca interrompe uma máquina virtual.
