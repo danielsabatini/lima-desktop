@@ -19,10 +19,10 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Install Fyne development headers
+      - name: Install Fyne development headers and QEMU
         run: |
           sudo apt-get update
-          sudo apt-get install -y gcc libgl1-mesa-dev xorg-dev libwayland-dev libxkbcommon-dev
+          sudo apt-get install -y gcc libgl1-mesa-dev xorg-dev libwayland-dev libxkbcommon-dev qemu-system-x86 qemu-utils
 
       - name: Set up Go
         uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
