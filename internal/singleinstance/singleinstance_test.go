@@ -257,3 +257,16 @@ func TestPathTooLongForASocket(t *testing.T) {
 		t.Errorf("Acquire() = (%v, %v)", server, err)
 	}
 }
+
+// The directory already protects the socket; its own permissions do too.
+func TestSocketIsOnlyForTheUser(t *testing.T) {
+	first := serve(t, socketDir(t))
+
+	info, err := os.Lstat(filepath.Join(first.dir, socketName))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := info.Mode().Perm(); got != 0o600 {
+		t.Errorf("permissions = %o, want 600", got)
+	}
+}

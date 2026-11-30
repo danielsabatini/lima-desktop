@@ -7,7 +7,8 @@ Canal local entre uma nova cópia da aplicação e a cópia já em execução do
 ## Transport
 
 - Socket de domínio Unix, criado somente enquanto a aplicação está aberta.
-- Diretório privado ao usuário, com permissão `0700`; caminho isolado em `internal/platform`:
+- Diretório privado ao usuário, com permissão `0700`, e socket com permissão `0600`; caminho
+  isolado em `internal/platform`:
   - Linux: `$XDG_RUNTIME_DIR/lima-desktop/instance.sock` (fallback: diretório temporário por
     usuário).
   - macOS: `<os.TempDir()>/lima-desktop/instance.sock`.

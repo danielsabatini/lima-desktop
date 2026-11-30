@@ -68,6 +68,10 @@ func Acquire(dir string) (*Server, error) {
 	if err != nil {
 		return nil, fmt.Errorf("listen on the socket: %w", err)
 	}
+	// The process umask may let the group connect.
+	if err := os.Chmod(address.Name, 0o600); err != nil {
+		return nil, errors.Join(fmt.Errorf("restrict the socket: %w", err), listener.Close())
+	}
 	return &Server{listener: listener}, nil
 }
 
