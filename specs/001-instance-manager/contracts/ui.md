@@ -161,6 +161,9 @@ privileges." (R16).
 
 ## Operation Feedback (FR-038–FR-041)
 
+O local do andamento e do resultado e o tamanho mínimo da janela foram substituídos pela
+funcionalidade [003-activity-panel](../../003-activity-panel/contracts/ui.md).
+
 - Várias operações em instâncias diferentes: cada linha exibe o próprio progresso, e a barra de
   ambiente mostra "<n> operations in progress".
 - Durante a operação: rótulo "Starting…", "Stopping…", "Restarting…" ou "Deleting…", com o tempo

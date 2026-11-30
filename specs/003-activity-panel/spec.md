@@ -19,6 +19,15 @@ uma área abaixo que possa ser oculta, que mostra o que está acontecendo e um p
   abre; a escolha do usuário é lembrada.
 - Q: O que acontece com a faixa de operação no painel de detalhes? → A: Sai por completo; o andamento
   e o resultado ficam na área de atividade, e a lista continua mostrando o progresso na linha.
+- Q: Qual altura a área aberta deve ter? → A: O usuário a ajusta arrastando a divisória, e o tamanho
+  é lembrado. Por padrão, mostra as duas operações mais recentes.
+- Q: Qual o tamanho da janela? → A: Abre em 1024 × 768 e tem mínimo de 800 × 600.
+- Q: Na validação, o aviso em uma segunda linha cortava a lista. Como exibir o andamento? → A: Em uma
+  linha, com textos curtos; o que foi pedido já aparece na coluna da ação, e a altura padrão
+  acompanha os dois itens mais recentes.
+- Q: Como simplificar a situação de cada item? → A: Apenas uma palavra: o verbo do andamento
+  ("Starting…"), o resultado ("Started") ou "Error" e "Warning", estes com o botão "Show details",
+  que explica. Os estados normais de um início não geram alerta.
 
 ## Background
 
@@ -42,15 +51,16 @@ qualquer instância, sem que o restante da tela se mova.
 **Acceptance Scenarios**:
 
 1. **Given** uma operação em andamento, **When** o usuário abre a área de atividade, **Then** vê a
-   hora, a instância, a ação, o que foi pedido, o que o Lima informa e o tempo decorrido.
+   hora, a instância, a ação, o verbo do andamento e o tempo decorrido.
 2. **Given** operações em instâncias diferentes, **When** o usuário seleciona qualquer uma, **Then**
    a área mostra todas.
 3. **Given** a área recolhida com uma operação em andamento, **When** o usuário olha o rodapé,
    **Then** vê quantas operações estão em andamento.
-4. **Given** uma operação demorada, ou uma instância que o Lima informa como em execução antes de o
-   sistema estar pronto, **When** o usuário vê o item, **Then** o aviso correspondente aparece nele.
-5. **Given** uma instância sendo iniciada, **When** o Lima a informa como `Broken`, **Then** o item
-   explica que esse estado pode ser passageiro durante a inicialização.
+4. **Given** uma operação demorada, **When** o usuário vê o item, **Then** ele aparece como alerta,
+   com acesso aos detalhes que explicam a demora.
+5. **Given** um início em que o Lima informa `Running` antes de o sistema estar pronto, ou `Broken`
+   por instantes, **When** o usuário vê o item, **Then** ele continua como início em andamento, sem
+   alerta.
 6. **Given** o início, o andamento ou o fim de uma operação, **When** o usuário vê o painel de
    detalhes, **Then** o conteúdo dele não muda de lugar por causa da operação.
 
@@ -69,8 +79,8 @@ sucesso.
 
 1. **Given** operações concluídas, **When** o usuário abre a área, **Then** vê as mais recentes
    primeiro, cada uma com o resultado e a duração.
-2. **Given** uma operação que falhou, **When** o usuário vê o item, **Then** lê o problema e a ação
-   sugerida e pode abrir o diagnóstico daquela operação.
+2. **Given** uma operação que falhou, **When** o usuário vê o item, **Then** ele aparece como erro, e
+   os detalhes informam o problema, a ação sugerida, o estado informado pelo Lima e o diagnóstico.
 3. **Given** uma instância excluída, **When** o usuário vê a área, **Then** o registro da exclusão
    continua nela.
 4. **Given** a aplicação reaberta, **When** o usuário abre a área, **Then** o histórico anterior não
@@ -117,12 +127,13 @@ O usuário abre e recolhe a área quando quer, e a aplicação lembra a escolha.
   ser aberta e recolhida.
 - **FR-002**: Cada operação solicitada pela aplicação MUST ter um item com hora de início, instância,
   ação, situação e tempo decorrido ou duração.
-- **FR-003**: Enquanto a operação estiver em andamento, o item MUST distinguir o que foi solicitado
-  do estado que o Lima informa.
-- **FR-004**: O item MUST apresentar os avisos de operação demorada e de instância informada como em
-  execução antes de estar pronta.
-- **FR-005**: Quando o Lima informar `Broken` durante um início em andamento, o item MUST explicar que
-  o estado pode ser passageiro, sem alterar o estado exibido.
+- **FR-003**: Enquanto a operação estiver em andamento, a situação do item MUST ser o verbo da ação
+  solicitada. O estado informado pelo Lima continua na lista e no painel de detalhes, separado do
+  pedido.
+- **FR-004**: Uma operação demorada MUST aparecer como "Warning", com acesso aos detalhes que
+  explicam a demora.
+- **FR-005**: Estados esperados durante um início, como `Running` antes de o sistema estar pronto ou
+  `Broken` por instantes, MUST NOT gerar alerta no item.
 - **FR-006**: Recolhida, a área MUST mostrar uma linha de resumo: o número de operações em andamento
   e, sem nenhuma, o resultado mais recente ou a ausência de atividade.
 - **FR-007**: A contagem de operações em andamento MUST deixar a barra superior e passar ao resumo da
@@ -133,11 +144,14 @@ O usuário abre e recolhe a área quando quer, e a aplicação lembra a escolha.
 #### History (User Story 2)
 
 - **FR-009**: Os itens MUST ser ordenados do mais recente para o mais antigo.
-- **FR-010**: Um item concluído MUST informar o resultado, com ícone e texto, e, quando não houver
-  sucesso, o problema, a ação sugerida e o acesso ao diagnóstico daquela operação.
+- **FR-010**: Um item concluído com sucesso MUST informar o resultado em uma palavra, com ícone. Uma
+  falha MUST aparecer como "Error" e os demais finais como "Warning", com ícones distintos e o botão
+  "Show details", que informa o problema, a ação sugerida, o estado informado pelo Lima e o
+  diagnóstico daquela operação.
 - **FR-011**: A área MUST manter no máximo 50 itens, sem remover operações em andamento.
 - **FR-012**: O histórico MUST existir somente enquanto a aplicação estiver aberta e MUST NOT ser
-  gravado em arquivo além do que o log já registra.
+  gravado em arquivo além do que o log já registra. Somente a visibilidade e a altura da área são
+  persistidas.
 - **FR-013**: Itens MUST NOT expor informações sensíveis, seguindo a redação já adotada.
 
 #### Visibility (User Story 3)
@@ -149,10 +163,15 @@ O usuário abre e recolhe a área quando quer, e a aplicação lembra a escolha.
 
 #### Layout and Preservation (all User Stories)
 
-- **FR-017**: Com a área recolhida, o painel de detalhes MUST continuar sem rolagem a partir de
-  800 × 500. Com a área aberta, MUST continuar sem rolagem a partir de 1024 × 640; abaixo disso, MAY
-  rolar, sem esconder conteúdo.
-- **FR-018**: A área aberta MUST ter altura limitada e rolagem própria.
+- **FR-017**: A janela MUST abrir em 1024 × 768 e MUST NOT encolher abaixo de 800 × 600. Esses
+  tamanhos substituem o mínimo de 800 × 500 das funcionalidades anteriores. Com a área recolhida ou
+  aberta na altura padrão, o painel de detalhes MUST continuar sem rolagem a partir do mínimo; com a
+  área aumentada pelo usuário, MAY rolar, sem esconder conteúdo. A exigência de cinco instâncias
+  visíveis da funcionalidade 002 vale com a área recolhida.
+- **FR-018**: A área aberta MUST ter rolagem própria e, por padrão, altura para as duas operações
+  mais recentes.
+- **FR-018a**: O usuário MUST poder ajustar a altura arrastando a divisória ou pelo teclado. A altura
+  MUST ser lembrada e MUST NOT impedir que o restante da janela mantenha um espaço mínimo.
 - **FR-019**: Operações, confirmações, aviso ao fechar, faixa de avisos e área Troubleshoot MUST ser
   preservados.
 
@@ -173,6 +192,8 @@ O usuário abre e recolhe a área quando quer, e a aplicação lembra a escolha.
 - **SC-004**: Após 60 operações, a área mantém 50 itens e todas as que estão em andamento.
 - **SC-005**: Em 100% das reaberturas testadas, a escolha de abrir ou recolher é mantida e o histórico
   começa vazio.
+- **SC-007**: Na primeira abertura da área, as duas operações mais recentes ficam visíveis, e a
+  altura escolhida é mantida ao reabrir.
 - **SC-006**: 100% dos cenários das funcionalidades anteriores continuam aprovados, considerando a
   mudança de lugar do andamento e do resultado.
 
