@@ -48,7 +48,7 @@ func assertStoppedInstance(t *testing.T, got Instance) {
 	got.Resources = Resources{}
 	want := Instance{
 		Name: "default", State: StateStopped, Dir: "/home/user/.lima/default",
-		VMType: "qemu", Arch: "x86_64", MinimumLimaVersion: "2.0.0",
+		VMType: "qemu", Arch: "x86_64", OS: "Linux", MinimumLimaVersion: "2.0.0",
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("instance = %+v, want %+v", got, want)

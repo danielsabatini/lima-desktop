@@ -24,11 +24,13 @@ type Resources struct {
 type Instance struct {
 	// Name identifies the instance. It is external input: validate it with
 	// ValidateName before passing it to a command.
-	Name      string
-	State     State
-	Dir       string
-	VMType    string
-	Arch      string
+	Name   string
+	State  State
+	Dir    string
+	VMType string
+	Arch   string
+	// OS is the type of the guest system, such as "Linux", or "".
+	OS        string
 	Resources Resources
 	// Protected instances cannot be deleted.
 	Protected bool
@@ -66,6 +68,7 @@ type listEntry struct {
 	Errors    []string `json:"errors"`
 	Config    struct {
 		MinimumLimaVersion string `json:"minimumLimaVersion"`
+		OS                 string `json:"os"`
 	} `json:"config"`
 }
 
@@ -108,6 +111,7 @@ func (c Client) parseInstance(line []byte) (Instance, error) {
 		Dir:                entry.Dir,
 		VMType:             entry.VMType,
 		Arch:               entry.Arch,
+		OS:                 entry.Config.OS,
 		Resources:          Resources{CPUs: entry.CPUs, Memory: entry.Memory, Disk: entry.Disk},
 		Protected:          entry.Protected,
 		MinimumLimaVersion: entry.Config.MinimumLimaVersion,

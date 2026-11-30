@@ -163,6 +163,22 @@ func TestIntegrationClient(t *testing.T) {
 	}
 }
 
+// assertGuestQueryDoesNotStart checks that asking a stopped instance for its
+// system fails and leaves it stopped.
+func assertGuestQueryDoesNotStart(t *testing.T, runner ExecRunner, name string) {
+	t.Helper()
+	if system, err := (Client{Runner: runner}).GuestOS(context.Background(), name); err == nil {
+		t.Errorf("GuestOS() of a stopped instance = %q, want a failure", system)
+	}
+	after := listInstances(t, runner)[0]
+	if after["status"] != "Stopped" {
+		t.Errorf("status = %v after asking for the guest system", after["status"])
+	}
+	if config, _ := after["config"].(map[string]any); config["os"] != "Linux" {
+		t.Errorf("config.os = %v", config["os"])
+	}
+}
+
 // TestIntegrationInstance checks the fields and the rules the application
 // relies on, as documented in contracts/limactl.md.
 func TestIntegrationInstance(t *testing.T) {
@@ -203,6 +219,8 @@ func TestIntegrationInstance(t *testing.T) {
 	if !errors.As(err, &exitErr) || diagnostic.ExitCode == 0 || len(diagnostic.Messages) == 0 {
 		t.Errorf("stop of a stopped instance: error = %v, diagnostic = %+v, want a failure", err, diagnostic)
 	}
+
+	assertGuestQueryDoesNotStart(t, runner, name)
 
 	mustRun(t, runner, "protect", "--", name)
 	if got := listInstances(t, runner)[0]["protected"]; got != true {
