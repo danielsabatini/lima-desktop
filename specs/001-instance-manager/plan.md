@@ -114,7 +114,8 @@ specs/001-instance-manager/
 │   └── ui.md
 ├── checklists/
 │   └── requirements.md
-└── tasks.md             # Phase 2 output (/speckit.tasks command - NOT created by /speckit.plan)
+├── tasks.md             # Phase 2 output (/speckit.tasks command - NOT created by /speckit.plan)
+└── validation.md        # Registro da validação (T099, T100)
 ```
 
 ### Source Code (repository root)
@@ -157,7 +158,7 @@ sonar-project.properties
 
 ```text
 cmd/lima-desktop → ui, inventory, environment, lima, applog, singleinstance, platform
-ui               → inventory, environment, lima (somente tipos)
+ui               → inventory, environment, lima (tipos e funções sem I/O)
 inventory        → lima, environment
 environment      → lima, platform
 lima             → platform
@@ -166,7 +167,7 @@ singleinstance   → platform
 platform         → (somente biblioteca padrão)
 ```
 
-Nenhum pacote importa `ui`, exceto `cmd/lima-desktop`. Somente `ui` importa o Fyne.
+Nenhum pacote importa `ui`, exceto `cmd/lima-desktop`. Somente `ui` e `cmd/lima-desktop` importam o Fyne.
 
 **Structure Decision**: Layout `cmd/` + `internal/`, conforme a documentação oficial do Go
 "Organizing a Go module" (<https://go.dev/doc/modules/layout>) para um comando com pacotes de suporte

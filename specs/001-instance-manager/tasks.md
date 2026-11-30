@@ -233,16 +233,19 @@ do código (`*_test.go`), conforme a convenção do Go; fixtures em `internal/li
 
 **Purpose**: Documentação, quality gates e validação final
 
-- [ ] T091 [P] Criar `docs/architecture.md` com os pacotes implementados, suas responsabilidades e as dependências permitidas (plan.md; Governance, Project structure registry)
-- [ ] T092 [P] Criar `docs/learning/001-instance-manager.md` com os conceitos de Go usados, onde aparecem no código e links oficiais (constituição, princípio IX)
-- [ ] T093 [P] Completar `README.md` com uso, requisitos, Linux AMD64 como **única** plataforma suportada nesta versão (macOS e Windows em validação futura, constituição VII), limitação de leitor de tela (research.md R17) e comandos `make check`, `make sonar` e `make verify`, refletindo apenas o comportamento implementado
-- [ ] T094 [P] Registrar a funcionalidade na seção `Unreleased` de `CHANGELOG.md`
-- [ ] T095 Revisar todas as fixtures em `internal/lima/testdata/` para garantir anonimização completa (AGENTS.md 3.1)
-- [ ] T096 Executar `make check` e corrigir as falhas, sem enfraquecer testes ou lint (AGENTS.md 4.8), usando o `Makefile`
-- [ ] T097 Executar `make verify` (pipeline de qualidade: `check` e `sonar`) e obter aprovação do quality gate "Sonar way" com cobertura ≥ 80% no código novo e todos os security hotspots revisados (research.md R19), usando o `Makefile` e o `sonar-project.properties`
-- [ ] T098 Executar os testes de integração, inclusive o de ciclo de vida com confirmação do responsável (download de imagem), conforme `specs/001-instance-manager/quickstart.md`
-- [ ] T099 Executar os cenários de validação manual US1–US4, Troubleshoot e Security Checks de `specs/001-instance-manager/quickstart.md` e registrar o resultado
-- [ ] T100 Verificar os critérios SC-001 a SC-010 de `specs/001-instance-manager/spec.md` contra os resultados de T096–T099 e o Definition of Done da constituição
+- [X] T091 [P] Criar `docs/architecture.md` com os pacotes implementados, suas responsabilidades e as dependências permitidas (plan.md; Governance, Project structure registry)
+- [X] T092 [P] Criar `docs/learning/001-instance-manager.md` com os conceitos de Go usados, onde aparecem no código e links oficiais (constituição, princípio IX)
+- [X] T093 [P] Completar `README.md` com uso, requisitos, Linux AMD64 como **única** plataforma suportada nesta versão (macOS e Windows em validação futura, constituição VII), limitação de leitor de tela (research.md R17) e comandos `make check`, `make sonar` e `make verify`, refletindo apenas o comportamento implementado
+- [X] T094 [P] Registrar a funcionalidade na seção `Unreleased` de `CHANGELOG.md`
+- [X] T095 Revisar todas as fixtures em `internal/lima/testdata/` para garantir anonimização completa (AGENTS.md 3.1)
+- [X] T096 Executar `make check` e corrigir as falhas, sem enfraquecer testes ou lint (AGENTS.md 4.8), usando o `Makefile`
+- [X] T097 Executar `make verify` (pipeline de qualidade: `check` e `sonar`) e obter aprovação do quality gate "Sonar way" com cobertura ≥ 80% no código novo e todos os security hotspots revisados (research.md R19), usando o `Makefile` e o `sonar-project.properties`
+- [X] T098 Executar os testes de integração, inclusive o de ciclo de vida com confirmação do responsável (download de imagem), conforme `specs/001-instance-manager/quickstart.md`
+- [X] T099 Executar os cenários de validação manual US1–US4, Troubleshoot e Security Checks de `specs/001-instance-manager/quickstart.md` e registrar o resultado
+- [X] T100 Verificar os critérios SC-001 a SC-010 de `specs/001-instance-manager/spec.md` contra os resultados de T096–T099 e o Definition of Done da constituição
+
+
+Resultado de T099 e T100 em [validation.md](validation.md).
 
 ---
 
