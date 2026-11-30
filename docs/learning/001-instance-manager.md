@@ -92,3 +92,12 @@ com o local no código e a documentação oficial.
 | Injected dependencies | O teste fornece um agendador falso e não precisa esperar | `copy_button_test.go` | [testing](https://pkg.go.dev/testing) |
 | Headless UI tests | `fyne.io/fyne/v2/test` testa widgets sem abrir janela | `internal/ui/` | [Testing Graphical Apps](https://docs.fyne.io/started/testing/) |
 
+## Integration Tests
+
+| Concept | Explanation | Where | Reference |
+|---|---|---|---|
+| Build tag | `//go:build integration` só compila o arquivo com `-tags integration` | `internal/lima/integration_test.go` | [Build constraints](https://pkg.go.dev/cmd/go#hdr-Build_constraints) |
+| `t.Skip` | Ignora o teste quando o ambiente não foi preparado | `integrationRunner` | [testing.T.Skip](https://pkg.go.dev/testing#T.Skip) |
+| `-count=1` | Desliga o cache de testes, pois o Go não percebe mudanças em programas externos | `Makefile` | [Testing flags](https://pkg.go.dev/cmd/go#hdr-Testing_flags) |
+| `map[string]any` | Decodifica um JSON sem definir um tipo antes | `listInstances` | [encoding/json](https://pkg.go.dev/encoding/json#Unmarshal) |
+
