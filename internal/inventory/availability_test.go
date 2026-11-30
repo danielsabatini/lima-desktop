@@ -94,7 +94,7 @@ func TestCheckBlockingConditions(t *testing.T) {
 }
 
 func TestCheckDelete(t *testing.T) {
-	const protected = "Instance is protected against deletion"
+	const protected = "Instance is protected against deletion. Use Unprotect first"
 	tests := []struct {
 		name      string
 		state     lima.State
