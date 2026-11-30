@@ -1,0 +1,26 @@
+# golangci-lint configuration. Decisions: specs/001-instance-manager/research.md (R19).
+version: "2"
+
+run:
+  # Lint integration tests too; they are hidden behind a build tag.
+  build-tags:
+    - integration
+
+linters:
+  # standard: errcheck, govet, ineffassign, staticcheck, unused.
+  default: standard
+  enable:
+    - errorlint # correct handling of wrapped errors
+    - gosec # security checks
+    - misspell
+    - nolintlint # every suppression needs a justification
+    - revive # idiomatic Go conventions
+  settings:
+    nolintlint:
+      require-explanation: true
+      require-specific: true
+
+formatters:
+  enable:
+    - gofmt
+    - goimports
