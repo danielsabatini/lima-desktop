@@ -30,6 +30,10 @@ O formato segue [Keep a Changelog 1.1](https://keepachangelog.com/en/1.1.0/), e 
   resultado **Interrupted** para o início.
 - Etapas das operações na área **Activity**: download ou uso em cache dos arquivos, preparação do
   disco e fases do boot, com a duração de cada uma e a atual no resumo.
+- Edição de instâncias desligadas pelo botão **Edit**: altera CPUs, memória, disco (somente para
+  aumentar) e o compartilhamento da pasta pessoal somente leitura, com comando equivalente da CLI e
+  acompanhamento na **Activity**.
+- Botão **CLI commands** renomeado para **CLI**, com a mesma largura de **Edit**.
 - Proteção contra exclusão, na criação ou pelos botões **Protect** e **Unprotect**.
 - Área **Instance information** com os motivos das ações indisponíveis, os problemas da instância e
   avisos sobre as pastas alcançadas, os recursos, a recuperação e os convidados Windows e FreeBSD,

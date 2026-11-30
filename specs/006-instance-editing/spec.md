@@ -17,7 +17,7 @@
 - Q: E se a máquina já compartilhar outras pastas configuradas pelo terminal? → A: Só altera
   compartilhamentos se o usuário mudar essa opção; quando houver outras pastas, avisa que a
   mudança as substitui.
-- Q: Onde fica o botão Edit? → A: No quadro de detalhes, ao lado de "CLI commands".
+- Q: Onde fica o botão Edit? → A: No quadro de detalhes, ao lado de "CLI" (antes "CLI commands").
 
 ## Background
 
@@ -100,6 +100,8 @@ apenas informações úteis que a tela ainda não mostra no momento da ação.
 
 - **Instância ligada antes de confirmar "Save"**: a edição é revalidada antes de rodar e recusada
   com o motivo, sem executar o comando.
+- **Pastas alteradas fora da aplicação com o diálogo aberto**: se a edição incluir
+  compartilhamentos, a aplicação descarta o pedido e pede para reabrir o diálogo.
 - **Disco atual não inteiro ou menor que 5 GiB**: o mínimo aceito é arredondado para cima em GiB
   inteiros (ao menos 5 GiB), para nunca tentar reduzir o disco.
 - **Configuração de pastas desconhecida pelo Lima**: a opção de compartilhamento fica desabilitada,
@@ -108,9 +110,9 @@ apenas informações úteis que a tela ainda não mostra no momento da ação.
 - **Disco maior que o espaço livre conhecido**: gera aviso, sem impedir a edição.
 - **Falha do `limactl edit`**: a operação termina como erro na área de atividade, com acesso à
   mensagem, à ação sugerida e ao diagnóstico.
-- **Comandos equivalentes**: "CLI commands" permanece somente com as ações que não exigem valores
-  digitados, e o diálogo de edição mostra o comando `limactl edit` correspondente ao que foi
-  alterado.
+- **Comandos equivalentes**: o botão "CLI" mantém o diálogo "CLI commands for <name>" somente com
+  as ações que não exigem valores digitados, e o diálogo de edição mostra o comando `limactl edit`
+  correspondente ao que foi alterado.
 
 ## Requirements *(mandatory)*
 
@@ -118,8 +120,8 @@ apenas informações úteis que a tela ainda não mostra no momento da ação.
 
 #### Availability and Entry Point (User Story 1)
 
-- **FR-001**: A aplicação MUST oferecer o botão "Edit" no quadro de detalhes, ao lado de "CLI
-  commands", visível quando uma instância estiver selecionada.
+- **FR-001**: A aplicação MUST oferecer o botão "Edit" no quadro de detalhes, imediatamente à
+  esquerda de "CLI" e com a mesma largura, visível quando uma instância estiver selecionada.
 - **FR-002**: "Edit" MUST ficar disponível somente quando o ambiente estiver pronto, a instância
   estiver `Stopped`, não houver operação em andamento sobre ela, o nome for válido e ela não exigir
   um Lima mais novo; caso contrário, o motivo MUST aparecer em "Instance information".

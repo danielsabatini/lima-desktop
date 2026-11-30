@@ -5,8 +5,8 @@ Aplicação desktop open source para administração de máquinas virtuais geren
 
 ## Status
 
-Em desenvolvimento inicial, sem versão publicada. O gerenciamento e a criação de instâncias estão
-implementados.
+Em desenvolvimento inicial, sem versão publicada. O gerenciamento, a criação e a edição de
+instâncias estão implementados.
 
 ## Features
 
@@ -20,6 +20,9 @@ implementados.
   executar, com nome, CPUs, memória e disco. Por padrão a instância não acessa pastas do
   computador; a pasta pessoal pode ser compartilhada somente para leitura. O local da instância e o
   comando equivalente são mostrados antes de criar.
+- Editar CPUs, memória, disco (sem diminuir) e o compartilhamento da pasta pessoal de instâncias
+  desligadas pelo botão **Edit**, preservando pastas configuradas fora da aplicação quando o
+  compartilhamento não é alterado.
 - Proteger instâncias contra exclusão, na criação ou depois (**Protect** e **Unprotect**).
 - Iniciar, desligar, reiniciar e excluir instâncias. A exclusão é confirmada pela digitação do nome
   e nunca é forçada.
@@ -33,7 +36,7 @@ implementados.
   instância selecionada: motivos das ações indisponíveis, problemas informados para ela, pastas do
   computador que ela alcança e avisos sobre recursos, recuperação e convidados Windows e FreeBSD. O
   que foi feito fica na **Activity**.
-- Comandos equivalentes da CLI do Lima, prontos para copiar, no botão **CLI commands**.
+- Comandos equivalentes da CLI do Lima, prontos para copiar, no botão **CLI**.
 - Identidade visual própria, com tema claro, escuro ou o do sistema, escolhido na barra superior.
 - Uma única cópia da aplicação por usuário. Fechá-la nunca interrompe uma máquina virtual.
 
@@ -78,7 +81,7 @@ make install-icon     # remove com: make uninstall-icon
 | Enter / Esc | Confirma ou cancela um diálogo |
 | Ctrl+R | Atualiza a lista |
 
-Na exclusão, Enter no campo do nome não confirma: leve o foco ao botão **Delete**.
+Na exclusão e na edição, Enter nos campos não confirma: leve o foco ao botão **Delete** ou **Save**.
 
 O botão **Troubleshoot** mostra o local do log, a última falha e permite verificar o ambiente
 novamente. O log fica apenas no computador, em `$XDG_STATE_HOME/lima-desktop/` ou
@@ -87,7 +90,8 @@ novamente. O log fica apenas no computador, em `$XDG_STATE_HOME/lima-desktop/` o
 ## Known Limitations
 
 - Sem suporte a leitor de tela: o recurso do Fyne ainda é experimental.
-- Não altera a configuração de instâncias existentes nem usa modelos próprios; use a CLI do Lima.
+- Na edição de instâncias existentes, altera CPUs, memória, disco e compartilhamento da pasta
+  pessoal; opções avançadas e modelos próprios continuam pela CLI do Lima.
 - Não escolhe o local das instâncias: elas ficam no diretório do Lima (`~/.lima`, ou o indicado pela
   variável `LIMA_HOME`).
 - Com o pacote oficial do Lima 2.0.0, que vem incompleto, não é possível criar instâncias; atualize
