@@ -29,6 +29,8 @@ type Services struct {
 	NewTemplates func(environment.Environment) TemplatesFunc
 	// NewCreator returns how to create an instance.
 	NewCreator func(environment.Environment) CreateFunc
+	// NewEditor returns how to edit an instance.
+	NewEditor func(environment.Environment) EditFunc
 	// HostResources measures the computer; it may block.
 	HostResources func(environment.Environment) inventory.HostResources
 	// Home is the home folder of the user, or "" if unknown.
@@ -52,10 +54,16 @@ type CreateFunc func(
 	ctx context.Context, request lima.CreateRequest, progress lima.ProgressFunc,
 ) (lima.Diagnostic, error)
 
-// creator is what a ready environment offers to create instances.
+// EditFunc changes the settings of a stopped instance, normally lima.Client.Edit.
+type EditFunc func(
+	ctx context.Context, request lima.EditRequest, progress lima.ProgressFunc,
+) (lima.Diagnostic, error)
+
+// creator is what a ready environment offers to create and edit instances.
 type creator struct {
 	templates TemplatesFunc
 	create    CreateFunc
+	edit      EditFunc
 	host      func(environment.Environment) inventory.HostResources
 }
 

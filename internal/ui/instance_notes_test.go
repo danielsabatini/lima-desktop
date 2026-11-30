@@ -7,7 +7,6 @@ import (
 )
 
 const (
-	editText    = `• To change CPUs, memory or disk, stop the instance and use "limactl edit". The disk can only grow.`
 	guestText   = "• The Linux distribution is only shown while the instance is running."
 	brokenText  = "• Start is accepted while the instance is Broken and may recover it."
 	privateText = "• No folder of this computer is shared with the instance."
@@ -26,7 +25,7 @@ func TestInstanceInformationNotes(t *testing.T) {
 
 		assertShows(t, window, "Instance information", "Good to know",
 			"• The disk grows as it is used: the allocated size is its limit.",
-			"• CPUs, memory and disk show what is allocated, not what is in use.", editText)
+			"• CPUs, memory and disk show what is allocated, not what is in use.")
 		warnings := []string{
 			"• " + system + " guests are experimental in Lima (since version " + since + ").",
 			"• Stopping may take a few minutes: Lima forces it if the guest does not respond.",

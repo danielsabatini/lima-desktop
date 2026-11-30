@@ -22,8 +22,8 @@ func eligibleStates(action lima.Action) []lima.State {
 		return []lima.State{lima.StateStopped, lima.StateBroken}
 	case lima.ActionStop, lima.ActionRestart:
 		return []lima.State{lima.StateRunning}
-	case lima.ActionDelete:
-		// Removing any other state would need a forced deletion.
+	case lima.ActionDelete, lima.ActionEdit:
+		// Editing or removing another state would interrupt or force it.
 		return []lima.State{lima.StateStopped}
 	case lima.ActionProtect, lima.ActionUnprotect:
 		// The protection does not depend on whether the instance runs.

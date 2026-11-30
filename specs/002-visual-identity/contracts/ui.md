@@ -46,3 +46,5 @@ De cima para baixo:
 
 > A [funcionalidade 004](../../004-instance-creation/contracts/ui.md) move os motivos e os problemas
 > para a área "Instance information", abaixo dos detalhes.
+> A [funcionalidade 006](../../006-instance-editing/contracts/ui.md) encurta o rótulo do botão
+> para "CLI", ao lado de "Edit", mantendo "CLI commands for <name>" no diálogo.

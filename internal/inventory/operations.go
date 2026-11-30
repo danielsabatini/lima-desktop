@@ -98,7 +98,7 @@ func (o Operation) Elapsed(now time.Time) time.Duration {
 // SlowThreshold is the duration expected for the action.
 func (o Operation) SlowThreshold() time.Duration {
 	switch o.Action {
-	case lima.ActionStop, lima.ActionDelete, lima.ActionProtect, lima.ActionUnprotect:
+	case lima.ActionStop, lima.ActionDelete, lima.ActionProtect, lima.ActionUnprotect, lima.ActionEdit:
 		return slowStopThreshold
 	case lima.ActionCreate:
 		return slowCreateThreshold
@@ -125,6 +125,10 @@ type Request struct {
 	Name   string
 	List   ListFunc
 	Run    RunFunc
+	// Recheck validates action-specific prerequisites against the new listing.
+	Recheck func(instance lima.Instance) error
+	// Confirm overrides the default post-action state check when non-nil.
+	Confirm func(instance lima.Instance, found bool) bool
 }
 
 // candidate is an external operation seen once and awaiting confirmation.
@@ -232,15 +236,14 @@ func (t *Tracker) execute(ctx context.Context, id uint64, request Request) {
 		return
 	}
 	activeAction := t.otherActiveAction(id, request.Name)
-	if check := CheckAction(request.Env, instance, activeAction, request.Action); !check.Allowed {
+	if err := request.check(instance, activeAction); err != nil {
 		if t.wasInterrupted(id) {
 			t.finish(id, StateInterrupted, OperationResult{
 				Outcome: OutcomeUnconfirmed, Context: what, Message: "Interrupted",
 			})
 			return
 		}
-		t.finish(id, StateDiscarded, failure(what,
-			&lima.Error{Context: what, Cause: check.Reason}, lima.Diagnostic{}))
+		t.finish(id, StateDiscarded, failure(what, err, lima.Diagnostic{}))
 		return
 	}
 
@@ -263,6 +266,16 @@ func (t *Tracker) execute(ctx context.Context, id uint64, request Request) {
 
 	t.advance(id, StateConfirming)
 	t.confirm(ctx, id, request, what, diagnostic)
+}
+
+func (request Request) check(instance lima.Instance, activeAction lima.Action) error {
+	if check := CheckAction(request.Env, instance, activeAction, request.Action); !check.Allowed {
+		return errors.New(check.Reason)
+	}
+	if request.Recheck != nil {
+		return request.Recheck(instance)
+	}
+	return nil
 }
 
 // create performs a creation, which unlike the other actions needs a name that
@@ -322,7 +335,11 @@ func (t *Tracker) confirm(ctx context.Context, id uint64, request Request, what 
 	deadline := t.now().Add(confirmationWindow)
 	for {
 		instance, found, err := t.observe(ctx, request)
-		if err == nil && expectedState(request.Action, instance, found) {
+		confirmed := expectedState(request.Action, instance, found)
+		if request.Confirm != nil {
+			confirmed = request.Confirm(instance, found)
+		}
+		if err == nil && confirmed {
 			state, outcome, message := StateSucceeded, OutcomeSucceeded, "Succeeded"
 			if request.Action == lima.ActionStop && t.hasWarningStep(id) {
 				state, outcome = StateForced, OutcomeUnconfirmed
@@ -377,6 +394,8 @@ func unconfirmedMessage(action lima.Action, instance lima.Instance, found bool, 
 		return "Completed, but Lima no longer reports the instance"
 	case action == lima.ActionProtect || action == lima.ActionUnprotect:
 		return "Completed, but Lima does not report the change"
+	case action == lima.ActionEdit:
+		return "Completed, but Lima reports different settings"
 	default:
 		return "Completed, but Lima reports " + string(instance.State)
 	}

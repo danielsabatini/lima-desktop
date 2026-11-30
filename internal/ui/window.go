@@ -92,8 +92,9 @@ type Window struct {
 	readingTemplates bool
 	// environments counts the ones shown, to discard results of an older one.
 	environments uint64
-	// creating is the open dialog of a new instance, or nil.
+	// creating and editing hold the open dialogs, or nil.
 	creating *createDialog
+	editing  *editDialog
 	// followUps are the actions still to run on instances being created.
 	followUps map[string]followUp
 
@@ -144,11 +145,11 @@ func newWindow(app fyne.App, services Services, dispatch dispatcher) *Window {
 	w.tracker = inventory.NewTracker(w.store, dispatch.now, nil, w.operationChanged)
 	w.bar = newEnvironmentBar(themeSelector, w.refresh, w.openTroubleshoot)
 	w.setup = newSetupView(w.discover)
-	w.actions = newActionsPanel(w.request, w.showCommands)
+	w.actions = newActionsPanel(w.request, w.showEdit, w.showCommands)
 	w.activity = newActivityPanel(app.Preferences(), func(operation inventory.Operation, opener fyne.Focusable) {
 		w.showOperationDetails(operation, opener)
 	})
-	w.details = newDetailsView(w.actions.content, w.actions.commands, w.actions.reasons)
+	w.details = newDetailsView(w.actions.content, w.actions.edit, w.actions.commands, w.actions.reasons)
 	w.listing = newInstanceList(w.showSelection, w.rowState, w.request)
 	w.failure = newProblemView("", w.refresh)
 	w.banner = newProblemView("Outdated", w.refresh)
@@ -250,7 +251,7 @@ func (w *Window) discover() {
 
 	discover, newLister, newActions := w.services.Discover, w.services.NewLister, w.services.NewActions
 	newGuestOS := w.services.NewGuestOS
-	newTemplates, newCreator := w.services.NewTemplates, w.services.NewCreator
+	newTemplates, newCreator, newEditor := w.services.NewTemplates, w.services.NewCreator, w.services.NewEditor
 	host := w.services.HostResources
 	w.run(func(ctx context.Context) func() {
 		env := discover(ctx)
@@ -260,7 +261,11 @@ func (w *Window) discover() {
 		var creating creator
 		if env.Readiness == environment.Ready {
 			list, act = newLister(env), newActions(env)
-			creating = creator{templates: newTemplates(env), create: newCreator(env), host: host}
+			var edit EditFunc
+			if newEditor != nil {
+				edit = newEditor(env)
+			}
+			creating = creator{templates: newTemplates(env), create: newCreator(env), edit: edit, host: host}
 			if newGuestOS != nil {
 				guest = newGuestOS(env)
 			}
@@ -291,6 +296,9 @@ func (w *Window) showEnvironment(
 	w.environments++
 	if w.creating != nil {
 		w.creating.close()
+	}
+	if w.editing != nil {
+		w.editing.close()
 	}
 	w.logger.Info("environment discovered", "readiness", string(env.Readiness), "lima", env.LimaVersion)
 	w.setBusy(false)

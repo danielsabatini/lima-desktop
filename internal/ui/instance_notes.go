@@ -18,9 +18,7 @@ const (
 	distributionNote = "The Linux distribution is only shown while the instance is running."
 	diskNote         = "The disk grows as it is used: the allocated size is its limit."
 	allocatedNote    = "CPUs, memory and disk show what is allocated, not what is in use."
-	editNote         = `To change CPUs, memory or disk, stop the instance and use "limactl edit". ` +
-		"The disk can only grow."
-	forcedStopNote = "Stopping may take a few minutes: Lima forces it if the guest does not respond."
+	forcedStopNote   = "Stopping may take a few minutes: Lima forces it if the guest does not respond."
 )
 
 // experimentalGuests are the systems that Lima documents as experimental, with
@@ -41,7 +39,7 @@ func instanceNotes(instance lima.Instance) string {
 	if instance.State != lima.StateRunning && instance.OS == "Linux" {
 		notes = append(notes, distributionNote)
 	}
-	notes = append(notes, diskNote, allocatedNote, editNote)
+	notes = append(notes, diskNote, allocatedNote)
 	for _, guest := range experimentalGuests {
 		if strings.HasPrefix(instance.OS, guest.system) {
 			notes = append(notes,
