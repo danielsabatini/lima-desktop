@@ -101,3 +101,23 @@ com o local no código e a documentação oficial.
 | `-count=1` | Desliga o cache de testes, pois o Go não percebe mudanças em programas externos | `Makefile` | [Testing flags](https://pkg.go.dev/cmd/go#hdr-Testing_flags) |
 | `map[string]any` | Decodifica um JSON sem definir um tipo antes | `listInstances` | [encoding/json](https://pkg.go.dev/encoding/json#Unmarshal) |
 
+## Environment and Inventory
+
+| Concept | Explanation | Where | Reference |
+|---|---|---|---|
+| Dependency injection with function fields | `Discoverer` recebe funções que acessam o sistema; o teste troca todas | `internal/environment/discovery.go` | [Function types](https://go.dev/ref/spec#Function_types) |
+| Method value | `discoverer.Discover` passado como função, já ligado ao valor | `cmd/lima-desktop/main.go` | [Method values](https://go.dev/ref/spec#Method_values) |
+| Pointers for optional values | `*int` diferencia "não informado" (`nil`) de zero | `internal/lima/list.go` | [Pointers](https://go.dev/tour/moretypes/1) |
+| Slices | `slices.Clone` devolve uma cópia, para ninguém alterar o estado interno | `internal/inventory/store.go` | [slices](https://pkg.go.dev/slices) |
+| Sorting | `slices.SortFunc` com `cmp.Or` ordena por mais de um critério | `compareByName` | [cmp.Or](https://pkg.go.dev/cmp#Or) |
+| Generics | `pointer[T any]` funciona com qualquer tipo | `inventory_ui_test.go` | [Intro to generics](https://go.dev/doc/tutorial/generics) |
+
+## Graphical Interface
+
+| Concept | Explanation | Where | Reference |
+|---|---|---|---|
+| Struct embedding | `selectableList` contém `widget.List` e herda os métodos, substituindo `TypedKey` | `internal/ui/instance_list.go` | [Embedding](https://go.dev/doc/effective_go#embedding) |
+| Custom widget | `widget.BaseWidget` e `CreateRenderer` criam um componente próprio | `instanceRow` | [Writing a Custom Widget](https://docs.fyne.io/extend/custom-widget/) |
+| Goroutine lifecycle | `WaitGroup` e `context` garantem que o trabalho termina ao fechar | `internal/ui/window.go` | [Go Concurrency Patterns: Context](https://go.dev/blog/context) |
+| Containers and layouts | `Border`, `VBox`, `Stack` e `HSplit` posicionam os componentes | `internal/ui/` | [Containers and Layout](https://docs.fyne.io/explore/layouts/) |
+
