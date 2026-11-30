@@ -59,19 +59,19 @@ Nenhuma tarefa: o projeto e os quality gates já existem.
 
 **Independent Test**: ícone nos estados vazio e de carregamento; integração instalada e removida
 
-- [ ] T010 [P] [US3] Escrever testes do ícone incorporado, igual ao contrato, e da sua exibição nos estados em `internal/ui/brand_test.go` (spec FR-012–FR-014, FR-017)
-- [ ] T011 [P] [US3] Escrever testes do script com `XDG_DATA_HOME` temporário (instalar, repetir, remover, arquivo alheio preservado, ambiente inválido) em `internal/platform/desktop_script_linux_test.go` (contracts/desktop-integration.md; spec FR-015–FR-015b)
-- [ ] T012 [US3] Incorporar o ícone em `internal/ui/assets/icon.svg` e `internal/ui/brand.go` e exibi-lo em `internal/ui/states.go` (research.md R5)
-- [ ] T013 [US3] Definir o ícone da aplicação em `cmd/lima-desktop/main.go` (research.md R6)
-- [ ] T014 [US3] Implementar `scripts/desktop-integration.sh` e os alvos `install-icon` e `uninstall-icon` no `Makefile` (contracts/desktop-integration.md)
-- [ ] T015 [US3] Com a confirmação do responsável, instalar a integração no ambiente de referência e verificar o ícone e a ausência de item no menu (research.md R6; spec FR-015, quickstart.md US3)
+- [X] T010 [P] [US3] Escrever testes do ícone incorporado, igual ao contrato, e da sua exibição nos estados em `internal/ui/brand_test.go` (spec FR-012–FR-014, FR-017)
+- [X] T011 [P] [US3] Escrever testes do script com `XDG_DATA_HOME` temporário (instalar, repetir, remover, arquivo alheio preservado, ambiente inválido) em `internal/platform/desktop_script_linux_test.go` (contracts/desktop-integration.md; spec FR-015–FR-015b)
+- [X] T012 [US3] Incorporar o ícone em `internal/ui/assets/icon.svg` e `internal/ui/brand.go` e exibi-lo em `internal/ui/states.go` (research.md R5)
+- [X] T013 [US3] Definir o ícone da aplicação, junto do tema, em `internal/ui/window.go` (research.md R6)
+- [X] T014 [US3] Implementar `scripts/desktop-integration.sh` e os alvos `install-icon` e `uninstall-icon` no `Makefile` (contracts/desktop-integration.md)
+- [X] T015 [US3] Com a confirmação do responsável, instalar a integração no ambiente de referência e verificar o ícone e a ausência de item no menu (research.md R6; spec FR-015, quickstart.md US3)
 
 ## Phase 6: Polish
 
-- [ ] T016 [P] Atualizar `README.md`, `CHANGELOG.md` e `docs/architecture.md`
-- [ ] T017 [P] Registrar os conceitos de Go em `docs/learning/002-visual-identity.md` (constituição IX)
-- [ ] T018 Executar `make verify` (spec FR-016, SC-005)
-- [ ] T019 Executar os cenários de `quickstart.md` com o responsável e registrar o resultado em `validation.md` (SC-002–SC-006)
+- [X] T016 [P] Atualizar `README.md`, `CHANGELOG.md` e `docs/architecture.md`
+- [X] T017 [P] Registrar os conceitos de Go em `docs/learning/002-visual-identity.md` (constituição IX)
+- [X] T018 Executar `make verify` (spec FR-016, SC-005)
+- [X] T019 Executar os cenários de `quickstart.md` com o responsável e registrar o resultado em `validation.md` (SC-002–SC-006)
 
 ## Dependencies
 

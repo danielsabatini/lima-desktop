@@ -62,9 +62,10 @@
   o ícone vem do atalho de aplicativo);
   <https://specifications.freedesktop.org/desktop-entry-spec/latest/> (`NoDisplay`);
   <https://specifications.freedesktop.org/icon-theme-spec/latest/>.
-- **Open risk**: falta confirmar no ambiente de referência que o KDE usa o ícone de um atalho com
-  `NoDisplay=true`. A tarefa de validação faz essa confirmação; se falhar, a decisão volta ao
-  responsável antes de qualquer mudança.
+- **Confirmed**: em 2026-11-30, o KDE do ambiente de referência exibiu o ícone na barra de título e,
+  depois de reiniciar a sessão, na barra de tarefas, usando o atalho com `NoDisplay=true`. Antes
+  disso a barra mostrava um ícone genérico, porque o `plasmashell` era anterior à criação do
+  diretório `icons/hicolor/scalable` do usuário; o script avisa nesse caso.
 - **Security**: grava apenas dois arquivos do próprio usuário, sem privilégios, sem sobrescrever
   nem apagar arquivos alheios (princípio I).
 - **Alternatives considered**: atalho visível (não escolhido); somente ícone interno (não atende).

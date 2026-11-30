@@ -38,5 +38,7 @@ O identificador da aplicação é `lima-desktop`, igual ao nome do arquivo do at
 - A instalação não sobrescreve um arquivo existente que não tenha sido gravado por este projeto: o
   atalho é reconhecido por `X-Lima-Desktop-Managed=true`, e o ícone, por um comentário no SVG.
 - A remoção ignora arquivos ausentes e preserva os que não reconhece.
+- Quando o diretório do ícone ainda não existia, a instalação avisa: "If the task bar shows a
+  generic icon, log out and back in."
 - Qualquer falha encerra o comando com código diferente de zero e mensagem em inglês.
 - `HOME` ausente e sem `XDG_DATA_HOME` absoluto é uma falha.
