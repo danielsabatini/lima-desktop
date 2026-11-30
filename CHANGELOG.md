@@ -16,6 +16,9 @@ O formato segue [Keep a Changelog 1.1](https://keepachangelog.com/en/1.1.0/), e 
 - Atualização manual da lista, também pelo atalho Ctrl+R.
 - Iniciar, desligar e reiniciar instâncias, com confirmação para desligar e reiniciar, tempo
   decorrido, aviso de demora e resultado confirmado pelo Lima.
+- Exclusão de instâncias desligadas e não protegidas, confirmada pela digitação do nome. A
+  aplicação nunca força a exclusão.
+- Indicação de proteção contra exclusão e dos problemas reportados pelo Lima nos detalhes.
 - Comando equivalente da CLI do Lima para cada ação, pronto para copiar.
 - Área de solução de problemas, com o local do log e o diagnóstico da última falha.
 - Atualização automática da lista, que reflete mudanças feitas pela CLI do Lima.

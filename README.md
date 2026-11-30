@@ -6,9 +6,9 @@ Aplicação desktop open source para administração de máquinas virtuais geren
 ## Status
 
 Em desenvolvimento inicial, sem versão publicada. Já é possível diagnosticar o ambiente Lima,
-visualizar as instâncias, seus detalhes e sistema operacional e iniciar, desligar e reiniciar
-instâncias. A lista é
-atualizada automaticamente. A exclusão de instâncias ainda não está disponível.
+visualizar as instâncias, seus detalhes e sistema operacional e iniciar, desligar, reiniciar e
+excluir instâncias. A lista é atualizada automaticamente. A exclusão é confirmada pela digitação do
+nome e nunca é forçada.
 
 ## Project Rules
 
