@@ -6,7 +6,7 @@ import (
 	"strings"
 )
 
-// Action is a lifecycle operation on an instance.
+// Action is an operation on an instance.
 type Action string
 
 // Actions supported by the application. Forced variants are never used.
@@ -23,6 +23,7 @@ const (
 	// by Client.Do.
 	ActionCreate Action = "Create"
 	ActionEdit   Action = "Edit"
+	ActionShell  Action = "Shell"
 )
 
 // verb returns the limactl subcommand of an action.
@@ -39,6 +40,9 @@ func (a Action) verb() (string, bool) {
 // ok is false for an unknown action or a name that is not safe to paste into a
 // shell.
 func CLICommand(action Action, name string) (command string, ok bool) {
+	if action == ActionShell {
+		return shellCommand(name)
+	}
 	verb, ok := action.verb()
 	if !ok || ValidateName(name) != nil {
 		return "", false

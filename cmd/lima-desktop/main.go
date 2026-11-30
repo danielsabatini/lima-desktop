@@ -3,6 +3,7 @@
 package main
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -91,6 +92,16 @@ func main() {
 		},
 		NewEditor: func(env environment.Environment) ui.EditFunc {
 			return client(env).Edit
+		},
+		OpenShell: func(ctx context.Context, env environment.Environment, name string) error {
+			args, err := (lima.ShellRequest{Name: name, LimaPath: env.LimactlPath}).Args()
+			if err != nil {
+				return err
+			}
+			if err := platform.OpenTerminal(ctx, args); err != nil {
+				return errors.New(client(env).Redactor.Redact(err.Error()))
+			}
+			return nil
 		},
 		HostResources: hostResources,
 		Home:          home,

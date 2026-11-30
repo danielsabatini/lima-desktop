@@ -98,7 +98,7 @@ func (o Operation) Elapsed(now time.Time) time.Duration {
 // SlowThreshold is the duration expected for the action.
 func (o Operation) SlowThreshold() time.Duration {
 	switch o.Action {
-	case lima.ActionStop, lima.ActionDelete, lima.ActionProtect, lima.ActionUnprotect, lima.ActionEdit:
+	case lima.ActionStop, lima.ActionDelete, lima.ActionProtect, lima.ActionUnprotect, lima.ActionEdit, lima.ActionShell:
 		return slowStopThreshold
 	case lima.ActionCreate:
 		return slowCreateThreshold
@@ -117,6 +117,9 @@ func (o Operation) Slow(now time.Time) bool {
 type RunFunc func(
 	ctx context.Context, action lima.Action, name string, progress lima.ProgressFunc,
 ) (lima.Diagnostic, error)
+
+// TerminalLaunched confirms the local launch, not a connection to the guest.
+const TerminalLaunched = "Terminal launched"
 
 // Request describes an operation to perform.
 type Request struct {
@@ -264,6 +267,13 @@ func (t *Tracker) execute(ctx context.Context, id uint64, request Request) {
 		return
 	}
 
+	if request.Action == lima.ActionShell {
+		// A new listing does not confirm an SSH connection.
+		t.finish(id, StateSucceeded, OperationResult{
+			Outcome: OutcomeSucceeded, Context: what, Message: TerminalLaunched, Diagnostic: diagnostic,
+		})
+		return
+	}
 	t.advance(id, StateConfirming)
 	t.confirm(ctx, id, request, what, diagnostic)
 }
