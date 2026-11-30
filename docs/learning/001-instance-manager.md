@@ -134,3 +134,12 @@ com o local no código e a documentação oficial.
 | `atomic.Pointer` | Troca um valor entre goroutines com segurança, sem mutex | `Window.polled` | [sync/atomic](https://pkg.go.dev/sync/atomic#Pointer) |
 | Lock before callbacks | O mutex é liberado antes de chamar `onChange`, para evitar travamento | `Tracker.update` | [Share by communicating](https://go.dev/doc/effective_go#sharing) |
 
+## Untrusted Text
+
+| Concept | Explanation | Where | Reference |
+|---|---|---|---|
+| Runes | `rune` é um caractere Unicode; cortar por runas não quebra letras acentuadas | `internal/lima/guest.go` | [Strings, bytes, runes](https://go.dev/blog/strings) |
+| `unicode.IsPrint` | Remove caracteres de controle de um texto vindo de fora | `sanitize` | [unicode](https://pkg.go.dev/unicode#IsPrint) |
+| `atomic.Bool` | `CompareAndSwap` garante uma única rodada de consultas por vez | `Window.askGuests` | [sync/atomic](https://pkg.go.dev/sync/atomic#Bool.CompareAndSwap) |
+| Maps | Um mapa guarda, em memória, o sistema de cada instância | `internal/inventory/guests.go` | [Go maps in action](https://go.dev/blog/maps) |
+
