@@ -14,8 +14,8 @@ Desktop).
 ## Window (FR-050)
 
 - Título da janela: "Lima Desktop". O ícone da aplicação fica para a spec de identidade visual.
-- Tamanho inicial de 1024 × 640; a divisão entre lista e detalhes é redimensionável; o tamanho
-  mínimo é o exigido pelo conteúdo.
+- Tamanho inicial de 1024 × 640 e mínimo de 800 × 500, abaixo do qual textos e botões seriam
+  cortados; a divisão entre lista e detalhes é redimensionável.
 
 ## Main Window Layout (FR-050)
 
@@ -66,6 +66,8 @@ Instância com `errors` não vazio mostra também o ícone de alerta ao lado do 
 ## Details Panel
 
 - Sem instância selecionada: "Select an instance to see its details".
+- Ordem, de cima para baixo: progresso ou resultado da operação (visível sem rolagem), campos da
+  instância e ações. Um motivo de indisponibilidade comum a ações consecutivas aparece uma vez.
 - **Requested vs observed** (identidade, R20): durante uma operação, o painel exibe lado a lado
   "Lima reports: <estado observado>" e "Requested: <operação>", até a confirmação.
 - O resultado da última operação da instância permanece visível no painel até a próxima operação
@@ -89,8 +91,8 @@ Os diálogos de confirmação também exibem o comando da ação confirmada. For
 
 Aberta pelo botão "Troubleshoot" da barra de ambiente. Contém:
 
-- O caminho do arquivo de log, copiável, e o botão "Open logs folder". Se a pasta não puder ser
-  aberta, o caminho permanece exibido para cópia.
+- O caminho do arquivo de log, em uma linha com rolagem horizontal, copiável, e o botão "Open logs
+  folder". Se a pasta não puder ser aberta, o caminho permanece exibido para cópia.
 - O diagnóstico da última operação com falha, com redação (R11), quando houver.
 - O botão "Check environment again", que repete a descoberta (FR-010).
 - Sem falhas registradas: "No recent failures".
@@ -140,7 +142,7 @@ Unprotect it with the Lima CLI." O detalhe técnico fica no diagnóstico (Troubl
 | Action | Dialog | Confirm enabled when |
 |---|---|---|
 | Stop | "Stop instance <name>?" e um aviso de que processos em execução no convidado serão encerrados | Sempre |
-| Restart | "Restart instance <name>?" | Sempre |
+| Restart | "Restart instance <name>?" e o mesmo aviso de encerramento de processos | Sempre |
 | Delete | "Delete instance <name>?", "This cannot be undone." e o campo "Type the instance name to confirm" | O texto digitado é exatamente igual ao nome (diferencia maiúsculas; sem remoção de espaços) |
 | Quit with operations running | "Operations are still running. Closing Lima Desktop will not stop them." com [Quit] e [Cancel] | Sempre |
 
@@ -155,8 +157,10 @@ privileges." (R16).
 - Durante a operação: rótulo "Starting…", "Stopping…", "Restarting…" ou "Deleting…", com o tempo
   decorrido (`mm:ss`).
 - Acima do limiar (R12): "This is taking longer than usual. Lima is still working."
-- Resultado: "Succeeded", "Failed: <message>" com a ação sugerida, ou "Completed, but Lima reports
-  <state>". O botão "Show details" abre a área Troubleshoot com o diagnóstico dessa operação.
+- Durante o início, se o Lima já informar `Running`: "Lima reports Running before the guest is
+  ready."
+- Resultado, com ícone e texto na cor normal: "<action>: Succeeded", "<action>: Completed, but Lima
+  reports <state>" ou "Failed: <message>" com a ação sugerida. O botão "Show details" abre a área Troubleshoot com o diagnóstico dessa operação.
 
 ## Notifications
 

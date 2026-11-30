@@ -211,6 +211,7 @@ as condições da coluna forem verdadeiras; caso contrário, fica desabilitada c
 |---|---|
 | Ambiente não pronto | "Lima is not ready" |
 | Operação ativa | "Another operation is in progress for this instance" |
+| Nome inválido | "The instance name is not valid" |
 | Incompatível | "Requires Lima <versão> or later" |
 | Estado não elegível | "Not available while the instance is <estado>" |
 | Protegida | "Instance is protected against deletion" |

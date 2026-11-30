@@ -313,6 +313,9 @@ Fyne (<https://github.com/fyne-io/fyne/releases>), página oficial de download d
 uma dependência ou um widget próprio (princípio II), o nome completo aparece no painel de detalhes
 e o motivo de uma ação indisponível aparece em texto auxiliar.
 
+**Dialog keys (2026-11-29)**: os diálogos do Fyne v2.8.3 não tratam Esc e Enter. A aplicação trata
+essas teclas no canvas enquanto o diálogo está aberto e devolve o foco ao controle que o abriu.
+
 ## R18. Testing strategy
 
 - **Decision**:
@@ -490,6 +493,11 @@ v0.48.0. O `golang.org/x/net` foi atualizado de v0.35.0 para v0.63.0, por conter
 não alcançáveis (pilar 1). `golang.org/x/sys` e `golang.org/x/text` subiram como consequência. Os
 quatro módulos são mantidos pelo projeto Go, sob BSD-3-Clause. Após a atualização, o `govulncheck`
 não relata vulnerabilidades.
+
+**Transitive module (2026-11-29)**: o pacote de diálogos do Fyne importa
+`github.com/FyshOS/fancyfs` v0.0.1, mantido pela organização FyshOS, ligada ao projeto Fyne, e
+distribuído sob licença permissiva. É uma dependência transitiva, fixada no `go.sum` e verificada
+pelo `govulncheck`.
 
 ## R24. Threat model
 

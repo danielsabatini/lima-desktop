@@ -142,23 +142,23 @@ do código (`*_test.go`), conforme a convenção do Go; fixtures em `internal/li
 
 ### Tests for User Story 2
 
-- [ ] T059 [P] [US2] Escrever testes table-driven da função pura de disponibilidade para Start, Stop e Restart em todos os estados, ambiente não pronto, operação ativa e instância incompatível em `internal/inventory/availability_test.go` (data-model.md, Action availability)
-- [ ] T060 [P] [US2] Escrever testes do rastreador de operações (uma por instância, várias instâncias simultâneas, transições, confirmação só com sequência posterior ao término, `Unconfirmed` após 10 s, limiares de demora) em `internal/inventory/operations_test.go` para `data-model.md` `Operation.State`, `Operation.SlowThreshold` e `OperationResult.Outcome`
-- [ ] T061 [P] [US2] Escrever testes de contrato dos argumentos de `start`, `stop` e `restart` (sem `--force`, sem flags de criação ou edição, com `--`, revalidação antes de `start`) em `internal/lima/actions_test.go` (contracts/limactl.md; research.md R8; spec FR-026, FR-031, FR-046)
-- [ ] T062 [P] [US2] Escrever testes do diagnóstico (código de saída, mensagens filtradas, `errors` e `message`, redação) em `internal/lima/diagnostic_test.go` para `data-model.md` `Diagnostic.ExitCode`, `Diagnostic.Messages` e `Diagnostic.InstanceErrors` (research.md R11)
+- [X] T059 [P] [US2] Escrever testes table-driven da função pura de disponibilidade para Start, Stop e Restart em todos os estados, ambiente não pronto, operação ativa e instância incompatível em `internal/inventory/availability_test.go` (data-model.md, Action availability)
+- [X] T060 [P] [US2] Escrever testes do rastreador de operações (uma por instância, várias instâncias simultâneas, transições, confirmação só com sequência posterior ao término, `Unconfirmed` após 10 s, limiares de demora) em `internal/inventory/operations_test.go` para `data-model.md` `Operation.State`, `Operation.SlowThreshold` e `OperationResult.Outcome`
+- [X] T061 [P] [US2] Escrever testes de contrato dos argumentos de `start`, `stop` e `restart` (sem `--force`, sem flags de criação ou edição, com `--`, revalidação antes de `start`) em `internal/lima/actions_test.go` (contracts/limactl.md; research.md R8; spec FR-026, FR-031, FR-046)
+- [X] T062 [P] [US2] Escrever testes do diagnóstico (código de saída, mensagens filtradas, `errors` e `message`, redação) em `internal/lima/diagnostic_test.go` para `data-model.md` `Diagnostic.ExitCode`, `Diagnostic.Messages` e `Diagnostic.InstanceErrors` (research.md R11)
 
 ### Implementation for User Story 2
 
-- [ ] T063 [P] [US2] Implementar a função pura de disponibilidade e os motivos em inglês em `internal/inventory/availability.go` (data-model.md, Action availability; spec FR-011, FR-019, FR-023, FR-024, FR-025, FR-055, FR-056)
-- [ ] T064 [P] [US2] Implementar `start`, `stop` e `restart` com grupo de processos próprio e sem cancelamento por contexto em `internal/lima/actions.go` (contracts/limactl.md; research.md R12; spec FR-021, FR-022, FR-023, FR-031, FR-046)
-- [ ] T065 [P] [US2] Implementar a montagem do diagnóstico em `internal/lima/diagnostic.go` conforme `data-model.md` `Diagnostic.ExitCode`, `Diagnostic.Messages` e `Diagnostic.InstanceErrors` (research.md R11; spec FR-037, FR-041, FR-042)
-- [ ] T066 [US2] Implementar o rastreador de operações com revalidação, execução em goroutine com ciclo de vida definido, confirmação por observação e resultado estruturado em `internal/inventory/operations.go` conforme `data-model.md` `Operation.Kind`, `Operation.InstanceName`, `Operation.StartedAt`, `Operation.SlowThreshold`, `Operation.State`, `OperationResult.Outcome`, `OperationResult.Context`, `OperationResult.Cause` e `OperationResult.Retryable` (research.md R6, R8, R12; spec FR-026, FR-027, FR-028, FR-029, FR-030, FR-039, FR-040)
-- [ ] T067 [P] [US2] Implementar os diálogos de confirmação de Stop e Restart com o comando da CLI exibido em `internal/ui/dialogs.go` (contracts/ui.md, Dialogs; spec FR-022, FR-023, FR-023a)
-- [ ] T068 [P] [US2] Implementar "Show CLI command" com cópia para cada ação em `internal/ui/cli_command.go` (contracts/ui.md, CLI Command; contracts/limactl.md, User-facing equivalent commands; spec FR-058)
-- [ ] T069 [US2] Implementar as ações da linha e do painel, com motivo de indisponibilidade, em `internal/ui/actions.go` (contracts/ui.md, Row Actions e Actions; spec FR-025, FR-052, FR-055)
-- [ ] T070 [US2] Implementar o feedback de operação (rótulo, tempo decorrido, aviso de demora, "Lima reports" × "Requested", resultado persistente, contador na barra) via `fyne.Do` em `internal/ui/operation_feedback.go` (contracts/ui.md, Operation Feedback e Details Panel; research.md R2; spec FR-029, FR-038, FR-039, FR-040, FR-041)
-- [ ] T071 [US2] Implementar a área Troubleshoot (caminho do log copiável, "Open logs folder" com fallback, último diagnóstico, "Check environment again", avisos degradados) em `internal/ui/troubleshoot.go` (contracts/ui.md, Troubleshoot Area; spec FR-042, FR-043c)
-- [ ] T072 [US2] Escrever testes de interface para diálogos de Stop e Restart (confirmar, cancelar), ações desabilitadas com motivo e responsividade durante operação em `internal/ui/lifecycle_ui_test.go` (spec FR-043, SC-004)
+- [X] T063 [P] [US2] Implementar a função pura de disponibilidade e os motivos em inglês em `internal/inventory/availability.go` (data-model.md, Action availability; spec FR-011, FR-019, FR-023, FR-024, FR-025, FR-055, FR-056)
+- [X] T064 [P] [US2] Implementar `start`, `stop` e `restart` com grupo de processos próprio e sem cancelamento por contexto em `internal/lima/actions.go` (contracts/limactl.md; research.md R12; spec FR-021, FR-022, FR-023, FR-031, FR-046)
+- [X] T065 [P] [US2] Implementar a montagem do diagnóstico em `internal/lima/diagnostic.go` conforme `data-model.md` `Diagnostic.ExitCode`, `Diagnostic.Messages` e `Diagnostic.InstanceErrors` (research.md R11; spec FR-037, FR-041, FR-042)
+- [X] T066 [US2] Implementar o rastreador de operações com revalidação, execução em goroutine com ciclo de vida definido, confirmação por observação e resultado estruturado em `internal/inventory/operations.go` conforme `data-model.md` `Operation.Kind`, `Operation.InstanceName`, `Operation.StartedAt`, `Operation.SlowThreshold`, `Operation.State`, `OperationResult.Outcome`, `OperationResult.Context`, `OperationResult.Cause` e `OperationResult.Retryable` (research.md R6, R8, R12; spec FR-026, FR-027, FR-028, FR-029, FR-030, FR-039, FR-040)
+- [X] T067 [P] [US2] Implementar os diálogos de confirmação de Stop e Restart com o comando da CLI exibido em `internal/ui/dialogs.go` (contracts/ui.md, Dialogs; spec FR-022, FR-023, FR-023a)
+- [X] T068 [P] [US2] Implementar "Show CLI command" com cópia para cada ação em `internal/ui/cli_command.go` (contracts/ui.md, CLI Command; contracts/limactl.md, User-facing equivalent commands; spec FR-058)
+- [X] T069 [US2] Implementar as ações da linha e do painel, com motivo de indisponibilidade, em `internal/ui/actions.go` (contracts/ui.md, Row Actions e Actions; spec FR-025, FR-052, FR-055)
+- [X] T070 [US2] Implementar o feedback de operação (rótulo, tempo decorrido, aviso de demora, "Lima reports" × "Requested", resultado persistente, contador na barra) via `fyne.Do` em `internal/ui/operation_feedback.go` (contracts/ui.md, Operation Feedback e Details Panel; research.md R2; spec FR-029, FR-038, FR-039, FR-040, FR-041)
+- [X] T071 [US2] Implementar a área Troubleshoot (caminho do log copiável, "Open logs folder" com fallback, último diagnóstico, "Check environment again", avisos degradados) em `internal/ui/troubleshoot.go` (contracts/ui.md, Troubleshoot Area; spec FR-042, FR-043c)
+- [X] T072 [US2] Escrever testes de interface para diálogos de Stop e Restart (confirmar, cancelar), ações desabilitadas com motivo e responsividade durante operação em `internal/ui/lifecycle_ui_test.go` (spec FR-043, SC-004)
 
 **Checkpoint**: User Stories 1 e 2 funcionam de forma independente
 
@@ -195,14 +195,14 @@ do código (`*_test.go`), conforme a convenção do Go; fixtures em `internal/li
 
 ### Tests for User Story 4
 
-- [ ] T080 [P] [US4] Escrever testes do poller (intervalo de 2 s com relógio injetável, ciclo pulado se o anterior não terminou, ciclo imediato na atualização manual, encerramento da goroutine ao cancelar o contexto) em `internal/inventory/poller_test.go` (research.md R6)
+- [X] T080 [P] [US4] Escrever testes do poller (intervalo de 2 s com relógio injetável, ciclo pulado se o anterior não terminou, ciclo imediato na atualização manual, encerramento da goroutine ao cancelar o contexto) em `internal/inventory/poller_test.go` (research.md R6)
 - [ ] T081 [P] [US4] Escrever testes da redescoberta automática quando o executável não é encontrado em `internal/inventory/rediscovery_test.go` (research.md R10)
 - [ ] T082 [P] [US4] Escrever testes do canal de instância única (cliente e servidor, mensagem inválida, conexão ociosa, socket obsoleto, diretório inseguro) em `internal/singleinstance/singleinstance_test.go` (contracts/single-instance.md)
 - [ ] T083 [P] [US4] Escrever testes de interface para instância selecionada excluída externamente, regras de foco e aviso de encerramento com operações em andamento em `internal/ui/recovery_ui_test.go` (spec FR-045, FR-048)
 
 ### Implementation for User Story 4
 
-- [ ] T084 [US4] Implementar o poller com ciclo de vida definido em `internal/inventory/poller.go` (research.md R6; spec FR-044)
+- [X] T084 [US4] Implementar o poller com ciclo de vida definido em `internal/inventory/poller.go` (research.md R6; spec FR-044)
 - [ ] T085 [US4] Implementar a redescoberta automática do ambiente em `internal/inventory/rediscovery.go` (research.md R10)
 - [ ] T086 [US4] Implementar o aviso "Instance <name> no longer exists", a limpeza da seleção e as regras de foco em `internal/ui/window.go` (contracts/ui.md, Notifications e Keyboard; spec FR-045)
 - [ ] T087 [US4] Implementar o aviso de encerramento com operações em andamento (`Running` e `Confirming`) por interceptação do fechamento, sem interromper processos, em `internal/ui/quit.go` (contracts/ui.md, Dialogs; spec FR-047, FR-048; data-model.md, Operation)
@@ -306,6 +306,8 @@ T049 internal/environment/osrelease.go e guidance.go
 ## Notes
 
 - [P] tasks = different files, no dependencies
+- T080 e T084 (polling) foram antecipadas para a US2: sem atualização automática, uma operação longa
+  deixaria o inventário marcado como "Outdated"
 - Testes de integração rodam sempre no Lima 2.0.0 e 2.3.0 (`make test-integration`, research.md R18);
   T043 foi antecipada junto com T030 e valida a saída bruta, sem depender dos decodificadores da US1
 - [Story] label maps task to specific user story for traceability
