@@ -18,6 +18,10 @@ do Stop."
 - Q: Quais operações reconhecer? → A: Também as iniciadas fora da aplicação, como pelo terminal,
   desde que o Lima as informe com segurança.
 - Q: Se um início não termina, o que o usuário pode fazer? → A: Desligar, com confirmação, sem forçar.
+- Q: Como marcar uma operação não pedida na aplicação? → A: Com o texto "(outside Lima Desktop)" no
+  estado. As imagens da atividade, do desligamento e da confirmação foram aprovadas.
+- Q: Onde avisar que o Lima 2.0.0 não permite o reconhecimento? → A: Na barra superior, com os avisos
+  do ambiente, pois é um limite da plataforma e não da instância.
 
 ## Background
 
@@ -56,8 +60,8 @@ conferir a atividade e as ações disponíveis.
    ficam indisponíveis pelo mesmo motivo das operações pedidas na aplicação, exceto o previsto na
    User Story 3.
 6. **Given** o Lima 2.0.0, que não informa as fases, **When** a aplicação abre, **Then** o
-   comportamento é o anterior, e a área "Instance information" explica que operações iniciadas fora
-   da janela não são acompanhadas nessa versão.
+   comportamento é o anterior, e a barra superior explica que operações iniciadas fora da aplicação
+   são acompanhadas a partir do Lima 2.1.0.
 
 ---
 
@@ -127,8 +131,8 @@ O usuário desliga uma instância cujo início não termina.
   aplicação.
 - **FR-004**: A aplicação MUST NOT deduzir uma operação em andamento sem informação do Lima, nem
   atribuir a ela um resultado que o Lima não informou.
-- **FR-005**: Com Lima 2.0.0, a área "Instance information" MUST explicar que operações iniciadas
-  fora da janela não são acompanhadas, informando a versão necessária.
+- **FR-005**: Com Lima anterior ao 2.1.0, a barra superior MUST avisar, junto dos avisos do ambiente,
+  que operações iniciadas fora da aplicação são acompanhadas a partir do Lima 2.1.0.
 
 #### Shutdown Steps (User Story 2)
 
