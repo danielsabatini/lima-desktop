@@ -5,7 +5,8 @@ Aplicação desktop open source para administração de máquinas virtuais geren
 
 ## Status
 
-Em desenvolvimento inicial. Ainda não há versão utilizável: nenhuma funcionalidade está disponível.
+Em desenvolvimento inicial, sem versão publicada. Já é possível diagnosticar o ambiente Lima e
+visualizar as instâncias e seus detalhes. Ações sobre as instâncias ainda não estão disponíveis.
 
 ## Project Rules
 
