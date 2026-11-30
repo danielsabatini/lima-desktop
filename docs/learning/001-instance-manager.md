@@ -151,3 +151,13 @@ com o local no código e a documentação oficial.
 | Method override | Um método do tipo externo substitui o do tipo incluído, que ainda pode ser chamado | `keyButton.TypedKey` | [Spec: Selectors](https://go.dev/ref/spec#Selectors) |
 | Custom widgets | `ExtendBaseWidget` avisa o Fyne de que o tipo externo é o widget | `newKeyButton` | [Extending widgets](https://docs.fyne.io/extend/extending-widgets/) |
 
+## Local Sockets
+
+| Concept | Explanation | Where | Reference |
+|---|---|---|---|
+| Unix domain socket | Canal entre processos do mesmo computador, identificado por um arquivo, sem rede | `internal/singleinstance` | [net](https://pkg.go.dev/net#ListenUnix) |
+| Deadlines | `SetDeadline` impede que uma conexão parada prenda o servidor | `answer` | [net.Conn](https://pkg.go.dev/net#Conn) |
+| `io.LimitReader` | Limita quantos bytes são lidos de uma fonte não confiável | `answer` | [io.LimitReader](https://pkg.go.dev/io#LimitReader) |
+| `errors.Is` e `errors.As` | Reconhecem a causa de um erro mesmo depois de embrulhado | `notExecuted`, `Acquire` | [Working with errors](https://go.dev/blog/go1.13-errors) |
+| Close intercept | A janela pergunta à aplicação antes de fechar | `Window.requestClose` | [fyne.Window](https://pkg.go.dev/fyne.io/fyne/v2#Window) |
+
