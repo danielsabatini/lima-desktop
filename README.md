@@ -18,7 +18,8 @@ instâncias, está implementada.
   diretório, proteção contra exclusão e problemas reportados pelo Lima.
 - Iniciar, desligar, reiniciar e excluir instâncias. A exclusão é confirmada pela digitação do nome
   e nunca é forçada.
-- Comando equivalente da CLI do Lima para cada ação.
+- Comandos equivalentes da CLI do Lima, prontos para copiar, no botão **CLI commands**.
+- Identidade visual própria, com tema claro, escuro ou o do sistema, escolhido na barra superior.
 - Uma única cópia da aplicação por usuário. Fechá-la nunca interrompe uma máquina virtual.
 
 ## Requirements
@@ -40,6 +41,19 @@ Ainda não há pacote para instalação. Para executar a partir do código são 
 ```sh
 go run ./cmd/lima-desktop
 ```
+
+### Window Icon
+
+Em sessões Wayland, o ícone da janela e da barra de tarefas vem de um atalho de aplicativo. O
+comando abaixo é opcional e instala, somente para o seu usuário, o ícone e um atalho que não aparece
+no menu, informando os arquivos gravados. Na primeira instalação, se a barra de tarefas mostrar um
+ícone genérico, saia da sessão e entre novamente:
+
+```sh
+make install-icon     # remove com: make uninstall-icon
+```
+
+### Keyboard
 
 | Key | Effect |
 |---|---|

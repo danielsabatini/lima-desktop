@@ -18,7 +18,7 @@ verdade, consultada pela CLI oficial `limactl`.
 | `internal/` | Pacotes privados da aplicação |
 | `docs/` | Arquitetura e notas de aprendizado |
 | `specs/` | Especificações, planos e tarefas por funcionalidade |
-| `scripts/` | Scripts versionados do projeto |
+| `scripts/` | Scripts versionados: download do Lima para testes e integração opcional do ícone |
 | `bin/` | Binários baixados para testes; fora do controle de versão |
 | `.github/workflows/` | Integração contínua |
 | `.specify/` | Arquivos do Spec Kit, inclusive a constituição |
@@ -36,7 +36,7 @@ verdade, consultada pela CLI oficial `limactl`.
 | `internal/platform` | Diferenças entre sistemas operacionais: diretórios, permissões, grupo de processos e binário do driver |
 | `internal/applog` | Log local com rotação e redação |
 | `internal/singleinstance` | Canal local que mantém uma única cópia da aplicação por usuário |
-| `internal/ui` | Interface gráfica: janela, visões, diálogos e atalhos |
+| `internal/ui` | Interface gráfica: janela, visões, diálogos, atalhos, tema e ícone (`assets/`) |
 
 ## Allowed Dependencies
 
