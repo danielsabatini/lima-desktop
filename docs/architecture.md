@@ -1,0 +1,91 @@
+# Architecture
+
+Estrutura vigente do repositório, responsabilidades dos pacotes e dependências permitidas entre
+eles. As decisões e justificativas ficam nas especificações em [`specs/`](../specs/); a
+[constituição](../.specify/memory/constitution.md) define as regras.
+
+## Overview
+
+O Lima Desktop é um monólito modular em Go, com interface Fyne. Ele não mantém servidor, banco de
+dados nem daemon, e não guarda estado sobre as máquinas virtuais: o Lima é a única fonte da
+verdade, consultada pela CLI oficial `limactl`.
+
+## Repository Layout
+
+| Path | Content |
+|---|---|
+| `cmd/lima-desktop/` | Ponto de entrada: monta as dependências e inicia a aplicação |
+| `internal/` | Pacotes privados da aplicação |
+| `docs/` | Arquitetura e notas de aprendizado |
+| `specs/` | Especificações, planos e tarefas por funcionalidade |
+| `scripts/` | Scripts versionados do projeto |
+| `bin/` | Binários baixados para testes; fora do controle de versão |
+| `.github/workflows/` | Integração contínua |
+| `.specify/` | Arquivos do Spec Kit, inclusive a constituição |
+| `Makefile` | Quality gates |
+| `.golangci.yml`, `sonar-project.properties` | Configuração da análise de código |
+
+## Packages
+
+| Package | Responsibility |
+|---|---|
+| `cmd/lima-desktop` | Liga os pacotes; sem regra de negócio |
+| `internal/lima` | Único ponto de contato com o `limactl`: execução sem shell, informações, listagem, ações, sistema convidado, validação de nomes, versões, diagnóstico e redação |
+| `internal/environment` | Descoberta do ambiente, pré-requisitos e orientação de instalação; somente leitura |
+| `internal/inventory` | Estado observado em memória, atualização automática, operações, disponibilidade das ações e redescoberta |
+| `internal/platform` | Diferenças entre sistemas operacionais: diretórios, permissões, grupo de processos e binário do driver |
+| `internal/applog` | Log local com rotação e redação |
+| `internal/singleinstance` | Canal local que mantém uma única cópia da aplicação por usuário |
+| `internal/ui` | Interface gráfica: janela, visões, diálogos e atalhos |
+
+## Allowed Dependencies
+
+A seta significa "pode importar".
+
+```text
+cmd/lima-desktop → ui, inventory, environment, lima, applog, singleinstance, platform
+ui               → inventory, environment, lima
+inventory        → lima, environment
+environment      → lima, platform
+lima             → platform
+applog           → platform
+singleinstance   → platform
+platform         → (somente biblioteca padrão)
+```
+
+- Somente `cmd/lima-desktop` importa `ui`.
+- Somente `ui` e `cmd/lima-desktop` importam o Fyne.
+- `ui` usa de `lima` apenas tipos e funções sem entrada ou saída; os comandos chegam a ela como
+  funções montadas em `cmd/lima-desktop`.
+- Somente `lima` executa o `limactl`. `environment` também executa o QEMU, apenas para ler a versão.
+
+## External Dependencies
+
+| Module | Used by | Purpose |
+|---|---|---|
+| `fyne.io/fyne/v2` | `ui`, `cmd/lima-desktop` | Interface gráfica |
+| `golang.org/x/mod` | `lima` | Comparação de versões (`semver`) |
+
+## Data Flow
+
+1. `environment` descobre o Lima e o driver de virtualização.
+2. `inventory` lista as instâncias a cada 2 segundos por meio de `lima` e guarda a observação mais
+   recente.
+3. `ui` desenha o estado observado e, separadamente, o progresso das operações solicitadas.
+4. Uma ação do usuário é revalidada em `inventory`, executada por `lima` e só é considerada
+   concluída quando uma nova listagem confirma o resultado.
+
+## Concurrency
+
+- Os widgets são alterados somente na goroutine da interface (`fyne.Do`).
+- Comandos de leitura são cancelados quando a janela fecha, e a aplicação espera por eles.
+- Operações de ciclo de vida não são canceladas nem esperadas: o `limactl` roda em um grupo de
+  processos próprio e continua após o encerramento da aplicação.
+
+## Quality Gates
+
+| Command | Content |
+|---|---|
+| `make check` | `gofmt`, `go vet` (inclusive para macOS e Windows nos pacotes sem Fyne), `golangci-lint`, testes com `-race`, integração no Lima 2.0.0 e 2.3.0 e `govulncheck` |
+| `make sonar` | Análise no SonarQube do projeto e quality gate |
+| `make verify` | `check` seguido de `sonar` |

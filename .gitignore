@@ -1,2 +1,27 @@
 # Arquivos temporários dos agentes de desenvolvimento (AGENTS.md 4.11)
 .workspace/
+
+# Binários e artefatos de build
+/bin/
+/lima-desktop
+*.exe
+*.test
+*.out
+vendor/
+
+# Relatórios de qualidade gerados por `make check` e `make sonar`
+coverage.out
+govet-report.out
+golangci-lint-report.xml
+.scannerwork/
+
+# Segredos e configuração local
+.env
+.env.*
+
+# Editores e sistema operacional
+.vscode/
+.idea/
+*.swp
+.DS_Store
+Thumbs.db

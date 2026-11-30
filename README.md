@@ -1,0 +1,87 @@
+# Lima Desktop
+
+Aplicação desktop open source para administração de máquinas virtuais gerenciadas pelo
+[Lima](https://lima-vm.io/).
+
+## Status
+
+Em desenvolvimento inicial, sem versão publicada. A primeira funcionalidade, o gerenciamento de
+instâncias, está implementada.
+
+## Features
+
+- Diagnóstico do ambiente Lima, com orientação de instalação quando falta um pré-requisito. A
+  aplicação não instala nada nem altera o sistema.
+- Lista das instâncias, atualizada automaticamente, inclusive com as mudanças feitas pela CLI do
+  Lima.
+- Detalhes de cada instância: estado, sistema operacional, recursos alocados, arquitetura, driver,
+  diretório, proteção contra exclusão e problemas reportados pelo Lima.
+- Iniciar, desligar, reiniciar e excluir instâncias. A exclusão é confirmada pela digitação do nome
+  e nunca é forçada.
+- Comando equivalente da CLI do Lima para cada ação.
+- Uma única cópia da aplicação por usuário. Fechá-la nunca interrompe uma máquina virtual.
+
+## Requirements
+
+| Requirement | Version |
+|---|---|
+| Linux AMD64 | Única plataforma suportada nesta versão |
+| [Lima](https://lima-vm.io/docs/installation/) | 2.0.0 ou mais recente; validado até 2.3.0 |
+| [QEMU](https://www.qemu.org/download/) | 6.2.0 ou mais recente (recomendado) |
+
+macOS e Windows são considerados na arquitetura, mas ainda serão validados em especificações
+próprias.
+
+## Usage
+
+Ainda não há pacote para instalação. Para executar a partir do código são necessários o Go 1.27 e os
+[pré-requisitos do Fyne](https://docs.fyne.io/started/quick/):
+
+```sh
+go run ./cmd/lima-desktop
+```
+
+| Key | Effect |
+|---|---|
+| Tab / Shift+Tab | Move o foco |
+| Up / Down | Muda a instância selecionada na lista |
+| Space | Aciona o botão com o foco |
+| Enter / Esc | Confirma ou cancela um diálogo |
+| Ctrl+R | Atualiza a lista |
+
+Na exclusão, Enter no campo do nome não confirma: leve o foco ao botão **Delete**.
+
+O botão **Troubleshoot** mostra o local do log, a última falha e permite verificar o ambiente
+novamente. O log fica apenas no computador, em `$XDG_STATE_HOME/lima-desktop/` ou
+`~/.local/state/lima-desktop/`.
+
+## Known Limitations
+
+- Sem suporte a leitor de tela: o recurso do Fyne ainda é experimental.
+- Não cria instâncias nem altera a configuração delas; use a CLI do Lima.
+- O sistema operacional detalhado aparece somente enquanto a instância está em execução.
+- Encerrar o processo por um sinal, como `Ctrl+C` no terminal, não pede confirmação. As operações
+  em andamento continuam no Lima.
+
+## Project Rules
+
+| Document | Content |
+|---|---|
+| [`.specify/memory/constitution.md`](.specify/memory/constitution.md) | Princípios obrigatórios de segurança, arquitetura, qualidade, documentação e governança |
+| [`docs/architecture.md`](docs/architecture.md) | Estrutura vigente do repositório, responsabilidades e dependências entre pacotes |
+| [`specs/`](specs/) | Especificações, planos e tarefas por funcionalidade |
+
+## Development
+
+Os pré-requisitos e o guia de preparação estão em
+[`specs/001-instance-manager/quickstart.md`](specs/001-instance-manager/quickstart.md).
+
+| Command | Content |
+|---|---|
+| `make check` | Formatação, análise, testes, integração com o Lima e vulnerabilidades |
+| `make sonar` | Análise no SonarQube do projeto; exige `SONAR_TOKEN` no ambiente |
+| `make verify` | `check` seguido de `sonar`; deve passar antes de integrar na branch principal |
+
+## License
+
+Distribuído sob a [Apache License 2.0](LICENSE).

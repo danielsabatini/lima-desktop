@@ -1,0 +1,77 @@
+# Quality gates of the project. Decisions: specs/001-instance-manager/research.md (R19).
+GO ?= go
+GOFMT ?= gofmt
+GOLANGCI_LINT ?= golangci-lint
+GOVULNCHECK ?= govulncheck
+DOCKER ?= docker
+
+SONAR_HOST_URL ?= http://localhost:9000
+# Pinned by digest so every analysis runs the same scanner (tag 12.5.0.4351_8.5.0).
+SONAR_SCANNER_IMAGE ?= sonarsource/sonar-scanner-cli:12.5.0.4351_8.5.0@sha256:8bb84373f00346f9a579adb7ccb2999f8cd050ab7167fa9ae08a16069de03c84
+
+# Oldest supported Lima release and newest validated one. Integration tests
+# always run against both.
+LIMA_TEST_VERSIONS ?= 2.0.0 2.3.0
+
+# Directories with Go code; gofmt must not scan temporary files outside them.
+GO_DIRS := $(wildcard cmd internal)
+
+# Packages without Fyne must stay buildable on macOS and Windows (constitution VII).
+PORTABLE_DIRS := $(wildcard $(addprefix internal/,lima environment inventory platform applog singleinstance))
+PORTABLE_PKGS := $(addprefix ./,$(addsuffix /...,$(PORTABLE_DIRS)))
+
+.PHONY: check fmt-check vet vet-portable lint test test-integration vuln sonar sonar-reports verify
+
+check: fmt-check vet vet-portable lint test test-integration vuln
+
+fmt-check:
+# Without arguments gofmt would read standard input and hang.
+ifneq ($(GO_DIRS),)
+	@files="$$($(GOFMT) -l $(GO_DIRS))" || exit 1; \
+	if [ -n "$$files" ]; then echo "Files need gofmt:"; echo "$$files"; exit 1; fi
+endif
+
+vet:
+	$(GO) vet ./...
+
+vet-portable:
+ifneq ($(PORTABLE_PKGS),)
+	GOOS=darwin $(GO) vet $(PORTABLE_PKGS)
+	GOOS=windows $(GO) vet $(PORTABLE_PKGS)
+endif
+
+lint:
+	$(GOLANGCI_LINT) run
+
+test:
+	$(GO) test -race -covermode=atomic -coverprofile=coverage.out ./...
+
+# -count=1 disables the test cache, because the Lima binary is not a Go input.
+test-integration:
+	scripts/fetch-lima.sh $(LIMA_TEST_VERSIONS)
+	@for version in $(LIMA_TEST_VERSIONS); do \
+		echo "==> integration tests with Lima $$version"; \
+		LIMACTL="$(CURDIR)/bin/lima/$$version/bin/limactl" LIMA_DESKTOP_IT_VERSION="$$version" \
+			$(GO) test -race -count=1 -tags integration -run Integration ./... || exit 1; \
+	done
+
+vuln:
+	$(GOVULNCHECK) ./...
+
+sonar-reports: test
+	$(GO) vet ./... 2> govet-report.out
+	$(GOLANGCI_LINT) run --issues-exit-code=0 --output.checkstyle.path=golangci-lint-report.xml
+
+# The token is passed through the environment so it never shows up in the command line.
+sonar: sonar-reports
+	@test -n "$$SONAR_TOKEN" || { echo "SONAR_TOKEN is not set"; exit 1; }
+	$(DOCKER) run --rm --network host \
+		-e SONAR_HOST_URL="$(SONAR_HOST_URL)" \
+		-e SONAR_TOKEN \
+		-v "$(CURDIR):/usr/src" \
+		$(SONAR_SCANNER_IMAGE) -Dsonar.qualitygate.wait=true
+
+# Full quality pipeline; must pass before merging into main.
+verify:
+	$(MAKE) check
+	$(MAKE) sonar

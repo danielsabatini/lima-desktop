@@ -1,0 +1,349 @@
+package inventory
+
+import (
+	"context"
+	"errors"
+	"slices"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"lima-desktop/internal/lima"
+)
+
+var errDown = errors.New("down")
+
+// fakeLima simulates the instances and the effect of the commands.
+type fakeLima struct {
+	mu        sync.Mutex
+	instances []lima.Instance
+	listErr   error
+	runErr    error
+	// effect changes the state when a command succeeds.
+	effect func(*lima.Instance, lima.Action)
+	ran    []string
+	// onRun runs after a command, before the confirmation listings.
+	onRun func()
+}
+
+func newFakeLima(state lima.State) *fakeLima {
+	return &fakeLima{
+		instances: []lima.Instance{{Name: "dev", State: state}},
+		effect: func(instance *lima.Instance, action lima.Action) {
+			if action == lima.ActionStop {
+				instance.State = lima.StateStopped
+			} else {
+				instance.State = lima.StateRunning
+			}
+		},
+	}
+}
+
+func (f *fakeLima) list(context.Context) ([]lima.Instance, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return slices.Clone(f.instances), f.listErr
+}
+
+func (f *fakeLima) run(_ context.Context, action lima.Action, name string) (lima.Diagnostic, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.ran = append(f.ran, string(action)+" "+name)
+	if f.runErr != nil {
+		return lima.Diagnostic{ExitCode: 1, Messages: []string{"boom"}}, f.runErr
+	}
+	for i := range f.instances {
+		if f.instances[i].Name == name {
+			f.effect(&f.instances[i], action)
+		}
+	}
+	// An effect that clears the name removes the instance.
+	f.instances = slices.DeleteFunc(f.instances, func(i lima.Instance) bool { return i.Name == "" })
+	if f.onRun != nil {
+		f.onRun()
+	}
+	return lima.Diagnostic{}, nil
+}
+
+type harness struct {
+	tracker *Tracker
+	store   *Store
+	clock   *fakeClock
+	states  []State
+	// onWait runs at each pause between confirmation listings.
+	onWait func()
+}
+
+func newHarness() *harness {
+	h := &harness{}
+	h.store, h.clock = newTestStore()
+	wait := func(_ context.Context, delay time.Duration) bool {
+		h.clock.advance(delay)
+		if h.onWait != nil {
+			h.onWait()
+		}
+		return true
+	}
+	h.tracker = NewTracker(h.store, h.clock.Now, wait, func(op Operation) { h.states = append(h.states, op.State) })
+	return h
+}
+
+func (h *harness) request(fake *fakeLima, action lima.Action) Request {
+	return Request{Env: readyEnv(), Action: action, Name: "dev", List: fake.list, Run: fake.run}
+}
+
+func (h *harness) perform(t *testing.T, request Request) Operation {
+	t.Helper()
+	execute, err := h.tracker.Start(request)
+	if err != nil {
+		t.Fatalf("Start() error = %v", err)
+	}
+	execute(context.Background())
+	operation, ok := h.tracker.Operation(request.Name)
+	if !ok {
+		t.Fatal("operation not found")
+	}
+	return operation
+}
+
+func TestTrackerSucceeds(t *testing.T) {
+	for action, initial := range map[lima.Action]lima.State{
+		lima.ActionStart: lima.StateStopped, lima.ActionStop: lima.StateRunning, lima.ActionRestart: lima.StateRunning,
+	} {
+		t.Run(string(action), func(t *testing.T) {
+			h, fake := newHarness(), newFakeLima(initial)
+
+			got := h.perform(t, h.request(fake, action))
+
+			if got.State != StateSucceeded || got.Active() || got.Result == nil || got.Result.Outcome != OutcomeSucceeded {
+				t.Errorf("operation = %+v", got)
+			}
+			if want := []State{StateRunning, StateConfirming, StateSucceeded}; !slices.Equal(h.states, want) {
+				t.Errorf("states = %v, want %v", h.states, want)
+			}
+			// The store already shows the confirmed state.
+			if state := h.store.Snapshot().Instances[0].State; (state == lima.StateStopped) != (action == lima.ActionStop) {
+				t.Errorf("observed state = %q", state)
+			}
+		})
+	}
+}
+
+func TestTrackerWaitsForTheObservedState(t *testing.T) {
+	h, fake := newHarness(), newFakeLima(lima.StateStopped)
+	fake.effect = func(*lima.Instance, lima.Action) {}
+	waits := 0
+	h.onWait = func() {
+		if waits++; waits == 3 {
+			fake.instances[0].State = lima.StateRunning
+		}
+	}
+
+	got := h.perform(t, h.request(fake, lima.ActionStart))
+
+	if got.State != StateSucceeded || waits != 3 {
+		t.Errorf("state = %q after %d waits", got.State, waits)
+	}
+}
+
+func TestTrackerUnconfirmed(t *testing.T) {
+	tests := []struct {
+		name  string
+		setup func(*fakeLima, *harness)
+		want  string
+	}{
+		{
+			name:  "state differs",
+			setup: func(f *fakeLima, _ *harness) { f.effect = func(*lima.Instance, lima.Action) {} },
+			want:  "Completed, but Lima reports Stopped",
+		},
+		{
+			name:  "instance disappears",
+			setup: func(f *fakeLima, _ *harness) { f.effect = func(i *lima.Instance, _ lima.Action) { i.Name = "other" } },
+			want:  "Completed, but Lima no longer reports the instance",
+		},
+		{
+			name: "listing fails",
+			setup: func(f *fakeLima, h *harness) {
+				f.effect = func(*lima.Instance, lima.Action) {}
+				h.onWait = func() { f.listErr = errors.New("down") }
+			},
+			want: "Completed, but the state could not be confirmed",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			h, fake := newHarness(), newFakeLima(lima.StateStopped)
+			tt.setup(fake, h)
+			started := h.clock.now
+
+			got := h.perform(t, h.request(fake, lima.ActionStart))
+
+			if got.State != StateUnconfirmed || got.Result.Outcome != OutcomeUnconfirmed || got.Result.Message != tt.want {
+				t.Errorf("operation = %+v, result = %+v", got, got.Result)
+			}
+			if elapsed := h.clock.now.Sub(started); elapsed != 10*time.Second {
+				t.Errorf("gave up after %v, want 10s", elapsed)
+			}
+		})
+	}
+}
+
+func TestTrackerFailure(t *testing.T) {
+	h, fake := newHarness(), newFakeLima(lima.StateStopped)
+	fake.instances[0].Errors = []string{"driver error"}
+	fake.runErr = &lima.Error{
+		Context: "start instance dev", Cause: "boom", Retryable: true, SuggestedAction: "Try again",
+	}
+
+	got := h.perform(t, h.request(fake, lima.ActionStart))
+
+	result := got.Result
+	if got.State != StateFailed || result.Outcome != OutcomeFailed {
+		t.Fatalf("operation = %+v", got)
+	}
+	if result.Context != "start instance dev" || result.Cause != "boom" || !result.Retryable ||
+		result.SuggestedAction != "Try again" || result.Message != "Could not start instance dev: boom" {
+		t.Errorf("result = %+v", result)
+	}
+	if result.Diagnostic.ExitCode != 1 || !slices.Equal(result.Diagnostic.InstanceErrors, []string{"driver error"}) {
+		t.Errorf("diagnostic = %+v", result.Diagnostic)
+	}
+	if last, ok := h.tracker.LastFailure(); !ok || last.InstanceName != "dev" {
+		t.Errorf("LastFailure() = (%+v, %t)", last, ok)
+	}
+}
+
+func TestTrackerUnstructuredFailure(t *testing.T) {
+	h, fake := newHarness(), newFakeLima(lima.StateStopped)
+	fake.runErr = errors.New("unexpected")
+
+	got := h.perform(t, h.request(fake, lima.ActionStart))
+
+	if got.Result.Message != "Could not start instance dev: unexpected" {
+		t.Errorf("result = %+v", got.Result)
+	}
+}
+
+// The action is checked against a new listing right before it runs, so it never
+// acts on a stale screen. This also keeps "start" from creating an instance.
+func TestTrackerRevalidatesBeforeRunning(t *testing.T) {
+	tests := []struct {
+		name  string
+		setup func(*fakeLima)
+		want  string
+	}{
+		{
+			name:  "state changed",
+			setup: func(f *fakeLima) { f.instances[0].State = lima.StateRunning },
+			want:  "Not available while the instance is Running",
+		},
+		{name: "instance deleted", setup: func(f *fakeLima) { f.instances = nil }, want: "no longer exists"},
+		{name: "listing fails", setup: func(f *fakeLima) { f.listErr = errors.New("down") }, want: "down"},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			h, fake := newHarness(), newFakeLima(lima.StateStopped)
+			tt.setup(fake)
+
+			got := h.perform(t, h.request(fake, lima.ActionStart))
+
+			if got.State != StateDiscarded || len(fake.ran) != 0 {
+				t.Fatalf("state = %q, ran = %v", got.State, fake.ran)
+			}
+			if !strings.Contains(got.Result.Message, tt.want) {
+				t.Errorf("message = %q, want %q", got.Result.Message, tt.want)
+			}
+		})
+	}
+}
+
+func TestTrackerOneOperationPerInstance(t *testing.T) {
+	h, fake := newHarness(), newFakeLima(lima.StateStopped)
+	first, err := h.tracker.Start(h.request(fake, lima.ActionStart))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := h.tracker.Start(h.request(fake, lima.ActionStart)); !errors.Is(err, ErrOperationInProgress) {
+		t.Errorf("second Start() error = %v", err)
+	}
+	other := h.request(fake, lima.ActionStart)
+	other.Name = "other"
+	if _, err := h.tracker.Start(other); err != nil {
+		t.Errorf("Start() on another instance: %v", err)
+	}
+	if h.tracker.ActiveCount() != 2 || !h.tracker.Active("dev") {
+		t.Errorf("ActiveCount() = %d", h.tracker.ActiveCount())
+	}
+
+	first(context.Background())
+
+	if h.tracker.Active("dev") || h.tracker.ActiveCount() != 1 {
+		t.Errorf("ActiveCount() = %d after the first ended", h.tracker.ActiveCount())
+	}
+	if _, err := h.tracker.Start(h.request(fake, lima.ActionStop)); err != nil {
+		t.Errorf("Start() after the end: %v", err)
+	}
+}
+
+// Closing the application stops the confirmation; Lima remains the truth.
+func TestTrackerStopsConfirmingWhenCancelled(t *testing.T) {
+	store, clock := newTestStore()
+	fake := newFakeLima(lima.StateStopped)
+	fake.effect = func(*lima.Instance, lima.Action) {}
+	tracker := NewTracker(store, clock.Now, func(context.Context, time.Duration) bool { return false }, nil)
+	execute, err := tracker.Start(Request{
+		Env: readyEnv(), Action: lima.ActionStart, Name: "dev", List: fake.list, Run: fake.run,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	execute(context.Background())
+
+	if got, _ := tracker.Operation("dev"); got.State != StateConfirming {
+		t.Errorf("state = %q", got.State)
+	}
+}
+
+func TestOperationTiming(t *testing.T) {
+	start := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+	for action, threshold := range map[lima.Action]time.Duration{
+		lima.ActionStart: 3 * time.Minute, lima.ActionRestart: 3 * time.Minute, lima.ActionStop: time.Minute,
+		lima.ActionDelete: time.Minute,
+	} {
+		operation := Operation{Action: action, StartedAt: start, State: StateRunning}
+
+		if operation.SlowThreshold() != threshold {
+			t.Errorf("%s threshold = %v", action, operation.SlowThreshold())
+		}
+		if operation.Slow(start.Add(threshold)) || !operation.Slow(start.Add(threshold+time.Second)) {
+			t.Errorf("%s is slow only after %v", action, threshold)
+		}
+		if operation.Elapsed(start.Add(time.Hour)) != time.Hour {
+			t.Errorf("Elapsed() = %v", operation.Elapsed(start.Add(time.Hour)))
+		}
+	}
+	finished := Operation{StartedAt: start, FinishedAt: start.Add(time.Second), State: StateSucceeded}
+	if finished.Elapsed(start.Add(time.Hour)) != time.Second || finished.Slow(start.Add(time.Hour)) {
+		t.Error("a finished operation does not keep counting")
+	}
+}
+
+func TestSleepContext(t *testing.T) {
+	if !sleep(context.Background(), time.Millisecond) {
+		t.Error("sleep() = false")
+	}
+	cancelled, cancel := context.WithCancel(context.Background())
+	cancel()
+	if sleep(cancelled, time.Hour) {
+		t.Error("sleep() = true with a cancelled context")
+	}
+	if NewTracker(NewStore(nil), nil, nil, nil) == nil {
+		t.Error("NewTracker() = nil")
+	}
+}

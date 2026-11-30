@@ -1,0 +1,115 @@
+// Command lima-desktop is a graphical interface to manage the virtual machines
+// of Lima.
+package main
+
+import (
+	"errors"
+	"fmt"
+	"log/slog"
+	"os"
+	"sync"
+
+	"fyne.io/fyne/v2/app"
+
+	"lima-desktop/internal/applog"
+	"lima-desktop/internal/environment"
+	"lima-desktop/internal/inventory"
+	"lima-desktop/internal/lima"
+	"lima-desktop/internal/platform"
+	"lima-desktop/internal/singleinstance"
+	"lima-desktop/internal/ui"
+)
+
+// main only builds the parts of the application and connects them.
+func main() {
+	// Without a home directory the redaction of home paths is skipped and the
+	// log directory may be unavailable; both are reported below.
+	home, homeErr := os.UserHomeDir()
+	// Only one copy runs for each user. This comes before the log is opened, so
+	// that a second copy never writes to it.
+	instance, instanceErr := acquireInstance()
+	if errors.Is(instanceErr, singleinstance.ErrAlreadyRunning) {
+		fmt.Fprintln(os.Stderr, "Lima Desktop is already running")
+		return
+	}
+	logDir, logDirErr := platform.LogDir()
+
+	redactor := lima.NewRedactor(home, os.Getenv("LIMA_HOME"))
+	// An empty directory makes Open fall back to the standard error.
+	log := applog.Open(logDir, redactor.Redact)
+	defer func() {
+		if err := log.Close(); err != nil {
+			fmt.Fprintln(os.Stderr, "lima-desktop:", redactor.Redact(err.Error()))
+		}
+	}()
+	if homeErr != nil {
+		log.Logger.Warn("home directory unknown", "error", homeErr)
+	}
+	if logDirErr != nil {
+		log.Logger.Warn("log directory unknown", "error", logDirErr)
+	}
+	var warnings []string
+	if problem := log.Problem(); problem != nil {
+		warnings = append(warnings, "Log file unavailable: "+redactor.Redact(problem.Error()))
+	}
+
+	if instanceErr != nil {
+		log.Logger.Warn("single instance check unavailable", "error", instanceErr)
+		warnings = append(warnings, "Single instance check unavailable: "+redactor.Redact(instanceErr.Error()))
+	}
+
+	log.Logger.Info("application started")
+	client := func(env environment.Environment) lima.Client {
+		return lima.Client{
+			Runner:   lima.ExecRunner{Path: env.LimactlPath},
+			Redactor: lima.NewRedactor(home, env.LimaHome),
+		}
+	}
+	window := ui.NewWindow(app.New(), ui.Services{
+		Discover: environment.NewDiscoverer(redactor).Discover,
+		NewLister: func(env environment.Environment) inventory.ListFunc {
+			return client(env).List
+		},
+		NewActions: func(env environment.Environment) inventory.RunFunc {
+			return client(env).Do
+		},
+		NewGuestOS: func(env environment.Environment) inventory.GuestFunc {
+			return client(env).GuestOS
+		},
+		LogFile:  log.Path,
+		Warnings: warnings,
+		Logger:   log.Logger,
+	})
+	stopServing := serve(instance, log.Logger, window.FocusRequested)
+	window.Start()
+	window.ShowAndRun()
+	stopServing()
+	window.Close()
+	log.Logger.Info("application closed")
+}
+
+func acquireInstance() (*singleinstance.Server, error) {
+	dir, err := platform.SocketDir()
+	if err != nil {
+		return nil, err
+	}
+	return singleinstance.Acquire(dir)
+}
+
+// serve answers other copies of the application until the returned function is
+// called. instance is nil if the check is unavailable.
+func serve(instance *singleinstance.Server, logger *slog.Logger, onFocus func()) (stop func()) {
+	if instance == nil {
+		return func() {
+			// Nothing was started.
+		}
+	}
+	var group sync.WaitGroup
+	group.Go(func() { instance.Serve(logger, onFocus) })
+	return func() {
+		if err := instance.Close(); err != nil {
+			logger.Warn("close single instance channel", "error", err)
+		}
+		group.Wait()
+	}
+}

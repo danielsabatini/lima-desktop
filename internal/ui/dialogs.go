@@ -1,0 +1,73 @@
+package ui
+
+import (
+	"fyne.io/fyne/v2"
+	"fyne.io/fyne/v2/container"
+	"fyne.io/fyne/v2/dialog"
+
+	"lima-desktop/internal/lima"
+)
+
+const (
+	dialogWidth      = 520
+	interruptWarning = "Processes running in the guest will be terminated."
+)
+
+// confirmAction asks before an action that interrupts a running instance
+// (FR-022, FR-023). onConfirm is only called if the user confirms. opener gets
+// the focus back when the dialog closes.
+func confirmAction(
+	window fyne.Window, action lima.Action, name string, opener fyne.Focusable, onConfirm func(),
+) {
+	// Both confirmed actions, Stop and Restart, interrupt the guest.
+	content := container.NewVBox(wrappedLabel(interruptWarning))
+	if command, ok := lima.CLICommand(action, name); ok {
+		content.Add(wrappedLabel("Equivalent command:"))
+		content.Add(commandRow(command))
+	}
+
+	title := string(action) + " instance " + name + "?"
+	confirmation := dialog.NewCustomConfirm(title, string(action), "Cancel", content, func(confirmed bool) {
+		if confirmed {
+			onConfirm()
+		}
+	}, window)
+	showDialog(window, confirmation, 0, opener, confirmation.Confirm)
+}
+
+// showDialog shows a dialog that Escape closes and, if onEnter is not nil, Enter
+// confirms; Fyne dialogs do not handle these keys. When it closes, the focus
+// goes to the control that opened it: a click does not focus a button, so the
+// previous focus cannot be relied on.
+// A height of zero fits the content.
+func showDialog(
+	window fyne.Window, shown dialog.Dialog, height float32, opener fyne.Focusable, onEnter func(),
+) {
+	canvas := window.Canvas()
+	previousKeys := canvas.OnTypedKey()
+	// The canvas receives keys only while no widget has the focus.
+	canvas.Unfocus()
+
+	shown.SetOnClosed(func() {
+		canvas.SetOnTypedKey(previousKeys)
+		if opener != nil {
+			canvas.Focus(opener)
+		}
+	})
+	if height == 0 {
+		height = shown.MinSize().Height
+	}
+	// Sized before it is shown, so that it is centred with its final size.
+	shown.Resize(fyne.NewSize(dialogWidth, height))
+	shown.Show()
+	canvas.SetOnTypedKey(func(event *fyne.KeyEvent) {
+		switch event.Name {
+		case fyne.KeyEscape:
+			shown.Hide()
+		case fyne.KeyReturn, fyne.KeyEnter:
+			if onEnter != nil {
+				onEnter()
+			}
+		}
+	})
+}

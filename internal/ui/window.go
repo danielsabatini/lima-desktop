@@ -1,0 +1,572 @@
+package ui
+
+import (
+	"context"
+	"image/color"
+	"log/slog"
+	"net/url"
+	"sync"
+	"sync/atomic"
+	"time"
+
+	"fyne.io/fyne/v2"
+	"fyne.io/fyne/v2/canvas"
+	"fyne.io/fyne/v2/container"
+	"fyne.io/fyne/v2/driver/desktop"
+
+	"lima-desktop/internal/environment"
+	"lima-desktop/internal/inventory"
+	"lima-desktop/internal/lima"
+)
+
+const (
+	windowTitle  = "Lima Desktop"
+	windowWidth  = 1024
+	windowHeight = 640
+	// Below the minimum size texts and buttons would be cut off.
+	minimumWidth  = 800
+	minimumHeight = 500
+	// listShare is the initial share of the width taken by the instance list.
+	listShare = 0.45
+)
+
+// Window is the main window. Its fields are only used on the interface
+// goroutine; background work receives copies and returns through onUI.
+type Window struct {
+	window   fyne.Window
+	services Services
+	dispatch dispatcher
+	logger   *slog.Logger
+
+	// ctx is cancelled when the window closes, stopping read only commands.
+	ctx    context.Context
+	cancel context.CancelFunc
+	group  *sync.WaitGroup
+
+	store *inventory.Store
+	env   environment.Environment
+	// list and act are nil until the environment is ready.
+	list    inventory.ListFunc
+	act     inventory.RunFunc
+	tracker *inventory.Tracker
+	// openURL opens an address with the programs of the system.
+	openURL func(*url.URL) error
+	// ticking reports that a refresh of the elapsed times is scheduled.
+	ticking bool
+	// busy prevents overlapping discoveries and manual listings.
+	busy bool
+	// polled is the lister used by the polling, which runs on its own goroutine;
+	// it is nil while Lima is not ready.
+	polled  atomic.Pointer[lister]
+	polling bool
+	// listings keeps the polling and the manual listing from overlapping.
+	listings *sync.Mutex
+	guests   *inventory.Guests
+	// asking prevents two rounds of questions to the guests at the same time.
+	asking atomic.Bool
+
+	bar       *environmentBar
+	loading   *loadingView
+	setup     *setupView
+	ready     fyne.CanvasObject
+	listing   *instanceList
+	empty     fyne.CanvasObject
+	failure   *problemView
+	banner    *problemView
+	listStack *fyne.Container
+	listArea  *fyne.Container
+	details   *detailsView
+	actions   *actionsPanel
+	feedback  *feedbackPanel
+	notice    *notice
+
+	rediscovery inventory.Rediscovery
+	// quitting reports that the confirmation to quit is open.
+	quitting bool
+}
+
+// lister is what the background work needs from a ready environment.
+type lister struct {
+	list        inventory.ListFunc
+	guest       inventory.GuestFunc
+	limaVersion string
+}
+
+// NewWindow creates the main window. Call Start to begin, and Close after the
+// application ends.
+func NewWindow(app fyne.App, services Services) *Window {
+	var group sync.WaitGroup
+	window := newWindow(app, services, goroutines(&group))
+	window.group = &group
+	return window
+}
+
+func newWindow(app fyne.App, services Services, dispatch dispatcher) *Window {
+	logger := services.Logger
+	if logger == nil {
+		logger = slog.New(slog.DiscardHandler)
+	}
+	w := &Window{
+		window:   app.NewWindow(windowTitle),
+		services: services,
+		dispatch: dispatch,
+		logger:   logger,
+		store:    inventory.NewStore(dispatch.now),
+		openURL:  app.OpenURL,
+		listings: &sync.Mutex{},
+		guests:   inventory.NewGuests(dispatch.now),
+		loading:  newLoadingView(),
+		empty:    newEmptyView(),
+	}
+	w.ctx, w.cancel = context.WithCancel(context.Background())
+	w.tracker = inventory.NewTracker(w.store, dispatch.now, nil, w.operationChanged)
+	w.bar = newEnvironmentBar(w.refresh, w.openTroubleshoot)
+	w.setup = newSetupView(w.discover)
+	w.actions = newActionsPanel(w.request)
+	w.feedback = newFeedbackPanel(func(operation inventory.Operation, opener fyne.Focusable) {
+		w.showTroubleshoot(&operation, opener)
+	})
+	// The operation comes first, so that it is seen without scrolling.
+	w.details = newDetailsView(w.feedback.content, w.actions.content)
+	w.actions.onResize = w.details.relayout
+	w.listing = newInstanceList(w.showSelection, w.rowState, w.request)
+	w.failure = newProblemView("", w.refresh)
+	w.banner = newProblemView("Outdated", w.refresh)
+
+	w.listStack = container.NewStack(w.listing.widget, w.empty, w.failure.content)
+	w.listArea = container.NewBorder(w.banner.content, nil, nil, nil, w.listStack)
+	split := container.NewHSplit(w.listArea, w.details.content)
+	split.SetOffset(listShare)
+	w.ready = split
+
+	views := container.NewStack(w.loading.content, w.setup.content, w.ready)
+	// Fyne has no minimum window size; an invisible area enforces one.
+	minimum := canvas.NewRectangle(color.Transparent)
+	minimum.SetMinSize(fyne.NewSize(minimumWidth, minimumHeight))
+	// The window is laid out again when the notice appears or goes away.
+	var content *fyne.Container
+	w.notice = newNotice(func() { content.Refresh() })
+	top := container.NewVBox(w.bar.content, w.notice.content)
+	content = container.NewBorder(top, nil, nil, nil, views)
+	w.window.SetContent(container.NewStack(minimum, content))
+	w.window.Resize(fyne.NewSize(windowWidth, windowHeight))
+	// Ctrl+R, or Command+R on macOS.
+	w.window.Canvas().AddShortcut(
+		&desktop.CustomShortcut{KeyName: fyne.KeyR, Modifier: fyne.KeyModifierShortcutDefault},
+		w.refreshShortcut)
+	w.window.SetCloseIntercept(w.requestClose)
+	w.showView(w.loading.content)
+	return w
+}
+
+// Start discovers the environment and loads the inventory.
+func (w *Window) Start() {
+	w.discover()
+}
+
+// ShowAndRun shows the window and runs the application until it is closed.
+func (w *Window) ShowAndRun() {
+	w.window.ShowAndRun()
+}
+
+// Close stops the background work and waits for it.
+func (w *Window) Close() {
+	w.cancel()
+	// Lifecycle operations are not waited for: limactl keeps running (FR-047).
+	if w.group != nil {
+		w.group.Wait()
+	}
+}
+
+func (w *Window) refreshShortcut(fyne.Shortcut) {
+	w.refresh()
+}
+
+// refresh lists the instances again, or repeats the discovery while the
+// environment is not ready.
+func (w *Window) refresh() {
+	if w.list == nil {
+		w.discover()
+		return
+	}
+	if w.busy {
+		return
+	}
+	w.setBusy(true)
+	if !w.store.Snapshot().Loaded {
+		w.showLoading(loadingMessage)
+	}
+
+	list, store, listings := w.list, w.store, w.listings
+	w.run(func(ctx context.Context) func() {
+		listings.Lock()
+		inventory.Refresh(ctx, store, list)
+		listings.Unlock()
+		return func() {
+			w.setBusy(false)
+			w.showInventory()
+			w.askGuests()
+			w.rediscoverIfLost()
+		}
+	})
+}
+
+// discover inspects the environment and, if it is ready, loads the inventory.
+func (w *Window) discover() {
+	if w.busy {
+		return
+	}
+	w.setBusy(true)
+	// The setup view stays on screen while it is checked again.
+	if !w.setup.content.Visible() {
+		w.showLoading(checkingMessage)
+	}
+
+	discover, newLister, newActions := w.services.Discover, w.services.NewLister, w.services.NewActions
+	newGuestOS := w.services.NewGuestOS
+	w.run(func(ctx context.Context) func() {
+		env := discover(ctx)
+		var list inventory.ListFunc
+		var act inventory.RunFunc
+		var guest inventory.GuestFunc
+		if env.Readiness == environment.Ready {
+			list, act = newLister(env), newActions(env)
+			if newGuestOS != nil {
+				guest = newGuestOS(env)
+			}
+		}
+		return func() { w.showEnvironment(env, list, act, guest) }
+	})
+}
+
+// run executes work in the background and then applies its result on the
+// interface goroutine, unless the window was closed meanwhile.
+func (w *Window) run(work func(context.Context) (update func())) {
+	ctx := w.ctx
+	w.dispatch.background(func() {
+		update := work(ctx)
+		if ctx.Err() == nil {
+			w.dispatch.onUI(update)
+		}
+	})
+}
+
+func (w *Window) showEnvironment(
+	env environment.Environment, list inventory.ListFunc, act inventory.RunFunc, guest inventory.GuestFunc,
+) {
+	w.env, w.list, w.act = env, list, act
+	w.logger.Info("environment discovered", "readiness", string(env.Readiness), "lima", env.LimaVersion)
+	w.setBusy(false)
+	w.bar.show(env, w.services.Warnings)
+	if list == nil {
+		w.polled.Store(nil)
+		w.setup.show(env)
+		w.showView(w.setup.content)
+		return
+	}
+	w.polled.Store(&lister{list: list, guest: guest, limaVersion: env.LimaVersion})
+	w.showView(w.loading.content)
+	w.refresh()
+	if !w.polling {
+		w.polling = true
+		w.dispatch.poll(w.ctx, w.pollCycle)
+	}
+}
+
+// pollCycle lists the instances once, away from the interface goroutine, so that
+// changes made outside the application appear on their own (FR-044).
+func (w *Window) pollCycle(ctx context.Context) {
+	backend := w.polled.Load()
+	// A listing already running makes this cycle unnecessary.
+	if backend == nil || !w.listings.TryLock() {
+		return
+	}
+	failed := w.store.Snapshot().Err != nil
+	inventory.Refresh(ctx, w.store, backend.list)
+	w.listings.Unlock()
+	// The window is closing, which interrupted the listing.
+	if ctx.Err() != nil {
+		return
+	}
+
+	// A failure is logged once, not at every cycle.
+	if err := w.store.Snapshot().Err; err != nil && !failed {
+		w.logger.Warn("listing failed", "error", err)
+	}
+	w.dispatch.onUI(func() {
+		// While Lima is being checked, another view is on screen.
+		if w.ready.Visible() {
+			w.render()
+			w.askGuests()
+			w.rediscoverIfLost()
+		}
+	})
+}
+
+// rediscoverIfLost repeats the discovery when limactl can no longer be run.
+func (w *Window) rediscoverIfLost() {
+	if !w.busy && w.rediscovery.Needed(w.store.Snapshot().Err) {
+		w.logger.Info("limactl cannot be run, checking the environment again")
+		w.discover()
+	}
+}
+
+// askGuests asks, away from the interface goroutine, the running guests that are
+// not yet known for their system. Listings are never delayed by it.
+func (w *Window) askGuests() {
+	backend := w.polled.Load()
+	if backend == nil || backend.guest == nil || !w.asking.CompareAndSwap(false, true) {
+		return
+	}
+	snapshot := w.store.Snapshot()
+	var targets []string
+	if snapshot.Err == nil {
+		targets = w.guests.Targets(snapshot.Instances, backend.limaVersion, w.tracker.Active)
+	}
+	if len(targets) == 0 {
+		w.asking.Store(false)
+		return
+	}
+
+	w.run(func(ctx context.Context) func() {
+		defer w.asking.Store(false)
+		for _, name := range targets {
+			system, err := backend.guest(ctx, name)
+			if err != nil {
+				w.logger.Debug("guest system unavailable", "instance", name, "error", err)
+			}
+			w.guests.Record(name, system, err)
+		}
+		return func() {
+			if w.ready.Visible() {
+				w.render()
+			}
+		}
+	})
+}
+
+// system is the guest operating system to show: what the guest reported, or the
+// type known by Lima.
+func (w *Window) system(instance lima.Instance) string {
+	if name := w.guests.Name(instance.Name); name != "" && instance.State == lima.StateRunning {
+		return name
+	}
+	return instance.OS
+}
+
+// showInventory displays what the store holds.
+func (w *Window) showInventory() {
+	if err := w.store.Snapshot().Err; err != nil {
+		w.logger.Warn("listing failed", "error", err)
+	}
+	w.render()
+	w.showView(w.ready)
+}
+
+// render updates the instances and operations without changing the current view.
+func (w *Window) render() {
+	snapshot := w.store.Snapshot()
+	// A failed listing proves nothing about the instances.
+	if snapshot.Err == nil {
+		w.guests.Observe(snapshot.Instances)
+	}
+	w.bar.showOperations(w.tracker.ActiveCount())
+
+	selected := w.listing.selected
+	w.listing.show(snapshot.Instances)
+	setVisible(w.listing.widget, snapshot.Loaded && len(snapshot.Instances) > 0)
+	setVisible(w.empty, snapshot.Loaded && len(snapshot.Instances) == 0 && !snapshot.Outdated)
+	// Without any successful listing there is nothing to show but the failure.
+	setVisible(w.failure.content, !snapshot.Loaded)
+	setVisible(w.banner.content, snapshot.Outdated)
+	if snapshot.Err != nil {
+		message := listingProblem(snapshot.Err)
+		w.failure.message.SetText(message)
+		w.banner.message.SetText(message)
+	}
+	w.listArea.Refresh()
+	if selected != "" && w.listing.selected == "" && snapshot.Err == nil {
+		w.selectionLost(selected)
+	}
+}
+
+// selectionLost handles a selected instance that no longer exists. Unless the
+// application is deleting it, the user is told (FR-045).
+func (w *Window) selectionLost(name string) {
+	operation, found := w.tracker.Operation(name)
+	deletedHere := found && operation.Action == lima.ActionDelete &&
+		(operation.Active() || operation.State == inventory.StateSucceeded)
+	if !deletedHere {
+		w.notice.show(warningIcon(), "Instance "+name+" no longer exists")
+	}
+	w.focusList()
+}
+
+// focusList moves the focus to the list, without taking it from a dialog.
+func (w *Window) focusList() {
+	canvas := w.window.Canvas()
+	switch {
+	case canvas.Overlays().Top() != nil:
+	case len(w.listing.instances) == 0:
+		canvas.Unfocus()
+	default:
+		canvas.Focus(w.listing.widget)
+	}
+}
+
+// showSelection fills the details panel; instance is nil without a selection.
+func (w *Window) showSelection(instance *lima.Instance) {
+	if instance == nil {
+		w.details.show(nil)
+		w.actions.show(nil, nil)
+		w.feedback.show(nil, inventory.Operation{}, false, w.dispatch.now())
+		return
+	}
+	shown := *instance
+	shown.OS = w.system(*instance)
+	w.details.show(&shown)
+	w.actions.show(instance, func(action lima.Action) inventory.Availability {
+		return w.check(*instance, action)
+	})
+	operation, found := w.tracker.Operation(instance.Name)
+	w.feedback.show(instance, operation, found, w.dispatch.now())
+	w.details.relayout()
+}
+
+func (w *Window) check(instance lima.Instance, action lima.Action) inventory.Availability {
+	return inventory.Check(w.env, instance, w.tracker.Active(instance.Name), action)
+}
+
+func (w *Window) rowState(instance lima.Instance) rowState {
+	state := rowState{allowed: map[lima.Action]bool{}, system: w.system(instance)}
+	for _, action := range lifecycleActions {
+		state.allowed[action] = w.check(instance, action).Allowed
+	}
+	if operation, ok := w.tracker.Operation(instance.Name); ok && operation.Active() {
+		state.progress = progressText(operation, w.dispatch.now())
+	}
+	return state
+}
+
+// request starts an action chosen by the user, asking for confirmation if it
+// interrupts or deletes an instance.
+func (w *Window) request(action lima.Action, name string, opener fyne.Focusable) {
+	perform := func() { w.perform(action, name) }
+	switch action {
+	case lima.ActionStart:
+		perform()
+	case lima.ActionDelete:
+		confirmDelete(w.window, name, opener, perform)
+	default:
+		confirmAction(w.window, action, name, opener, perform)
+	}
+}
+
+// perform runs an operation. The tracker checks the action again before running.
+func (w *Window) perform(action lima.Action, name string) {
+	if w.list == nil || w.act == nil {
+		return
+	}
+	execute, err := w.tracker.Start(inventory.Request{
+		Env: w.env, Action: action, Name: name, List: w.list, Run: w.act,
+	})
+	if err != nil {
+		w.logger.Warn("operation refused", "instance", name, "error", err)
+		return
+	}
+	w.logger.Info("operation requested", "action", string(action), "instance", name)
+	// The operation may change the system that runs in the instance.
+	w.guests.Forget(name)
+	w.render()
+	w.scheduleTick()
+	ctx := w.ctx
+	w.dispatch.detached(func() { execute(ctx) })
+}
+
+// operationChanged is called by the tracker away from the interface goroutine.
+func (w *Window) operationChanged(operation inventory.Operation) {
+	if result := operation.Result; result != nil {
+		w.logger.Info("operation finished", "action", string(operation.Action),
+			"instance", operation.InstanceName, "state", string(operation.State), "result", result.Message)
+	}
+	if w.ctx.Err() == nil {
+		w.dispatch.onUI(func() { w.showOperation(operation) })
+	}
+}
+
+// showOperation displays a change of an operation. A deleted instance leaves the
+// list, so its success is announced above the content (FR-040).
+func (w *Window) showOperation(operation inventory.Operation) {
+	deleted := operation.Action == lima.ActionDelete && operation.State == inventory.StateSucceeded
+	if deleted {
+		w.notice.show(successIcon(), "Instance "+operation.InstanceName+" was deleted")
+	}
+	w.render()
+	// Only after rendering, which needs to know who deleted the instance.
+	if deleted {
+		w.tracker.Forget(operation.InstanceName)
+	}
+}
+
+// scheduleTick refreshes the elapsed times every second while operations run.
+func (w *Window) scheduleTick() {
+	if w.ticking || w.tracker.ActiveCount() == 0 {
+		return
+	}
+	w.ticking = true
+	w.dispatch.schedule(time.Second, func() {
+		w.ticking = false
+		if w.ctx.Err() == nil {
+			w.render()
+			w.scheduleTick()
+		}
+	})
+}
+
+func (w *Window) openTroubleshoot() {
+	if operation, ok := w.tracker.LastFailure(); ok {
+		w.showTroubleshoot(&operation, w.bar.troubleshoot)
+		return
+	}
+	w.showTroubleshoot(nil, w.bar.troubleshoot)
+}
+
+func (w *Window) showLoading(message string) {
+	w.loading.message.SetText(message)
+	w.showView(w.loading.content)
+}
+
+// showView displays one of the main views and hides the others.
+func (w *Window) showView(view fyne.CanvasObject) {
+	for _, other := range []fyne.CanvasObject{w.loading.content, w.setup.content, w.ready} {
+		setVisible(other, other == view)
+	}
+	if view == w.loading.content {
+		w.loading.activity.Start()
+	} else {
+		w.loading.activity.Stop()
+	}
+}
+
+func (w *Window) setBusy(busy bool) {
+	w.busy = busy
+	w.setup.setChecking(busy)
+	for _, button := range []interface {
+		Enable()
+		Disable()
+	}{w.bar.refresh, w.failure.retry, w.banner.retry} {
+		if busy {
+			button.Disable()
+		} else {
+			button.Enable()
+		}
+	}
+}
+
+func setVisible(object fyne.CanvasObject, visible bool) {
+	if visible {
+		object.Show()
+	} else {
+		object.Hide()
+	}
+}
