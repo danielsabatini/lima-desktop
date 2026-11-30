@@ -83,7 +83,7 @@ func (o Operation) Elapsed(now time.Time) time.Duration {
 
 // SlowThreshold is the duration expected for the action.
 func (o Operation) SlowThreshold() time.Duration {
-	if o.Action == lima.ActionStop {
+	if o.Action == lima.ActionStop || o.Action == lima.ActionDelete {
 		return slowStopThreshold
 	}
 	return slowStartThreshold
@@ -207,17 +207,13 @@ func (t *Tracker) execute(ctx context.Context, request Request) {
 }
 
 // confirm waits until a listing started after limactl ended shows the expected
-// state. Success is never assumed from the exit code alone.
+// state, or no longer shows a deleted instance. Success is never assumed from the
+// exit code alone, and a failed listing proves nothing.
 func (t *Tracker) confirm(ctx context.Context, request Request, what string, diagnostic lima.Diagnostic) {
-	expected := lima.StateRunning
-	if request.Action == lima.ActionStop {
-		expected = lima.StateStopped
-	}
-
 	deadline := t.now().Add(confirmationWindow)
 	for {
 		instance, found, err := t.observe(ctx, request)
-		if err == nil && found && instance.State == expected {
+		if err == nil && expectedState(request.Action, instance, found) {
 			t.finish(request.Name, StateSucceeded, OperationResult{
 				Outcome: OutcomeSucceeded, Context: what, Message: "Succeeded", Diagnostic: diagnostic,
 			})
@@ -226,7 +222,8 @@ func (t *Tracker) confirm(ctx context.Context, request Request, what string, dia
 		if !t.now().Before(deadline) {
 			t.finish(request.Name, StateUnconfirmed, OperationResult{
 				Outcome: OutcomeUnconfirmed, Context: what, Retryable: true,
-				Message: unconfirmedMessage(instance, found, err), Diagnostic: diagnostic.WithInstance(instance),
+				Message:    unconfirmedMessage(request.Action, instance, found, err),
+				Diagnostic: diagnostic.WithInstance(instance),
 			})
 			return
 		}
@@ -236,10 +233,24 @@ func (t *Tracker) confirm(ctx context.Context, request Request, what string, dia
 	}
 }
 
-func unconfirmedMessage(instance lima.Instance, found bool, err error) string {
+// expectedState reports whether a listing shows what the action should produce.
+func expectedState(action lima.Action, instance lima.Instance, found bool) bool {
+	switch action {
+	case lima.ActionDelete:
+		return !found
+	case lima.ActionStop:
+		return found && instance.State == lima.StateStopped
+	default:
+		return found && instance.State == lima.StateRunning
+	}
+}
+
+func unconfirmedMessage(action lima.Action, instance lima.Instance, found bool, err error) string {
 	switch {
 	case err != nil:
 		return "Completed, but the state could not be confirmed"
+	case found && action == lima.ActionDelete:
+		return "Completed, but Lima still reports the instance"
 	case !found:
 		return "Completed, but Lima no longer reports the instance"
 	default:
@@ -304,6 +315,16 @@ func (t *Tracker) Operation(name string) (Operation, bool) {
 	defer t.mu.Unlock()
 	operation, ok := t.operations[name]
 	return operation, ok
+}
+
+// Forget discards the finished operation of an instance, for example after it was
+// deleted, so that a new instance with the same name starts without history.
+func (t *Tracker) Forget(name string) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if !t.operations[name].Active() {
+		delete(t.operations, name)
+	}
 }
 
 // Active reports whether the instance has an operation in progress.

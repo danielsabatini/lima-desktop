@@ -12,6 +12,8 @@ import (
 	"lima-desktop/internal/lima"
 )
 
+var errDown = errors.New("down")
+
 // fakeLima simulates the instances and the effect of the commands.
 type fakeLima struct {
 	mu        sync.Mutex
@@ -21,6 +23,8 @@ type fakeLima struct {
 	// effect changes the state when a command succeeds.
 	effect func(*lima.Instance, lima.Action)
 	ran    []string
+	// onRun runs after a command, before the confirmation listings.
+	onRun func()
 }
 
 func newFakeLima(state lima.State) *fakeLima {
@@ -53,6 +57,11 @@ func (f *fakeLima) run(_ context.Context, action lima.Action, name string) (lima
 		if f.instances[i].Name == name {
 			f.effect(&f.instances[i], action)
 		}
+	}
+	// An effect that clears the name removes the instance.
+	f.instances = slices.DeleteFunc(f.instances, func(i lima.Instance) bool { return i.Name == "" })
+	if f.onRun != nil {
+		f.onRun()
 	}
 	return lima.Diagnostic{}, nil
 }
@@ -305,6 +314,7 @@ func TestOperationTiming(t *testing.T) {
 	start := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
 	for action, threshold := range map[lima.Action]time.Duration{
 		lima.ActionStart: 3 * time.Minute, lima.ActionRestart: 3 * time.Minute, lima.ActionStop: time.Minute,
+		lima.ActionDelete: time.Minute,
 	} {
 		operation := Operation{Action: action, StartedAt: start, State: StateRunning}
 

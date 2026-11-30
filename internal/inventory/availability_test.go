@@ -92,3 +92,41 @@ func TestCheckBlockingConditions(t *testing.T) {
 		})
 	}
 }
+
+func TestCheckDelete(t *testing.T) {
+	const protected = "Instance is protected against deletion"
+	tests := []struct {
+		name      string
+		state     lima.State
+		protected bool
+		want      string
+	}{
+		{name: "stopped", state: lima.StateStopped},
+		{name: "running", state: lima.StateRunning, want: "Not available while the instance is Running"},
+		{name: "broken needs a forced removal", state: lima.StateBroken, want: "Not available while the instance is Broken"},
+		{name: "installing", state: lima.StateInstalling, want: "Not available while the instance is Installing"},
+		{name: "protected and stopped", state: lima.StateStopped, protected: true, want: protected},
+		{name: "protection is reported first", state: lima.StateRunning, protected: true, want: protected},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			instance := lima.Instance{Name: "dev", State: tt.state, Protected: tt.protected}
+
+			got := Check(readyEnv(), instance, false, lima.ActionDelete)
+
+			if got.Allowed != (tt.want == "") || got.Reason != tt.want {
+				t.Errorf("Check() = %+v, want reason %q", got, tt.want)
+			}
+		})
+	}
+}
+
+// Protection only matters for deletion.
+func TestCheckProtectedInstanceMayStart(t *testing.T) {
+	instance := lima.Instance{Name: "dev", State: lima.StateStopped, Protected: true}
+
+	if got := Check(readyEnv(), instance, false, lima.ActionStart); !got.Allowed {
+		t.Errorf("Check() = %+v", got)
+	}
+}
