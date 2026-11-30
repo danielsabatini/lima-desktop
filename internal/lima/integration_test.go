@@ -140,6 +140,29 @@ func TestIntegrationListWithoutInstances(t *testing.T) {
 	}
 }
 
+// TestIntegrationClient checks the typed decoding against the real output.
+func TestIntegrationClient(t *testing.T) {
+	runner, version := integrationRunner(t)
+	client := Client{Runner: runner}
+	createInstance(t, runner, "typed")
+
+	info, err := client.Info(context.Background())
+	if err != nil || info.Version != "v"+version {
+		t.Fatalf("Info() = (%+v, %v)", info, err)
+	}
+	instances, err := client.List(context.Background())
+	if err != nil || len(instances) != 1 {
+		t.Fatalf("List() = (%+v, %v)", instances, err)
+	}
+	got := instances[0]
+	if got.Name != "typed" || got.State != StateStopped || got.RequiresNewerLima(info.Version) {
+		t.Errorf("instance = %+v", got)
+	}
+	if got.Resources.CPUs == nil || *got.Resources.CPUs != 1 {
+		t.Errorf("resources = %+v", got.Resources)
+	}
+}
+
 // TestIntegrationInstance checks the fields and the rules the application
 // relies on, as documented in contracts/limactl.md.
 func TestIntegrationInstance(t *testing.T) {

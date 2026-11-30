@@ -1,0 +1,120 @@
+package lima
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+)
+
+// maxListBytes limits the output of "limactl list".
+const maxListBytes = 16 << 20
+
+// Resources holds the resources allocated to an instance. A nil value means that
+// Lima did not report it, which is different from zero.
+type Resources struct {
+	CPUs *int
+	// Memory and Disk are sizes in bytes.
+	Memory *int64
+	Disk   *int64
+}
+
+// Instance is a virtual machine reported by Lima.
+type Instance struct {
+	// Name identifies the instance. It is external input: validate it with
+	// ValidateName before passing it to a command.
+	Name      string
+	State     State
+	Dir       string
+	VMType    string
+	Arch      string
+	Resources Resources
+	// Protected instances cannot be deleted.
+	Protected bool
+	// MinimumLimaVersion is the oldest Lima able to manage the instance, or "".
+	MinimumLimaVersion string
+	// Message and Errors are already redacted.
+	Message string
+	Errors  []string
+}
+
+// RequiresNewerLima reports whether the instance needs a newer Lima than the
+// installed one. A requirement that cannot be understood counts as newer.
+func (i Instance) RequiresNewerLima(installed string) bool {
+	if i.MinimumLimaVersion == "" {
+		return false
+	}
+	ok, err := AtLeast(installed, i.MinimumLimaVersion)
+	return err != nil || !ok
+}
+
+// listEntry lists the only fields of "limactl list --json" that are decoded. The
+// rest of the output, including provisioning scripts, parameters and SSH data,
+// never enters the application (FR-037).
+type listEntry struct {
+	Name      string   `json:"name"`
+	Status    string   `json:"status"`
+	Dir       string   `json:"dir"`
+	VMType    string   `json:"vmType"`
+	Arch      string   `json:"arch"`
+	CPUs      *int     `json:"cpus"`
+	Memory    *int64   `json:"memory"`
+	Disk      *int64   `json:"disk"`
+	Protected bool     `json:"protected"`
+	Message   string   `json:"message"`
+	Errors    []string `json:"errors"`
+	Config    struct {
+		MinimumLimaVersion string `json:"minimumLimaVersion"`
+	} `json:"config"`
+}
+
+// List runs "limactl list --json". It returns every instance or an error, never a
+// partial list, which could make an existing instance look deleted.
+func (c Client) List(ctx context.Context) ([]Instance, error) {
+	const what = "list instances"
+	output, err := c.query(ctx, what, maxListBytes, "list", "--json")
+	if err != nil {
+		return nil, err
+	}
+
+	var instances []Instance
+	// The output has one JSON object per line.
+	for line := range bytes.Lines(output) {
+		if len(bytes.TrimSpace(line)) == 0 {
+			continue
+		}
+		instance, err := c.parseInstance(line)
+		if err != nil {
+			return nil, unreadableOutput(what, fmt.Errorf("instance %d: %w", len(instances)+1, err))
+		}
+		instances = append(instances, instance)
+	}
+	return instances, nil
+}
+
+func (c Client) parseInstance(line []byte) (Instance, error) {
+	var entry listEntry
+	if err := json.Unmarshal(line, &entry); err != nil {
+		return Instance{}, err
+	}
+	if entry.Name == "" {
+		return Instance{}, errors.New("the name is missing")
+	}
+
+	instance := Instance{
+		Name:               entry.Name,
+		State:              ParseState(entry.Status),
+		Dir:                entry.Dir,
+		VMType:             entry.VMType,
+		Arch:               entry.Arch,
+		Resources:          Resources{CPUs: entry.CPUs, Memory: entry.Memory, Disk: entry.Disk},
+		Protected:          entry.Protected,
+		MinimumLimaVersion: entry.Config.MinimumLimaVersion,
+		Message:            c.Redactor.Redact(entry.Message),
+	}
+	if len(entry.Errors) > 0 {
+		instance.Errors = c.Redactor.Lines(entry.Errors)
+	}
+	return instance, nil
+}
