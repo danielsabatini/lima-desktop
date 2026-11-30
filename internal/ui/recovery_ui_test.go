@@ -278,3 +278,14 @@ func TestListingInterruptedByClosingIsNotLogged(t *testing.T) {
 		t.Errorf("log = %s", log.String())
 	}
 }
+
+// An outdated list without a known failure still says why (FR-016).
+func TestOutdatedWithoutAFailureIsExplained(t *testing.T) {
+	fake := runningAndStopped()
+	window := openWindow(t, fake)
+
+	fake.clock = fake.clock.Add(time.Minute)
+	window.render()
+
+	assertShows(t, window, "Outdated", "Lima has not answered recently.", "Try again")
+}

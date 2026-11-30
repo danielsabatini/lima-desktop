@@ -264,7 +264,7 @@ func TestIntegrationInstance(t *testing.T) {
 	}
 
 	var exitErr *ExitError
-	diagnostic, err := Client{Runner: runner}.Do(context.Background(), ActionStop, name)
+	diagnostic, err := Client{Runner: runner}.Do(context.Background(), ActionStop, name, nil)
 	if !errors.As(err, &exitErr) || diagnostic.ExitCode == 0 || len(diagnostic.Messages) == 0 {
 		t.Errorf("stop of a stopped instance: error = %v, diagnostic = %+v, want a failure", err, diagnostic)
 	}
@@ -286,12 +286,12 @@ func TestIntegrationInstance(t *testing.T) {
 	}
 
 	client := Client{Runner: runner}
-	if _, err := client.Do(context.Background(), ActionDelete, name); !errors.As(err, &exitErr) {
+	if _, err := client.Do(context.Background(), ActionDelete, name, nil); !errors.As(err, &exitErr) {
 		t.Errorf("Do(Delete) of a protected instance: error = %v", err)
 	}
 
 	mustRun(t, runner, "unprotect", "--", name)
-	if _, err := client.Do(context.Background(), ActionDelete, name); err != nil {
+	if _, err := client.Do(context.Background(), ActionDelete, name, nil); err != nil {
 		t.Errorf("Do(Delete) error = %v", err)
 	}
 	if got := listInstances(t, runner); len(got) != 0 {

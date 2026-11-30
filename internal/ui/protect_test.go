@@ -1,0 +1,181 @@
+package ui
+
+import (
+	"slices"
+	"testing"
+
+	"fyne.io/fyne/v2"
+	"fyne.io/fyne/v2/test"
+
+	"lima-desktop/internal/lima"
+)
+
+func TestOnlyTheApplicableProtectionIsOffered(t *testing.T) {
+	fake := runningAndStopped()
+	fake.instances[1].Protected = true
+	window := openWindow(t, fake)
+
+	selectInstance(t, window, "db")
+	assertShows(t, window, "Protect", "Not protected")
+	assertHides(t, window, "Unprotect")
+
+	selectInstance(t, window, "web")
+	assertShows(t, window, "Unprotect", "Protected", "Instance is protected against deletion")
+}
+
+func TestProtectRunsAtOnce(t *testing.T) {
+	fake := runningAndStopped()
+	window := openWindow(t, fake)
+	selectInstance(t, window, "db")
+
+	test.Tap(window.actions.button(lima.ActionProtect))
+
+	if dialogIsOpen(window) || !slices.Equal(fake.ran, []string{"Protect db"}) {
+		t.Fatalf("actions = %v", fake.ran)
+	}
+	assertShows(t, window, "Unprotect", "db Protected", "Instance is protected against deletion")
+	if !window.actions.button(lima.ActionDelete).Disabled() {
+		t.Error("a protected instance can be deleted")
+	}
+}
+
+func TestUnprotectAsksFirst(t *testing.T) {
+	fake := runningAndStopped()
+	fake.instances[0].Protected = true
+	window := openWindow(t, fake)
+	selectInstance(t, window, "db")
+
+	test.Tap(window.actions.button(lima.ActionUnprotect))
+
+	assertShows(t, window, "Unprotect instance db?", "The instance can be deleted after this.",
+		"limactl unprotect db")
+	pressKey(window, fyne.KeyEscape)
+	if len(fake.ran) != 0 {
+		t.Fatalf("actions = %v", fake.ran)
+	}
+
+	test.Tap(window.actions.button(lima.ActionUnprotect))
+	pressKey(window, fyne.KeyReturn)
+
+	if !slices.Equal(fake.ran, []string{"Unprotect db"}) || window.actions.button(lima.ActionDelete).Disabled() {
+		t.Errorf("actions = %v", fake.ran)
+	}
+}
+
+func TestCommandsIncludeProtection(t *testing.T) {
+	window := openWindow(t, runningAndStopped())
+	selectInstance(t, window, "db")
+
+	test.Tap(window.actions.commands)
+
+	assertShows(t, window, "limactl protect db", "limactl unprotect db")
+}
+
+func TestCreationDialogOffersProtection(t *testing.T) {
+	window := openWindow(t, creatingServices())
+	d := openCreation(t, window)
+
+	if d.protect.Checked {
+		t.Error("protection starts checked")
+	}
+	assertShows(t, window, "Protect the instance against deletion", "The disk grows as it is used.")
+	assertHides(t, window, "limactl protect")
+
+	d.protect.SetChecked(true)
+	assertShows(t, window, "limactl protect <name>")
+	d.name.SetText("dev")
+	assertShows(t, window, "template:default\nlimactl protect dev")
+}
+
+func TestCreationThenProtectionThenStart(t *testing.T) {
+	for name, scenario := range map[string]struct {
+		protect, start bool
+		want           []string
+	}{
+		"both":         {true, true, []string{"Protect dev", "Start dev"}},
+		"only protect": {true, false, []string{"Protect dev"}},
+		"only start":   {false, true, []string{"Start dev"}},
+		"neither":      {false, false, nil},
+	} {
+		t.Run(name, func(t *testing.T) {
+			fake := creatingServices()
+			window := openWindow(t, fake)
+			d := openCreation(t, window)
+			d.name.SetText("dev")
+			d.protect.SetChecked(scenario.protect)
+			d.start.SetChecked(scenario.start)
+
+			test.Tap(d.confirm)
+
+			if !slices.Equal(fake.ran, scenario.want) || len(window.followUps) != 0 {
+				t.Errorf("actions = %v, pending = %v", fake.ran, window.followUps)
+			}
+		})
+	}
+}
+
+func TestFailedCreationIsNotProtected(t *testing.T) {
+	fake := creatingServices()
+	fake.createErr = &lima.Error{Context: "create instance dev", Cause: "disk full"}
+	window := openWindow(t, fake)
+	d := openCreation(t, window)
+	d.name.SetText("dev")
+	d.protect.SetChecked(true)
+
+	test.Tap(d.confirm)
+
+	if len(fake.ran) != 0 || len(window.followUps) != 0 {
+		t.Errorf("actions = %v, pending = %v", fake.ran, window.followUps)
+	}
+}
+
+// A protection that fails is reported and does not prevent the start.
+func TestStartFollowsAFailedProtection(t *testing.T) {
+	fake := creatingServices()
+	fake.runErr = &lima.Error{Context: "protect instance dev", Cause: "read-only file system"}
+	window := openWindow(t, fake)
+	d := openCreation(t, window)
+	d.name.SetText("dev")
+	d.protect.SetChecked(true)
+
+	test.Tap(d.confirm)
+
+	if !slices.Equal(fake.ran, []string{"Protect dev", "Start dev"}) {
+		t.Errorf("actions = %v", fake.ran)
+	}
+}
+
+// Where the actions do not fit, the protection shows only its padlock (FR-025).
+func TestProtectionShrinksToItsIcon(t *testing.T) {
+	for _, protected := range []bool{false, true} {
+		fake := runningAndStopped()
+		fake.instances[0].Protected = protected
+		window := openWindow(t, fake)
+		selectInstance(t, window, "db")
+		action := lima.ActionProtect
+		if protected {
+			action = lima.ActionUnprotect
+		}
+		button := window.actions.button(action)
+
+		for _, step := range []struct {
+			width float32
+			text  string
+		}{{windowWidth, string(action)}, {minimumWidth, ""}, {windowWidth, string(action)}} {
+			window.window.Resize(fyne.NewSize(step.width, minimumHeight))
+
+			if button.Text != step.text || button.Icon == nil {
+				t.Errorf("width %v: text = %q, want %q", step.width, button.Text, step.text)
+			}
+			if needed := window.window.Content().MinSize().Width; needed > step.width {
+				t.Errorf("width %v: the content needs %v", step.width, needed)
+			}
+			end := fyne.CurrentApp().Driver().AbsolutePositionForObject(window.actions.button(lima.ActionDelete)).X +
+				window.actions.button(lima.ActionDelete).Size().Width
+			if end > step.width {
+				t.Errorf("width %v: Delete ends at %v", step.width, end)
+			}
+		}
+		window.Close()
+	}
+}

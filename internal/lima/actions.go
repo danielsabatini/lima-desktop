@@ -15,12 +15,19 @@ const (
 	ActionStop    Action = "Stop"
 	ActionRestart Action = "Restart"
 	ActionDelete  Action = "Delete"
+	// ActionProtect and ActionUnprotect turn the protection against deletion on
+	// and off.
+	ActionProtect   Action = "Protect"
+	ActionUnprotect Action = "Unprotect"
+	// ActionCreate names the creation of an instance, which is done by
+	// Client.Create and not by Client.Do.
+	ActionCreate Action = "Create"
 )
 
 // verb returns the limactl subcommand of an action.
 func (a Action) verb() (string, bool) {
 	switch a {
-	case ActionStart, ActionStop, ActionRestart, ActionDelete:
+	case ActionStart, ActionStop, ActionRestart, ActionDelete, ActionProtect, ActionUnprotect:
 		return strings.ToLower(string(a)), true
 	default:
 		return "", false
@@ -39,11 +46,12 @@ func CLICommand(action Action, name string) (command string, ok bool) {
 }
 
 // Do performs an action and waits for limactl to finish. The command is not
-// cancelled by ctx and keeps running if the application is closed.
+// cancelled by ctx and keeps running if the application is closed. progress,
+// which may be nil, receives the steps reported meanwhile.
 //
 // Before calling it with ActionStart, check that the instance exists: Lima
 // creates an instance when started with an unknown name.
-func (c Client) Do(ctx context.Context, action Action, name string) (Diagnostic, error) {
+func (c Client) Do(ctx context.Context, action Action, name string, progress ProgressFunc) (Diagnostic, error) {
 	verb, ok := action.verb()
 	what := strings.ToLower(string(action)) + " instance " + name
 	if !ok {
@@ -54,7 +62,7 @@ func (c Client) Do(ctx context.Context, action Action, name string) (Diagnostic,
 	}
 
 	// "--" ends the flags, so the name can never be read as one.
-	result, err := c.Runner.Run(ctx, Command{Args: []string{verb, "--", name}, Detached: true})
+	result, err := c.Runner.Run(ctx, c.lifecycle([]string{verb, "--", name}, progress))
 	diagnostic := NewDiagnostic(result, c.Redactor)
 	if err == nil || (result.ExitCode == 0 && errors.Is(err, ErrOutputTooLarge)) {
 		return diagnostic, nil
@@ -63,7 +71,18 @@ func (c Client) Do(ctx context.Context, action Action, name string) (Diagnostic,
 	cause := c.cause(result, err)
 	suggestion := "Check the diagnostic details and try again"
 	if strings.Contains(cause, "instance is protected") {
-		suggestion = "Unprotect it with the Lima CLI"
+		suggestion = "Unprotect the instance before trying again"
 	}
 	return diagnostic, &Error{Context: what, Cause: cause, Retryable: true, SuggestedAction: suggestion, Err: err}
+}
+
+// lifecycle builds a command that changes instances, following its progress if
+// asked to.
+func (c Client) lifecycle(args []string, progress ProgressFunc) Command {
+	command := Command{Args: args, Detached: true}
+	if progress != nil {
+		reader := &progressReader{report: progress, redactor: c.Redactor}
+		command.OnStderrLine = reader.line
+	}
+	return command
 }

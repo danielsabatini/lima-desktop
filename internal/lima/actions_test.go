@@ -13,7 +13,7 @@ func TestClientDoArguments(t *testing.T) {
 		t.Run(verb, func(t *testing.T) {
 			runner := &fakeRunner{}
 
-			if _, err := (Client{Runner: runner}).Do(context.Background(), action, "dev"); err != nil {
+			if _, err := (Client{Runner: runner}).Do(context.Background(), action, "dev", nil); err != nil {
 				t.Fatalf("Do() error = %v", err)
 			}
 
@@ -42,7 +42,7 @@ func TestClientDoRefusesUnsafeInput(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			runner := &fakeRunner{}
 
-			_, err := Client{Runner: runner}.Do(context.Background(), input.action, input.name)
+			_, err := Client{Runner: runner}.Do(context.Background(), input.action, input.name, nil)
 
 			var structured *Error
 			if !errors.As(err, &structured) || structured.Retryable || len(runner.commands) != 0 {
@@ -59,7 +59,7 @@ func TestClientDoFailure(t *testing.T) {
 	}
 	client := Client{Runner: runner, Redactor: NewRedactor("/home/ana", "")}
 
-	diagnostic, err := client.Do(context.Background(), ActionStop, "dev")
+	diagnostic, err := client.Do(context.Background(), ActionStop, "dev", nil)
 
 	var structured *Error
 	if !errors.As(err, &structured) {
@@ -83,7 +83,7 @@ func TestClientDoSuggestsUnprotecting(t *testing.T) {
 		err: &ExitError{Code: 1},
 	}
 
-	_, err := Client{Runner: runner}.Do(context.Background(), ActionStop, "dev")
+	_, err := Client{Runner: runner}.Do(context.Background(), ActionStop, "dev", nil)
 
 	var structured *Error
 	if !errors.As(err, &structured) || !strings.Contains(structured.SuggestedAction, "Unprotect") {
@@ -95,7 +95,7 @@ func TestClientDoSuggestsUnprotecting(t *testing.T) {
 func TestClientDoSucceedsWithTooMuchOutput(t *testing.T) {
 	runner := &fakeRunner{err: ErrOutputTooLarge}
 
-	if _, err := (Client{Runner: runner}).Do(context.Background(), ActionStart, "dev"); err != nil {
+	if _, err := (Client{Runner: runner}).Do(context.Background(), ActionStart, "dev", nil); err != nil {
 		t.Errorf("Do() error = %v", err)
 	}
 }

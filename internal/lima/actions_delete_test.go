@@ -11,7 +11,7 @@ import (
 func TestClientDeleteArguments(t *testing.T) {
 	runner := &fakeRunner{}
 
-	if _, err := (Client{Runner: runner}).Do(context.Background(), ActionDelete, "dev"); err != nil {
+	if _, err := (Client{Runner: runner}).Do(context.Background(), ActionDelete, "dev", nil); err != nil {
 		t.Fatalf("Do() error = %v", err)
 	}
 
@@ -34,7 +34,7 @@ func TestClientDeleteOfAProtectedInstance(t *testing.T) {
 			err: &ExitError{Code: 1},
 		}
 
-		_, err := Client{Runner: runner}.Do(context.Background(), ActionDelete, "dev")
+		_, err := Client{Runner: runner}.Do(context.Background(), ActionDelete, "dev", nil)
 
 		var structured *Error
 		if !errors.As(err, &structured) || !strings.Contains(structured.Cause, "instance is protected") ||

@@ -99,3 +99,45 @@ func confirmDelete(window fyne.Window, name string, opener fyne.Focusable, onCon
 	showDialog(window, shown, 0, opener, nil)
 	window.Canvas().Focus(entry)
 }
+
+// keyCheck is a check box that lets Escape cancel the dialog.
+type keyCheck struct {
+	widget.Check
+	onEscape func()
+}
+
+func newKeyCheck(label string, changed func(bool), onEscape func()) *keyCheck {
+	check := &keyCheck{Check: widget.Check{Text: label, OnChanged: changed}, onEscape: onEscape}
+	check.ExtendBaseWidget(check)
+	return check
+}
+
+// TypedKey handles a key while the check box has the focus.
+func (c *keyCheck) TypedKey(event *fyne.KeyEvent) {
+	if event.Name == fyne.KeyEscape {
+		c.onEscape()
+	}
+}
+
+// keySelect is a list of options that lets Escape cancel the dialog.
+type keySelect struct {
+	widget.Select
+	onEscape func()
+}
+
+// newKeySelect builds the widget directly: widget.NewSelect translates its
+// placeholder, which fails with some locales.
+func newKeySelect(changed func(string), onEscape func()) *keySelect {
+	list := &keySelect{Select: widget.Select{OnChanged: changed, PlaceHolder: " "}, onEscape: onEscape}
+	list.ExtendBaseWidget(list)
+	return list
+}
+
+// TypedKey handles a key while the list has the focus.
+func (s *keySelect) TypedKey(event *fyne.KeyEvent) {
+	if event.Name == fyne.KeyEscape {
+		s.onEscape()
+		return
+	}
+	s.Select.TypedKey(event)
+}

@@ -16,10 +16,14 @@ const (
 	activityHeightPreference = "activity.height"
 	// activityReserve is the height always left to the list and the details.
 	activityReserve = 250
-	// defaultItems is the number of items visible with the default height.
-	defaultItems = 2
-	resizeStep   = 24
-	handleHeight = 6
+	// defaultItems is the number of lines visible with the default height, if that
+	// leaves detailsReserve to the rest of the window, which the details need to
+	// avoid scrolling; otherwise fewestItems are visible.
+	defaultItems   = 3
+	fewestItems    = 2
+	detailsReserve = 370
+	resizeStep     = 24
+	handleHeight   = 6
 	// handleLine is the thickness of the line drawn inside the handle.
 	handleLine = 2
 )
@@ -53,8 +57,13 @@ func (p *activityPanel) minimumHeight() float32 {
 func (p *activityPanel) heightWithin(available float32) float32 {
 	height := p.height
 	if height == 0 {
-		// Room for the items and the padding between them, but not for another.
-		height = p.headerHeight() + defaultItems*(p.item+theme.Padding())
+		items := func(count float32) float32 {
+			// Room for the items and the padding between them, but not for another.
+			return p.headerHeight() + count*(p.item+theme.Padding())
+		}
+		if height = items(defaultItems); available-height < detailsReserve {
+			height = items(fewestItems)
+		}
 	}
 	return max(min(height, available-activityReserve), p.minimumHeight())
 }

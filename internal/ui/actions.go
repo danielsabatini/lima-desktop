@@ -26,6 +26,9 @@ var lifecycleActions = []lima.Action{lima.ActionStart, lima.ActionStop, lima.Act
 // removing an instance by accident.
 var panelActions = append(append([]lima.Action{}, lifecycleActions...), lima.ActionDelete)
 
+// commandActions are those whose command can be copied.
+var commandActions = append(append([]lima.Action{}, panelActions...), protectionActions...)
+
 // actionHandler receives the action chosen by the user, the instance and the
 // control that was used.
 type actionHandler func(action lima.Action, name string, opener fyne.Focusable)
@@ -37,6 +40,7 @@ type actionsPanel struct {
 	reasons  *widget.Label
 	instance string
 	content  *fyne.Container
+	row      *fyne.Container
 	// commands shows the equivalent commands of the Lima command line (FR-058).
 	commands *widget.Button
 }
@@ -45,19 +49,27 @@ func newActionsPanel(onAction actionHandler, onCommands func(name string, opener
 	panel := &actionsPanel{buttons: map[lima.Action]*widget.Button{}, reasons: captionLabel("")}
 	panel.reasons.Wrapping = fyne.TextWrapWord
 	row := container.NewHBox()
-	for _, action := range panelActions {
+	panel.row = row
+	add := func(action lima.Action) *widget.Button {
 		button := widget.NewButtonWithIcon(string(action), actionIcon(action), nil)
 		button.OnTapped = func() { onAction(action, panel.instance, button) }
-		if action == lima.ActionDelete {
-			button.Importance = widget.DangerImportance
-			// Away from the other actions, to avoid removing by accident.
-			row.Add(layout.NewSpacer())
-		}
 		panel.buttons[action] = button
 		row.Add(button)
+		return button
 	}
+	for _, action := range lifecycleActions {
+		add(action)
+	}
+	// The protection and the deletion stay away from the other actions, to avoid
+	// removing by accident.
+	row.Add(layout.NewSpacer())
+	for _, action := range protectionActions {
+		add(action)
+	}
+	add(lima.ActionDelete).Importance = widget.DangerImportance
 	panel.commands = widget.NewButtonWithIcon(commandsLabel, theme.ComputerIcon(), nil)
 	panel.commands.OnTapped = func() { onCommands(panel.instance, panel.commands) }
+	row.Layout = newActionsRow(panel.buttons)
 	panel.content = container.New(layout.NewCustomPaddedVBoxLayout(0), row, panel.reasons)
 	panel.content.Hide()
 	return panel
@@ -71,6 +83,8 @@ func actionIcon(action lima.Action) fyne.Resource {
 		return theme.MediaStopIcon()
 	case lima.ActionDelete:
 		return theme.DeleteIcon()
+	case lima.ActionProtect, lima.ActionUnprotect:
+		return protectionIcon(action)
 	default:
 		return theme.MediaReplayIcon()
 	}
@@ -87,7 +101,15 @@ func (p *actionsPanel) show(instance *lima.Instance, check func(lima.Action) inv
 	// Actions unavailable for the same reason share one line.
 	var reasons []string
 	blocked := map[string][]lima.Action{}
-	for _, action := range panelActions {
+	for _, action := range protectionActions {
+		setVisible(p.buttons[action], applies(action, *instance))
+	}
+	offered := 0
+	for _, action := range commandActions {
+		if !applies(action, *instance) {
+			continue
+		}
+		offered++
 		availability := check(action)
 		setEnabled(p.buttons[action], availability.Allowed)
 		if availability.Allowed {
@@ -101,11 +123,12 @@ func (p *actionsPanel) show(instance *lima.Instance, check func(lima.Action) inv
 	lines := make([]string, 0, len(reasons))
 	for _, reason := range reasons {
 		names := actionNames(blocked[reason])
-		if len(blocked[reason]) == len(panelActions) {
+		if len(blocked[reason]) == offered {
 			names = allActions
 		}
 		lines = append(lines, names+": "+reason)
 	}
+	p.row.Refresh()
 	p.reasons.SetText(strings.Join(lines, "\n"))
 	setVisible(p.reasons, len(lines) > 0)
 	// A command exists only for names that are safe to paste into a shell.
@@ -135,7 +158,7 @@ func (p *actionsPanel) button(action lima.Action) *widget.Button {
 // any of them.
 func (w *Window) showCommands(name string, opener fyne.Focusable) {
 	content := container.NewVBox()
-	for _, action := range panelActions {
+	for _, action := range commandActions {
 		if command, ok := lima.CLICommand(action, name); ok {
 			content.Add(sectionTitle(string(action)))
 			content.Add(commandRow(command))

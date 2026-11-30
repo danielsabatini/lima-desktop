@@ -46,7 +46,9 @@ func (f *fakeLima) list(context.Context) ([]lima.Instance, error) {
 	return slices.Clone(f.instances), f.listErr
 }
 
-func (f *fakeLima) run(_ context.Context, action lima.Action, name string) (lima.Diagnostic, error) {
+func (f *fakeLima) run(
+	_ context.Context, action lima.Action, name string, _ lima.ProgressFunc,
+) (lima.Diagnostic, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.ran = append(f.ran, string(action)+" "+name)

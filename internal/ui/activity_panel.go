@@ -26,13 +26,16 @@ type activityPanel struct {
 	toggle  *widget.Button
 	summary *widget.Label
 	// body holds the divider, the column titles and the items.
-	handle  *resizeHandle
-	top     *fyne.Container
-	titles  fyne.CanvasObject
-	scroll  *container.Scroll
-	rows    *fyne.Container
-	empty   *widget.Label
-	byID    map[uint64]*activityRow
+	handle *resizeHandle
+	top    *fyne.Container
+	titles fyne.CanvasObject
+	scroll *container.Scroll
+	rows   *fyne.Container
+	empty  *widget.Label
+	byID   map[uint64]*activityRow
+	// history and now are what was last shown.
+	history []inventory.Operation
+	now     time.Time
 	content *fyne.Container
 	// height is the one chosen by the user, or zero for the default.
 	height float32
@@ -114,18 +117,26 @@ func (p *activityPanel) arrange() {
 	p.top.Refresh()
 }
 
+// redraw lists again what was last shown, after a choice of the user.
+func (p *activityPanel) redraw() {
+	p.show(p.history, p.now)
+}
+
 // show updates the items, newest first, keeping the widgets of those already
 // listed so that the focus and the scroll position survive.
 func (p *activityPanel) show(history []inventory.Operation, now time.Time) {
+	p.history, p.now = history, now
 	objects := make([]fyne.CanvasObject, 0, len(history))
 	listed := map[uint64]*activityRow{}
 	for _, operation := range history {
 		row := p.byID[operation.ID]
 		if row == nil {
 			row = newActivityRow(p.onDetails)
+			row.onToggle = p.redraw
 		}
 		row.show(operation, now)
 		listed[operation.ID] = row
+		objects = append(objects, row.stepRows(now)...)
 		objects = append(objects, row.content)
 	}
 	p.byID = listed
@@ -138,14 +149,27 @@ func (p *activityPanel) show(history []inventory.Operation, now time.Time) {
 	p.summary.SetText(activitySummary(history))
 }
 
-// row returns an item by its position, the newest being zero.
+// row returns the line of an operation by its position, the newest being zero.
 func (p *activityPanel) row(position int) *activityRow {
 	for _, row := range p.byID {
-		if row.content == p.rows.Objects[position] {
+		if row.content == p.operationLines()[position] {
 			return row
 		}
 	}
 	return nil
+}
+
+// operationLines are the listed lines that are not steps.
+func (p *activityPanel) operationLines() []fyne.CanvasObject {
+	var lines []fyne.CanvasObject
+	for _, object := range p.rows.Objects {
+		for _, row := range p.byID {
+			if row.content == object {
+				lines = append(lines, object)
+			}
+		}
+	}
+	return lines
 }
 
 // activitySummary is the one line shown by the area: what is running or, with
@@ -153,16 +177,24 @@ func (p *activityPanel) row(position int) *activityRow {
 func activitySummary(history []inventory.Operation) string {
 	active := 0
 	var latest *inventory.Operation
+	// current is the step of the active operation, if there is only one.
+	current := ""
 	for i, operation := range history {
 		switch {
 		case operation.Active():
 			active++
+			if last := len(operation.Steps) - 1; last >= 0 {
+				current = operation.InstanceName + ": " + operation.Steps[last].Text
+			}
 		case operation.Result != nil && (latest == nil || operation.FinishedAt.After(latest.FinishedAt)):
 			latest = &history[i]
 		}
 	}
 	switch {
 	case active == 1:
+		if current != "" {
+			return current
+		}
 		return "1 operation in progress"
 	case active > 1:
 		return strconv.Itoa(active) + " operations in progress"
@@ -186,6 +218,14 @@ type activityRow struct {
 	// state is the one whose icon is shown.
 	state   inventory.State
 	content fyne.CanvasObject
+	// lines are those of the steps, reused between refreshes.
+	lines        []*stepRow
+	visibleSteps int
+	// toggle shows the steps of a success, and expanded remembers the choice.
+	toggle   *widget.Button
+	expanded bool
+	// onToggle lists the lines again.
+	onToggle func()
 }
 
 func newActivityRow(onDetails func(inventory.Operation, fyne.Focusable)) *activityRow {
@@ -198,10 +238,17 @@ func newActivityRow(onDetails func(inventory.Operation, fyne.Focusable)) *activi
 	row.details = widget.NewButton("Show details", nil)
 	row.details.OnTapped = func() { onDetails(row.operation, row.details) }
 	status := container.NewBorder(nil, nil, container.NewCenter(row.icon), nil, row.status)
+	row.toggle = widget.NewButton(showStepsLabel, row.toggleSteps)
+	row.toggle.Hide()
 	columns := newActivityColumns(row.started, row.instance, row.action, status, row.duration,
-		container.NewCenter(row.details))
+		container.NewCenter(container.NewStack(row.details, row.toggle)))
 	row.content = container.NewBorder(nil, widget.NewSeparator(), nil, nil, columns)
 	return row
+}
+
+func (r *activityRow) toggleSteps() {
+	r.expanded = !r.expanded
+	r.onToggle()
 }
 
 func (r *activityRow) show(operation inventory.Operation, now time.Time) {

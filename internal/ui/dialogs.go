@@ -19,8 +19,12 @@ const (
 func confirmAction(
 	window fyne.Window, action lima.Action, name string, opener fyne.Focusable, onConfirm func(),
 ) {
-	// Both confirmed actions, Stop and Restart, interrupt the guest.
-	content := container.NewVBox(wrappedLabel(interruptWarning))
+	// Stop and Restart interrupt the guest.
+	warning := interruptWarning
+	if action == lima.ActionUnprotect {
+		warning = unprotectWarning
+	}
+	content := container.NewVBox(wrappedLabel(warning))
 	if command, ok := lima.CLICommand(action, name); ok {
 		content.Add(wrappedLabel("Equivalent command:"))
 		content.Add(commandRow(command))
@@ -39,9 +43,10 @@ func confirmAction(
 // confirms; Fyne dialogs do not handle these keys. When it closes, the focus
 // goes to the control that opened it: a click does not focus a button, so the
 // previous focus cannot be relied on.
-// A height of zero fits the content.
+// A height of zero fits the content. Each of onClose runs when the dialog closes.
 func showDialog(
 	window fyne.Window, shown dialog.Dialog, height float32, opener fyne.Focusable, onEnter func(),
+	onClose ...func(),
 ) {
 	canvas := window.Canvas()
 	previousKeys := canvas.OnTypedKey()
@@ -52,6 +57,9 @@ func showDialog(
 		canvas.SetOnTypedKey(previousKeys)
 		if opener != nil {
 			canvas.Focus(opener)
+		}
+		for _, closed := range onClose {
+			closed()
 		}
 	})
 	if height == 0 {

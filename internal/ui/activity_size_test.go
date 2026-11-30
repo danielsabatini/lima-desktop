@@ -70,21 +70,35 @@ func TestFailureKeepsTheFocusOfADialog(t *testing.T) {
 	}
 }
 
-// By default two items are visible (SC-007).
-func TestActivityDefaultHeightShowsTwoItems(t *testing.T) {
-	window := openWindow(t, runningAndStopped())
-	window.window.Resize(fyne.NewSize(windowWidth, windowHeight))
-	selectInstance(t, window, "db")
-	for _, action := range []lima.Action{lima.ActionStart, lima.ActionStop, lima.ActionStart} {
-		window.perform(action, "db")
-	}
-	openActivity(window)
+// The default height shows three lines in the initial window and two in the
+// smallest, where three would make the details scroll.
+func TestActivityDefaultHeight(t *testing.T) {
+	for name, test := range map[string]struct {
+		size  fyne.Size
+		items int
+	}{
+		"initial":  {fyne.NewSize(windowWidth, windowHeight), defaultItems},
+		"smallest": {fyne.NewSize(minimumWidth, minimumHeight), fewestItems},
+	} {
+		window := openWindow(t, runningAndStopped())
+		window.window.Resize(test.size)
+		selectInstance(t, window, "db")
+		for _, action := range []lima.Action{lima.ActionStart, lima.ActionStop, lima.ActionStart, lima.ActionStop} {
+			window.perform(action, "db")
+		}
+		openActivity(window)
 
-	visible := window.activity.scroll.Size().Height
-	two := window.activity.row(0).content.Size().Height + window.activity.row(1).content.Size().Height
-	three := two + window.activity.row(2).content.Size().Height
-	if visible < two || visible >= three {
-		t.Errorf("visible height = %v, want room for two items (%v) and not three (%v)", visible, two, three)
+		visible := window.activity.scroll.Size().Height
+		var wanted float32
+		for position := range test.items {
+			wanted += window.activity.row(position).content.Size().Height
+		}
+		next := wanted + window.activity.row(test.items).content.Size().Height
+		if visible < wanted || visible >= next {
+			t.Errorf("%s: visible height = %v, want room for %d lines (%v) and not another (%v)",
+				name, visible, test.items, wanted, next)
+		}
+		window.Close()
 	}
 }
 

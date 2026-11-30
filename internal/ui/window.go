@@ -13,6 +13,8 @@ import (
 	"fyne.io/fyne/v2/canvas"
 	"fyne.io/fyne/v2/container"
 	"fyne.io/fyne/v2/driver/desktop"
+	"fyne.io/fyne/v2/theme"
+	"fyne.io/fyne/v2/widget"
 
 	"lima-desktop/internal/environment"
 	"lima-desktop/internal/inventory"
@@ -80,6 +82,18 @@ type Window struct {
 	activity  *activityPanel
 	notice    *notice
 
+	// creator is empty until the environment is ready.
+	creator creator
+	// templates are those of the current environment, once read.
+	templates        []string
+	readingTemplates bool
+	// environments counts the ones shown, to discard results of an older one.
+	environments uint64
+	// creating is the open dialog of a new instance, or nil.
+	creating *createDialog
+	// followUps are the actions still to run on instances being created.
+	followUps map[string]followUp
+
 	rediscovery inventory.Rediscovery
 	// quitting reports that the confirmation to quit is open.
 	quitting bool
@@ -119,6 +133,8 @@ func newWindow(app fyne.App, services Services, dispatch dispatcher) *Window {
 		guests:   inventory.NewGuests(dispatch.now),
 		loading:  newLoadingView(),
 		empty:    newEmptyView(),
+
+		followUps: map[string]followUp{},
 	}
 	w.ctx, w.cancel = context.WithCancel(context.Background())
 	w.tracker = inventory.NewTracker(w.store, dispatch.now, nil, w.operationChanged)
@@ -134,7 +150,10 @@ func newWindow(app fyne.App, services Services, dispatch dispatcher) *Window {
 	w.banner = newProblemView("Outdated", w.refresh)
 
 	w.listStack = container.NewStack(w.listing.widget, w.empty, w.failure.content)
-	w.listArea = container.NewBorder(w.banner.content, nil, nil, nil, w.listStack)
+	add := widget.NewButtonWithIcon(newInstanceLabel, theme.ContentAddIcon(), nil)
+	add.Importance = widget.HighImportance
+	add.OnTapped = func() { w.showCreation(add) }
+	w.listArea = container.NewBorder(container.NewVBox(add, w.banner.content), nil, nil, nil, w.listStack)
 	split := container.NewHSplit(w.listArea, w.details.content)
 	split.SetOffset(listShare)
 	w.ready = split
@@ -226,18 +245,22 @@ func (w *Window) discover() {
 
 	discover, newLister, newActions := w.services.Discover, w.services.NewLister, w.services.NewActions
 	newGuestOS := w.services.NewGuestOS
+	newTemplates, newCreator := w.services.NewTemplates, w.services.NewCreator
+	host := w.services.HostResources
 	w.run(func(ctx context.Context) func() {
 		env := discover(ctx)
 		var list inventory.ListFunc
 		var act inventory.RunFunc
 		var guest inventory.GuestFunc
+		var creating creator
 		if env.Readiness == environment.Ready {
 			list, act = newLister(env), newActions(env)
+			creating = creator{templates: newTemplates(env), create: newCreator(env), host: host}
 			if newGuestOS != nil {
 				guest = newGuestOS(env)
 			}
 		}
-		return func() { w.showEnvironment(env, list, act, guest) }
+		return func() { w.showEnvironment(env, list, act, guest, creating) }
 	})
 }
 
@@ -255,8 +278,15 @@ func (w *Window) run(work func(context.Context) (update func())) {
 
 func (w *Window) showEnvironment(
 	env environment.Environment, list inventory.ListFunc, act inventory.RunFunc, guest inventory.GuestFunc,
+	creating creator,
 ) {
 	w.env, w.list, w.act = env, list, act
+	// What was read from the previous environment is no longer valid.
+	w.creator, w.templates, w.readingTemplates = creating, nil, false
+	w.environments++
+	if w.creating != nil {
+		w.creating.close()
+	}
 	w.logger.Info("environment discovered", "readiness", string(env.Readiness), "lima", env.LimaVersion)
 	w.setBusy(false)
 	w.bar.show(env, w.services.Warnings)
@@ -269,6 +299,8 @@ func (w *Window) showEnvironment(
 	w.polled.Store(&lister{list: list, guest: guest, limaVersion: env.LimaVersion})
 	w.showView(w.loading.content)
 	w.refresh()
+	// Read ahead, so that the dialog of a new instance opens filled.
+	w.readTemplates()
 	if !w.polling {
 		w.polling = true
 		w.dispatch.poll(w.ctx, w.pollCycle)
@@ -385,6 +417,8 @@ func (w *Window) render() {
 		message := listingProblem(snapshot.Err)
 		w.failure.message.SetText(message)
 		w.banner.message.SetText(message)
+	} else {
+		w.banner.message.SetText(outdatedMessage)
 	}
 	w.listArea.Refresh()
 	if selected != "" && w.listing.selected == "" && snapshot.Err == nil {
@@ -464,7 +498,7 @@ func (w *Window) rowState(instance lima.Instance) rowState {
 func (w *Window) request(action lima.Action, name string, opener fyne.Focusable) {
 	perform := func() { w.perform(action, name) }
 	switch action {
-	case lima.ActionStart:
+	case lima.ActionStart, lima.ActionProtect:
 		perform()
 	case lima.ActionDelete:
 		confirmDelete(w.window, name, opener, perform)
@@ -478,16 +512,22 @@ func (w *Window) perform(action lima.Action, name string) {
 	if w.list == nil || w.act == nil {
 		return
 	}
-	execute, err := w.tracker.Start(inventory.Request{
-		Env: w.env, Action: action, Name: name, List: w.list, Run: w.act,
-	})
+	w.launch(inventory.Request{Env: w.env, Action: action, Name: name, List: w.list, Run: w.act})
+}
+
+// launch hands an operation to the tracker and runs it away from the interface.
+func (w *Window) launch(request inventory.Request) {
+	name := request.Name
+	execute, err := w.tracker.Start(request)
 	if err != nil {
 		w.logger.Warn("operation refused", "instance", name, "error", err)
 		return
 	}
-	w.logger.Info("operation requested", "action", string(action), "instance", name)
+	w.logger.Info("operation requested", "action", string(request.Action), "instance", name)
 	// The operation may change the system that runs in the instance.
-	w.guests.Forget(name)
+	if request.Action != lima.ActionProtect && request.Action != lima.ActionUnprotect {
+		w.guests.Forget(name)
+	}
 	w.render()
 	w.scheduleTick()
 	ctx := w.ctx
@@ -521,6 +561,7 @@ func (w *Window) showOperation(operation inventory.Operation) {
 	if deleted {
 		w.tracker.Forget(operation.InstanceName)
 	}
+	w.continueCreation(operation)
 }
 
 // scheduleTick refreshes the elapsed times every second while operations run.
