@@ -49,6 +49,10 @@ type fakeServices struct {
 	// poll runs one automatic listing, once polling has started.
 	poll  func(context.Context)
 	polls int
+	// emit sends an event from the simulated watch command.
+	emit     func(lima.Event)
+	watchers int
+	watchCtx context.Context
 	// templates are offered by the creation, and created are its requests.
 	templates     []string
 	templatesErr  error
@@ -94,8 +98,16 @@ func (f *fakeServices) services() Services {
 				return slices.Clone(f.instances), f.err
 			}
 		},
-		NewActions:   func(environment.Environment) inventory.RunFunc { return f.act },
-		NewGuestOS:   func(environment.Environment) inventory.GuestFunc { return f.askGuest },
+		NewActions: func(environment.Environment) inventory.RunFunc { return f.act },
+		NewGuestOS: func(environment.Environment) inventory.GuestFunc { return f.askGuest },
+		NewWatcher: func(environment.Environment) WatchFunc {
+			return func(ctx context.Context, onEvent func(lima.Event)) error {
+				f.watchers++
+				f.watchCtx = ctx
+				f.emit = onEvent
+				return nil
+			}
+		},
 		NewTemplates: func(environment.Environment) TemplatesFunc { return f.listTemplates },
 		NewCreator:   func(environment.Environment) CreateFunc { return f.create },
 		HostResources: func(environment.Environment) inventory.HostResources {

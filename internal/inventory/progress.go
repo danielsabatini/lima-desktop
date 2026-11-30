@@ -12,28 +12,27 @@ const stepLimit = 50
 
 // Step is a phase of an operation, with the time it took.
 type Step struct {
-	Key  string
-	Text string
+	Key     string
+	Text    string
+	Warning bool
 	// FinishedAt is zero for the step in progress.
 	StartedAt  time.Time
 	FinishedAt time.Time
 }
 
-// reporter returns what receives the steps of the active operation of a name.
-func (t *Tracker) reporter(name string) lima.ProgressFunc {
-	operation, _ := t.Operation(name)
-	id := operation.ID
-	return func(step lima.Step) { t.report(name, id, step) }
+// reporter returns what receives the steps of an operation.
+func (t *Tracker) reporter(id uint64) lima.ProgressFunc {
+	return func(step lima.Step) { t.report(id, step) }
 }
 
 // report records a step, ending the previous one. Steps that arrive after the
 // operation ended are ignored.
-func (t *Tracker) report(name string, id uint64, step lima.Step) {
+func (t *Tracker) report(id uint64, step lima.Step) {
 	t.mu.Lock()
-	operation := t.operations[name]
+	operation, ok := t.operations[id]
 	last := len(operation.Steps) - 1
 	same := last >= 0 && operation.Steps[last].Key == step.Key
-	if operation.ID != id || !operation.Active() || (same && operation.Steps[last].Text == step.Text) {
+	if !ok || !operation.Active() || (same && operation.Steps[last].Text == step.Text) {
 		t.mu.Unlock()
 		return
 	}
@@ -44,11 +43,11 @@ func (t *Tracker) report(name string, id uint64, step lima.Step) {
 	} else {
 		now := t.now()
 		finishStep(steps, now)
-		steps = append(steps, Step{Key: step.Key, Text: step.Text, StartedAt: now})
+		steps = append(steps, Step{Key: step.Key, Text: step.Text, Warning: step.Warning, StartedAt: now})
 		steps = steps[max(0, len(steps)-stepLimit):]
 	}
 	operation.Steps = steps
-	t.operations[name] = operation
+	t.operations[id] = operation
 	t.revise(operation)
 	t.mu.Unlock()
 

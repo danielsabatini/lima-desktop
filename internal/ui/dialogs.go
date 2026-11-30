@@ -11,18 +11,23 @@ import (
 const (
 	dialogWidth      = 520
 	interruptWarning = "Processes running in the guest will be terminated."
+	startingStopNote = "The instance is still starting. Stopping interrupts the start and may take " +
+		"a few minutes: Lima forces the shutdown if the guest does not respond."
 )
 
-// confirmAction asks before an action that interrupts a running instance
-// (FR-022, FR-023). onConfirm is only called if the user confirms. opener gets
-// the focus back when the dialog closes.
+// confirmAction asks before an action that interrupts or unprotects an
+// instance. onConfirm is only called if the user confirms. opener gets the
+// focus back when the dialog closes.
 func confirmAction(
-	window fyne.Window, action lima.Action, name string, opener fyne.Focusable, onConfirm func(),
+	window fyne.Window, action lima.Action, name string, starting bool, opener fyne.Focusable, onConfirm func(),
 ) {
 	// Stop and Restart interrupt the guest.
 	warning := interruptWarning
-	if action == lima.ActionUnprotect {
+	switch {
+	case action == lima.ActionUnprotect:
 		warning = unprotectWarning
+	case action == lima.ActionStop && starting:
+		warning = startingStopNote
 	}
 	content := container.NewVBox(wrappedLabel(warning))
 	if command, ok := lima.CLICommand(action, name); ok {

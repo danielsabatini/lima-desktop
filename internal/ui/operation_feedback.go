@@ -63,11 +63,19 @@ func statusText(operation inventory.Operation, now time.Time) string {
 	case operation.Slow(now):
 		return warningStatus
 	case operation.Active():
-		return progressLabel(operation.Action)
+		label := progressLabel(operation.Action)
+		if operation.Recognized {
+			return label + " (outside Lima Desktop)"
+		}
+		return label
 	case operation.State == inventory.StateSucceeded:
 		return pastTense(operation.Action)
 	case operation.State == inventory.StateFailed:
 		return errorStatus
+	case operation.State == inventory.StateInterrupted:
+		return "Interrupted"
+	case operation.State == inventory.StateForced:
+		return "Forced"
 	default:
 		// Not confirmed by Lima, or not performed.
 		return warningStatus
@@ -96,7 +104,7 @@ func pastTense(action lima.Action) string {
 
 // needsAttention reports a status that offers details.
 func needsAttention(status string) bool {
-	return status == errorStatus || status == warningStatus
+	return status == errorStatus || status == warningStatus || status == "Interrupted" || status == "Forced"
 }
 
 // resultIcon tells the endings apart by shape and colour. Anything that is not

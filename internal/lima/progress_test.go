@@ -126,3 +126,26 @@ func TestProgressTextIsCleaned(t *testing.T) {
 		t.Errorf("text = %q", text)
 	}
 }
+
+func TestProgressOfAShutdown(t *testing.T) {
+	got := steps(
+		// Repeated phases from the previous boot in Lima 2.0.0 must be ignored.
+		logged(`[hostagent] Waiting for the guest agent to be running`),
+		logged("[hostagent] Shutting down QEMU with the power button"),
+		logged("[hostagent] Sending QMP system_powerdown command"),
+		`{"level":"warning","msg":"[hostagent] QEMU did not exit in 3m0s, forcibly killing QEMU"}`,
+		logged("Waiting for the instance to shut down"),
+	)
+
+	want := []string{
+		"Asking the guest to shut down",
+		"The guest did not respond in 3m0s: Lima is forcing the shutdown",
+		"Waiting for the instance to shut down",
+	}
+	if !slices.Equal(texts(got), want) {
+		t.Fatalf("steps = %q, want %q", texts(got), want)
+	}
+	if got[0].Warning || !got[1].Warning || got[2].Warning {
+		t.Errorf("warnings = %+v", got)
+	}
+}

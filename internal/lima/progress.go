@@ -16,6 +16,8 @@ const maxStepRunes = 120
 type Step struct {
 	Key  string
 	Text string
+	// Warning marks a step that deserves attention, such as a forced shutdown.
+	Warning bool
 }
 
 // ProgressFunc receives the steps of an operation. It is called from a goroutine
@@ -30,6 +32,7 @@ var (
 	numberedPhase = regexp.MustCompile(`^\(\s*(\d+)/(\d+)\) 🕐 (.+?)(?: \((?:essential|optional|final)\))?$`)
 	// Lima 2.0.0: `Waiting for the essential requirement 1 of 3: "ssh"`.
 	awaitedPhase = regexp.MustCompile(`^Waiting for the (essential|optional|final) requirement (\d+) of (\d+): (.+)$`)
+	forcedKill   = regexp.MustCompile(`^QEMU did not exit in ([^,]+), forcibly killing`)
 )
 
 // progressReader turns the lines of the standard error of limactl into steps.
@@ -41,6 +44,7 @@ type progressReader struct {
 	// booting reports that the virtual machine was started. Phases seen before
 	// belong to a previous boot, which Lima 2.0.0 repeats when restarting.
 	booting bool
+	last    Step
 }
 
 // line reads one line, which is either a JSON log message or plain text.
@@ -53,8 +57,18 @@ func (p *progressReader) line(line []byte) {
 		}
 		return
 	}
-	if entry.Level == "info" {
-		p.message(strings.TrimPrefix(entry.Msg, "[hostagent] "))
+	message := strings.TrimPrefix(entry.Msg, "[hostagent] ")
+	switch entry.Level {
+	case "info":
+		p.message(message)
+	case "warning":
+		if match := forcedKill.FindStringSubmatch(message); match != nil {
+			p.send(Step{
+				Key:     "force",
+				Text:    cleanText("The guest did not respond in "+match[1]+": Lima is forcing the shutdown", p.redactor),
+				Warning: true,
+			})
+		}
 	}
 }
 
@@ -72,6 +86,11 @@ func (p *progressReader) message(message string) {
 	case strings.HasPrefix(message, "Starting QEMU"), strings.HasPrefix(message, "Starting VZ"):
 		p.booting = true
 		p.step("boot", "Booting the virtual machine")
+	case strings.HasPrefix(message, "Shutting down QEMU with the power button"),
+		message == "Sending QMP system_powerdown command":
+		p.step("powerdown", "Asking the guest to shut down")
+	case message == "Waiting for the instance to shut down":
+		p.step("shutdown", "Waiting for the instance to shut down")
 	case !p.booting:
 		return
 	case message == "Waiting for the guest agent to be running":
@@ -109,14 +128,27 @@ func (p *progressReader) file(artifact, before, after string) {
 
 // step reports a step with a text that is safe to show.
 func (p *progressReader) step(key, text string) {
+	p.send(Step{Key: key, Text: cleanText(text, p.redactor)})
+}
+
+func (p *progressReader) send(step Step) {
+	if step == p.last {
+		return
+	}
+	p.last = step
+	p.report(step)
+}
+
+// cleanText redacts text from Lima and fits it for a single line.
+func cleanText(text string, redactor Redactor) string {
 	text = strings.Map(func(r rune) rune {
 		if unicode.IsControl(r) {
 			return ' '
 		}
 		return r
-	}, p.redactor.Redact(text))
+	}, redactor.Redact(text))
 	if runes := []rune(text); len(runes) > maxStepRunes {
 		text = string(runes[:maxStepRunes-1]) + "…"
 	}
-	p.report(Step{Key: key, Text: text})
+	return text
 }

@@ -43,6 +43,10 @@ const (
 	StateFailed      State = "Failed"
 	StateUnconfirmed State = "Unconfirmed"
 	StateDiscarded   State = "Discarded"
+	// StateInterrupted is a start ended by a stop requested by the user.
+	StateInterrupted State = "Interrupted"
+	// StateForced is a shutdown completed forcibly after the guest did not exit.
+	StateForced State = "Forced"
 )
 
 // OperationResult is how an operation ended.
@@ -72,6 +76,10 @@ type Operation struct {
 	Result *OperationResult
 	// Steps are the phases reported while the action ran, oldest first.
 	Steps []Step
+	// Recognized reports an operation started outside this window.
+	Recognized bool
+	// Interrupted is set on an active start when the user asks to stop.
+	Interrupted bool
 }
 
 // Active reports an operation that has not ended.
@@ -119,8 +127,15 @@ type Request struct {
 	Run    RunFunc
 }
 
-// Tracker runs operations, at most one per instance, and remembers the latest
-// one of each instance. It is safe for concurrent use.
+// candidate is an external operation seen once and awaiting confirmation.
+type candidate struct {
+	action    lima.Action
+	startedAt time.Time
+	count     int
+}
+
+// Tracker runs operations and remembers each one of the session. A Stop may run
+// while a Start is in progress. It is safe for concurrent use.
 type Tracker struct {
 	store *Store
 	now   func() time.Time
@@ -130,7 +145,10 @@ type Tracker struct {
 
 	// mu protects operations, history and lastID.
 	mu         sync.Mutex
-	operations map[string]Operation
+	operations map[uint64]Operation
+	// candidates holds external operations seen once and waiting to be
+	// confirmed on the next observation.
+	candidates map[string]candidate
 	// history holds the recent operations, oldest first.
 	history []Operation
 	lastID  uint64
@@ -156,7 +174,7 @@ func NewTracker(
 			// The caller does not follow the changes.
 		}
 	}
-	return &Tracker{store: store, now: now, wait: wait, onChange: onChange, operations: map[string]Operation{}}
+	return &Tracker{store: store, now: now, wait: wait, onChange: onChange, operations: map[uint64]Operation{}}
 }
 
 func sleep(ctx context.Context, delay time.Duration) bool {
@@ -175,8 +193,11 @@ func (t *Tracker) Start(request Request) (execute func(context.Context), err err
 	t.mu.Lock()
 	defer t.mu.Unlock()
 
-	if t.operations[request.Name].Active() {
+	if !t.canStart(request) {
 		return nil, ErrOperationInProgress
+	}
+	if request.Action == lima.ActionStop {
+		t.interruptStarts(request.Name)
 	}
 	t.lastID++
 	operation := Operation{
@@ -186,73 +207,87 @@ func (t *Tracker) Start(request Request) (execute func(context.Context), err err
 		StartedAt:    t.now(),
 		State:        StateRequested,
 	}
-	t.operations[request.Name] = operation
+	t.operations[operation.ID] = operation
 	t.record(operation)
-	return func(ctx context.Context) { t.execute(ctx, request) }, nil
+	id := operation.ID
+	return func(ctx context.Context) { t.execute(ctx, id, request) }, nil
 }
 
-func (t *Tracker) execute(ctx context.Context, request Request) {
+func (t *Tracker) execute(ctx context.Context, id uint64, request Request) {
 	what := strings.ToLower(string(request.Action)) + " instance " + request.Name
 	if request.Action == lima.ActionCreate {
-		t.create(ctx, request, what)
+		t.create(ctx, id, request, what)
 		return
 	}
 
 	// The action is checked against a new listing right before it runs (FR-026).
 	instance, found, err := t.observe(ctx, request)
 	if err != nil {
-		t.finish(request.Name, StateDiscarded, failure(what, err, lima.Diagnostic{}))
+		t.finish(id, StateDiscarded, failure(what, err, lima.Diagnostic{}))
 		return
 	}
 	if !found {
-		t.finish(request.Name, StateDiscarded, failure(what,
+		t.finish(id, StateDiscarded, failure(what,
 			&lima.Error{Context: what, Cause: "the instance no longer exists"}, lima.Diagnostic{}))
 		return
 	}
-	if check := Check(request.Env, instance, false, request.Action); !check.Allowed {
-		t.finish(request.Name, StateDiscarded, failure(what,
+	activeAction := t.otherActiveAction(id, request.Name)
+	if check := CheckAction(request.Env, instance, activeAction, request.Action); !check.Allowed {
+		if t.wasInterrupted(id) {
+			t.finish(id, StateInterrupted, OperationResult{
+				Outcome: OutcomeUnconfirmed, Context: what, Message: "Interrupted",
+			})
+			return
+		}
+		t.finish(id, StateDiscarded, failure(what,
 			&lima.Error{Context: what, Cause: check.Reason}, lima.Diagnostic{}))
 		return
 	}
 
-	t.advance(request.Name, StateRunning)
-	diagnostic, err := request.Run(ctx, request.Action, request.Name, t.reporter(request.Name))
+	t.advance(id, StateRunning)
+	diagnostic, err := request.Run(ctx, request.Action, request.Name, t.reporter(id))
 	if err != nil {
 		// The observed state is updated after a failure too (FR-030).
 		if latest, ok, listErr := t.observe(ctx, request); listErr == nil && ok {
 			diagnostic = diagnostic.WithInstance(latest)
 		}
-		t.finish(request.Name, StateFailed, failure(what, err, diagnostic))
+		if t.wasInterrupted(id) {
+			t.finish(id, StateInterrupted, OperationResult{
+				Outcome: OutcomeUnconfirmed, Context: what, Message: "Interrupted", Diagnostic: diagnostic,
+			})
+			return
+		}
+		t.finish(id, StateFailed, failure(what, err, diagnostic))
 		return
 	}
 
-	t.advance(request.Name, StateConfirming)
-	t.confirm(ctx, request, what, diagnostic)
+	t.advance(id, StateConfirming)
+	t.confirm(ctx, id, request, what, diagnostic)
 }
 
 // create performs a creation, which unlike the other actions needs a name that
 // no instance uses.
-func (t *Tracker) create(ctx context.Context, request Request, what string) {
+func (t *Tracker) create(ctx context.Context, id uint64, request Request, what string) {
 	_, found, err := t.observe(ctx, request)
 	switch {
 	case err != nil:
-		t.finish(request.Name, StateDiscarded, failure(what, err, lima.Diagnostic{}))
+		t.finish(id, StateDiscarded, failure(what, err, lima.Diagnostic{}))
 		return
 	case request.Env.Readiness != environment.Ready:
-		t.finish(request.Name, StateDiscarded, failure(what,
+		t.finish(id, StateDiscarded, failure(what,
 			&lima.Error{Context: what, Cause: "Lima is not ready"}, lima.Diagnostic{}))
 		return
 	case found:
-		t.finish(request.Name, StateDiscarded, failure(what,
+		t.finish(id, StateDiscarded, failure(what,
 			&lima.Error{Context: what, Cause: "an instance with this name already exists"}, lima.Diagnostic{}))
 		return
 	}
 
-	t.advance(request.Name, StateRunning)
-	diagnostic, err := request.Run(ctx, request.Action, request.Name, t.reporter(request.Name))
+	t.advance(id, StateRunning)
+	diagnostic, err := request.Run(ctx, request.Action, request.Name, t.reporter(id))
 	if err == nil {
-		t.advance(request.Name, StateConfirming)
-		t.confirm(ctx, request, what, diagnostic)
+		t.advance(id, StateConfirming)
+		t.confirm(ctx, id, request, what, diagnostic)
 		return
 	}
 	latest, left, listErr := t.observe(ctx, request)
@@ -265,7 +300,7 @@ func (t *Tracker) create(ctx context.Context, request Request, what string) {
 	if left && !strings.Contains(result.Cause, "already exists") {
 		result.SuggestedAction = cleanupSuggestion(latest, result.SuggestedAction)
 	}
-	t.finish(request.Name, StateFailed, result)
+	t.finish(id, StateFailed, result)
 }
 
 // cleanupSuggestion tells how to remove what a failed creation left behind. The
@@ -283,18 +318,23 @@ func cleanupSuggestion(instance lima.Instance, otherwise string) string {
 // confirm waits until a listing started after limactl ended shows the expected
 // state, or no longer shows a deleted instance. Success is never assumed from the
 // exit code alone, and a failed listing proves nothing.
-func (t *Tracker) confirm(ctx context.Context, request Request, what string, diagnostic lima.Diagnostic) {
+func (t *Tracker) confirm(ctx context.Context, id uint64, request Request, what string, diagnostic lima.Diagnostic) {
 	deadline := t.now().Add(confirmationWindow)
 	for {
 		instance, found, err := t.observe(ctx, request)
 		if err == nil && expectedState(request.Action, instance, found) {
-			t.finish(request.Name, StateSucceeded, OperationResult{
-				Outcome: OutcomeSucceeded, Context: what, Message: "Succeeded", Diagnostic: diagnostic,
+			state, outcome, message := StateSucceeded, OutcomeSucceeded, "Succeeded"
+			if request.Action == lima.ActionStop && t.hasWarningStep(id) {
+				state, outcome = StateForced, OutcomeUnconfirmed
+				message = "Stopped, but Lima forced the shutdown because the guest did not respond"
+			}
+			t.finish(id, state, OperationResult{
+				Outcome: outcome, Context: what, Message: message, Diagnostic: diagnostic,
 			})
 			return
 		}
 		if !t.now().Before(deadline) {
-			t.finish(request.Name, StateUnconfirmed, OperationResult{
+			t.finish(id, StateUnconfirmed, OperationResult{
 				Outcome: OutcomeUnconfirmed, Context: what, Retryable: true,
 				Message:    unconfirmedMessage(request.Action, instance, found, err),
 				Diagnostic: diagnostic.WithInstance(instance),
@@ -370,12 +410,12 @@ func failure(what string, err error, diagnostic lima.Diagnostic) OperationResult
 	return result
 }
 
-func (t *Tracker) advance(name string, state State) {
-	t.update(name, func(operation *Operation) { operation.State = state })
+func (t *Tracker) advance(id uint64, state State) {
+	t.update(id, func(operation *Operation) { operation.State = state })
 }
 
-func (t *Tracker) finish(name string, state State, result OperationResult) {
-	t.update(name, func(operation *Operation) {
+func (t *Tracker) finish(id uint64, state State, result OperationResult) {
+	t.update(id, func(operation *Operation) {
 		operation.State = state
 		operation.Result = &result
 		operation.FinishedAt = t.now()
@@ -384,11 +424,15 @@ func (t *Tracker) finish(name string, state State, result OperationResult) {
 	})
 }
 
-func (t *Tracker) update(name string, change func(*Operation)) {
+func (t *Tracker) update(id uint64, change func(*Operation)) {
 	t.mu.Lock()
-	operation := t.operations[name]
+	operation, ok := t.operations[id]
+	if !ok {
+		t.mu.Unlock()
+		return
+	}
 	change(&operation)
-	t.operations[name] = operation
+	t.operations[id] = operation
 	t.revise(operation)
 	t.mu.Unlock()
 
@@ -396,28 +440,106 @@ func (t *Tracker) update(name string, change func(*Operation)) {
 	t.onChange(operation)
 }
 
+func (t *Tracker) canStart(request Request) bool {
+	var active []Operation
+	for _, operation := range t.operations {
+		if operation.InstanceName == request.Name && operation.Active() {
+			active = append(active, operation)
+		}
+	}
+	if len(active) == 0 {
+		return true
+	}
+	return len(active) == 1 && active[0].Action == lima.ActionStart && request.Action == lima.ActionStop
+}
+
+func (t *Tracker) interruptStarts(name string) {
+	for id, operation := range t.operations {
+		if operation.InstanceName == name && operation.Active() && operation.Action == lima.ActionStart {
+			operation.Interrupted = true
+			t.operations[id] = operation
+			t.revise(operation)
+		}
+	}
+}
+
+func (t *Tracker) wasInterrupted(id uint64) bool {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	return t.operations[id].Interrupted
+}
+
+func (t *Tracker) hasWarningStep(id uint64) bool {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	return slices.ContainsFunc(t.operations[id].Steps, func(s Step) bool { return s.Warning })
+}
+
+// otherActiveAction returns the action of another active operation on name.
+func (t *Tracker) otherActiveAction(self uint64, name string) lima.Action {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	var found lima.Action
+	for id, operation := range t.operations {
+		if id != self && operation.InstanceName == name && operation.Active() {
+			if found != "" {
+				return lima.ActionRestart
+			}
+			found = operation.Action
+		}
+	}
+	return found
+}
+
+// ActiveAction returns the action in progress on name, "" if none, or
+// ActionRestart if more than one is active.
+func (t *Tracker) ActiveAction(name string) lima.Action {
+	return t.otherActiveAction(0, name)
+}
+
+func (t *Tracker) hasActive(name string) bool {
+	for _, operation := range t.operations {
+		if operation.InstanceName == name && operation.Active() {
+			return true
+		}
+	}
+	return false
+}
+
 // Operation returns the latest operation of an instance.
 func (t *Tracker) Operation(name string) (Operation, bool) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	operation, ok := t.operations[name]
-	return operation, ok
+	var latest Operation
+	found := false
+	for _, operation := range t.operations {
+		if operation.InstanceName != name {
+			continue
+		}
+		if !found || operation.ID > latest.ID {
+			latest, found = operation, true
+		}
+	}
+	return latest, found
 }
 
-// Forget discards the finished operation of an instance, for example after it was
-// deleted, so that a new instance with the same name starts without history.
+// Forget discards the finished operations of an instance, for example after it
+// was deleted, so that a new instance with the same name starts without history.
 func (t *Tracker) Forget(name string) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	if !t.operations[name].Active() {
-		delete(t.operations, name)
+	for id, operation := range t.operations {
+		if operation.InstanceName == name && !operation.Active() {
+			delete(t.operations, id)
+		}
 	}
 }
 
 // Active reports whether the instance has an operation in progress.
 func (t *Tracker) Active(name string) bool {
-	operation, _ := t.Operation(name)
-	return operation.Active()
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	return t.hasActive(name)
 }
 
 // ActiveCount is the number of operations in progress.
@@ -440,7 +562,7 @@ func (t *Tracker) LastFailure() (Operation, bool) {
 	var last Operation
 	found := false
 	for _, operation := range t.operations {
-		if operation.Active() || operation.State == StateSucceeded {
+		if operation.Active() || operation.State == StateSucceeded || operation.State == StateInterrupted {
 			continue
 		}
 		if !found || operation.FinishedAt.After(last.FinishedAt) {

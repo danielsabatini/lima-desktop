@@ -22,6 +22,12 @@ O formato segue [Keep a Changelog 1.1](https://keepachangelog.com/en/1.1.0/), e 
 - Criação de instâncias a partir dos modelos do Lima, com escolha de recursos, sem acesso a pastas
   do computador por padrão, compartilhamento opcional da pasta pessoal somente para leitura e início
   opcional após criar.
+- Acompanhamento de inícios e desligamentos em andamento ao abrir a aplicação ou iniciados fora
+  dela, a partir do Lima 2.1.0, marcados como "(outside Lima Desktop)".
+- Etapas do desligamento na área **Activity**, com aviso e resultado **Forced** quando o Lima
+  força o encerramento porque o convidado não respondeu.
+- Possibilidade de desligar uma instância que ainda está iniciando, com confirmação própria e
+  resultado **Interrupted** para o início.
 - Etapas das operações na área **Activity**: download ou uso em cache dos arquivos, preparação do
   disco e fases do boot, com a duração de cada uma e a atual no resumo.
 - Proteção contra exclusão, na criação ou pelos botões **Protect** e **Unprotect**.

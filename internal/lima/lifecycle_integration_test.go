@@ -50,21 +50,28 @@ func TestIntegrationLifecycle(t *testing.T) {
 	if os.Getenv(lifecycleEnv) != "1" {
 		t.Skipf("%s is not 1", lifecycleEnv)
 	}
-	runner, _ := lima.IntegrationRunner(t)
+	runner, version := lima.IntegrationRunner(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 12*time.Minute)
 	defer cancel()
 	instance := disposable{ctx: ctx, runner: runner, client: lima.Client{Runner: runner}, name: "lifecycle"}
-	store := startPolling(t, instance.client)
+	store, tracker := startPolling(t, instance.client, version)
 
 	instance.create(t)
 	assertSeen(t, store, "create", only(lima.StateStopped))
 
 	instance.do(t, lima.ActionStart, lima.StateRunning)
+	if ok, _ := lima.AtLeast("v"+version, lima.WatchMinimumVersion); ok {
+		// Because do() bypasses the tracker, the watch path recognizes the boot.
+		op, found := tracker.Operation(instance.name)
+		if !found || !op.Recognized || op.Action != lima.ActionStart {
+			t.Errorf("recognized start = %+v (%t)", op, found)
+		}
+	}
 	instance.assertGuestSystem(t, "Alpine")
 	instance.do(t, lima.ActionRestart, lima.StateRunning)
 	assertSeen(t, store, "restart", only(lima.StateRunning))
 
-	instance.commandLine(t, "stop", instance.name)
+	instance.do(t, lima.ActionStop, lima.StateStopped)
 	assertSeen(t, store, "stop", only(lima.StateStopped))
 
 	instance.commandLine(t, "delete", instance.name)
@@ -111,9 +118,13 @@ func (d disposable) do(t *testing.T, action lima.Action, want lima.State) {
 	if diagnostic, err := d.client.Do(d.ctx, action, d.name, report); err != nil {
 		t.Fatalf("%s: %v %+v", action, err, diagnostic)
 	}
-	// Both releases name the boot and its numbered phases.
 	text := strings.Join(steps, "; ")
-	if !strings.Contains(text, "Booting the virtual machine") || !strings.Contains(text, "tep 1 of ") {
+	if action == lima.ActionStop {
+		if !strings.Contains(text, "Asking the guest to shut down") ||
+			!strings.Contains(text, "Waiting for the instance to shut down") {
+			t.Errorf("%s: steps = %q", action, text)
+		}
+	} else if !strings.Contains(text, "Booting the virtual machine") || !strings.Contains(text, "tep 1 of ") {
 		t.Errorf("%s: steps = %q", action, text)
 	}
 	t.Logf("%s: %s", action, text)
@@ -139,23 +150,42 @@ func (d disposable) assertGuestSystem(t *testing.T, want string) {
 	t.Logf("guest system: %s, shown within %v", system, elapsed.Round(time.Millisecond))
 }
 
-// startPolling keeps a store updated as the application does.
-func startPolling(t *testing.T, client lima.Client) *inventory.Store {
+// startPolling keeps a store and recognized operations updated as the
+// application does.
+func startPolling(t *testing.T, client lima.Client, version string) (*inventory.Store, *inventory.Tracker) {
 	t.Helper()
 	store := inventory.NewStore(nil)
+	tracker := inventory.NewTracker(store, nil, nil, nil)
+	phases := inventory.NewPhases()
 	ctx, cancel := context.WithCancel(context.Background())
+	watchDone := make(chan struct{})
+	if ok, _ := lima.AtLeast("v"+version, lima.WatchMinimumVersion); ok {
+		go func() {
+			defer close(watchDone)
+			if err := client.Watch(ctx, phases.Apply); err != nil {
+				t.Error(err)
+			}
+		}()
+	} else {
+		close(watchDone)
+	}
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
 		ticker := time.NewTicker(inventory.PollInterval)
 		defer ticker.Stop()
-		inventory.Poll(ctx, ticker.C, func(ctx context.Context) { inventory.Refresh(ctx, store, client.List) })
+		inventory.Poll(ctx, ticker.C, func(ctx context.Context) {
+			inventory.Refresh(ctx, store, client.List)
+			snap := store.Snapshot()
+			tracker.Reconcile(phases, snap.Instances, snap.Loaded && snap.Err == nil)
+		})
 	}()
 	t.Cleanup(func() {
 		cancel()
 		<-done
+		<-watchDone
 	})
-	return store
+	return store, tracker
 }
 
 func only(state lima.State) func([]lima.Instance) bool {

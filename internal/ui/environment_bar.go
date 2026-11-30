@@ -9,6 +9,7 @@ import (
 	"fyne.io/fyne/v2/widget"
 
 	"lima-desktop/internal/environment"
+	"lima-desktop/internal/lima"
 )
 
 // environmentBar summarizes the environment at the top of the window.
@@ -53,6 +54,12 @@ func (b *environmentBar) show(env environment.Environment, applicationWarnings [
 	}
 
 	warnings := append(env.Warnings(), applicationWarnings...)
+	if env.Readiness == environment.Ready {
+		if ok, err := lima.AtLeast(env.LimaVersion, lima.WatchMinimumVersion); err != nil || !ok {
+			warnings = append(warnings,
+				"Operations started outside Lima Desktop are followed since Lima "+lima.WatchMinimumVersion+".")
+		}
+	}
 	b.warnings.SetText(strings.Join(warnings, "\n"))
 	if len(warnings) == 0 {
 		b.warnings.Hide()

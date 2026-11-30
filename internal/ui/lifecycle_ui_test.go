@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"context"
 	"errors"
 	"net/url"
 	"slices"
@@ -276,4 +277,52 @@ func TestProgressTextOfEveryAction(t *testing.T) {
 	if want := "Starting… Stopping… Restarting…"; strings.Join(got, " ") != want {
 		t.Errorf("labels = %v", got)
 	}
+}
+
+func TestStopDuringAStartWarnsAndMarksInterrupted(t *testing.T) {
+	fake := runningAndStopped()
+	fake.heldOperations = &[]func(){}
+	window := openWindow(t, fake)
+	selectInstance(t, window, "db")
+	test.Tap(window.actions.button(lima.ActionStart))
+	// Lima reports Running soon after starting, while the boot goes on.
+	fake.instances[0].State = lima.StateRunning
+	fake.poll(context.Background())
+
+	test.Tap(window.actions.button(lima.ActionStop))
+
+	assertShows(t, window, "Stop instance db?",
+		"The instance is still starting. Stopping interrupts the start and may take a few minutes",
+		"limactl stop db")
+	pressKey(window, fyne.KeyReturn)
+
+	if len(*fake.heldOperations) != 2 {
+		t.Fatalf("operations = %d, want 2", len(*fake.heldOperations))
+	}
+	// The start fails because it was stopped.
+	fake.runErr = &lima.Error{Context: "start instance db", Cause: "exiting"}
+	(*fake.heldOperations)[0]()
+	fake.runErr = nil
+	(*fake.heldOperations)[1]()
+
+	openActivity(window)
+	assertShows(t, window, "Interrupted", "Stopped")
+}
+
+func TestForcedShutdownShowsWarning(t *testing.T) {
+	fake := runningAndStopped()
+	fake.steps = []lima.Step{
+		{Key: "powerdown", Text: "Asking the guest to shut down"},
+		{Key: "force", Text: "The guest did not respond in 3m0s: Lima is forcing the shutdown", Warning: true},
+	}
+	window := openWindow(t, fake)
+	selectInstance(t, window, "web")
+
+	test.Tap(window.actions.button(lima.ActionStop))
+	pressKey(window, fyne.KeyReturn)
+
+	openActivity(window)
+	assertShows(t, window, "Forced", "Show details", "Lima is forcing the shutdown")
+	test.Tap(findButton(t, window, "Show details"))
+	assertShows(t, window, "Lima forced the shutdown because the guest did not respond")
 }

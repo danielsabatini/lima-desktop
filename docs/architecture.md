@@ -30,9 +30,9 @@ verdade, consultada pela CLI oficial `limactl`.
 | Package | Responsibility |
 |---|---|
 | `cmd/lima-desktop` | Liga os pacotes; sem regra de negócio |
-| `internal/lima` | Único ponto de contato com o `limactl`: execução sem shell, informações, listagem, modelos, criação, ações, etapas das operações, sistema convidado, validação de nomes, versões, diagnóstico e redação |
+| `internal/lima` | Único ponto de contato com o `limactl`: execução sem shell, informações, listagem, modelos, criação, ações, etapas das operações, observação de eventos (`watch`), sistema convidado, validação de nomes, versões, diagnóstico e redação |
 | `internal/environment` | Descoberta do ambiente, pré-requisitos e orientação de instalação; somente leitura |
-| `internal/inventory` | Estado observado em memória, atualização automática, operações, limites de uma nova instância, disponibilidade das ações e redescoberta |
+| `internal/inventory` | Estado observado em memória, atualização automática, operações, limites de uma nova instância, disponibilidade das ações, fases observadas, reconhecimento de operações e redescoberta |
 | `internal/platform` | Diferenças entre sistemas operacionais: diretórios, permissões, grupo de processos, binário do driver, memória e espaço livre |
 | `internal/applog` | Log local com rotação e redação |
 | `internal/singleinstance` | Canal local que mantém uma única cópia da aplicação por usuário |
@@ -78,7 +78,7 @@ platform         → (somente biblioteca padrão)
 ## Concurrency
 
 - Os widgets são alterados somente na goroutine da interface (`fyne.Do`).
-- Comandos de leitura são cancelados quando a janela fecha, e a aplicação espera por eles. Os
+- Comandos de leitura (incluindo `limactl watch`) são cancelados quando a janela fecha, e a aplicação espera por eles. Os
   modelos do Lima são consultados 8 por vez.
 - Criações e operações de ciclo de vida não são canceladas nem esperadas: o `limactl` roda em um grupo de
   processos próprio e continua após o encerramento da aplicação.

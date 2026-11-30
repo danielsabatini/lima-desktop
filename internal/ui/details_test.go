@@ -55,7 +55,7 @@ func TestReasonSharedByEveryAction(t *testing.T) {
 	window := openWindow(t, fake)
 	selectInstance(t, window, "db")
 
-	test.Tap(window.actions.button(lima.ActionStart))
+	test.Tap(window.actions.button(lima.ActionProtect))
 
 	assertShows(t, window, "All actions: Another operation is in progress for this instance")
 }
