@@ -5,8 +5,8 @@ Aplicação desktop open source para administração de máquinas virtuais geren
 
 ## Status
 
-Em desenvolvimento inicial, sem versão publicada. A primeira funcionalidade, o gerenciamento de
-instâncias, está implementada.
+Em desenvolvimento inicial, sem versão publicada. O gerenciamento e a criação de instâncias estão
+implementados.
 
 ## Features
 
@@ -16,10 +16,17 @@ instâncias, está implementada.
   Lima.
 - Detalhes de cada instância: estado, sistema operacional, recursos alocados, arquitetura, driver,
   diretório, proteção contra exclusão e problemas reportados pelo Lima.
+- Criar instâncias pelo botão **New instance**, a partir dos modelos do Lima que o computador pode
+  executar, com nome, CPUs, memória e disco. Por padrão a instância não acessa pastas do
+  computador; a pasta pessoal pode ser compartilhada somente para leitura. O local da instância e o
+  comando equivalente são mostrados antes de criar.
+- Proteger instâncias contra exclusão, na criação ou depois (**Protect** e **Unprotect**).
 - Iniciar, desligar, reiniciar e excluir instâncias. A exclusão é confirmada pela digitação do nome
   e nunca é forçada.
 - Área **Activity**, no rodapé, com as operações em andamento e as 50 mais recentes da sessão. A
-  divisória ajusta a altura, também pelas setas quando tem o foco.
+  divisória ajusta a altura, também pelas setas quando tem o foco. Na criação, no início e no
+  reinício, mostra cada etapa informada pelo Lima, como o download da imagem e as fases do boot, com
+  a sua duração; após o sucesso, **Show steps** as exibe de novo.
 - Comandos equivalentes da CLI do Lima, prontos para copiar, no botão **CLI commands**.
 - Identidade visual própria, com tema claro, escuro ou o do sistema, escolhido na barra superior.
 - Uma única cópia da aplicação por usuário. Fechá-la nunca interrompe uma máquina virtual.
@@ -74,7 +81,12 @@ novamente. O log fica apenas no computador, em `$XDG_STATE_HOME/lima-desktop/` o
 ## Known Limitations
 
 - Sem suporte a leitor de tela: o recurso do Fyne ainda é experimental.
-- Não cria instâncias nem altera a configuração delas; use a CLI do Lima.
+- Não altera a configuração de instâncias existentes nem usa modelos próprios; use a CLI do Lima.
+- Não escolhe o local das instâncias: elas ficam no diretório do Lima (`~/.lima`, ou o indicado pela
+  variável `LIMA_HOME`).
+- Com o pacote oficial do Lima 2.0.0, que vem incompleto, não é possível criar instâncias; atualize
+  para o 2.0.1 ou posterior.
+- Os modelos de FreeBSD e Windows são oferecidos, mas não são validados neste projeto.
 - O sistema operacional detalhado aparece somente enquanto a instância está em execução.
 - Encerrar o processo por um sinal, como `Ctrl+C` no terminal, não pede confirmação. As operações
   em andamento continuam no Lima.
