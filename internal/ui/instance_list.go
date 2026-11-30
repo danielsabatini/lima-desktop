@@ -39,22 +39,34 @@ type instanceList struct {
 	widget    *selectableList
 	instances []lima.Instance
 	selected  string
+	index     int
+	// describe returns the operation state of a row, and onAction receives the
+	// action chosen in it.
+	describe func(lima.Instance) rowState
+	onAction actionHandler
 	// onSelect receives the selected instance, or nil if there is none.
 	onSelect func(*lima.Instance)
 }
 
-func newInstanceList(onSelect func(*lima.Instance)) *instanceList {
-	list := &instanceList{widget: &selectableList{}, onSelect: onSelect}
+func newInstanceList(
+	onSelect func(*lima.Instance),
+	describe func(lima.Instance) rowState,
+	onAction actionHandler,
+) *instanceList {
+	list := &instanceList{widget: &selectableList{}, onSelect: onSelect, describe: describe, onAction: onAction}
 	list.widget.Length = func() int { return len(list.instances) }
 	list.widget.CreateItem = func() fyne.CanvasObject { return newInstanceRow() }
 	list.widget.UpdateItem = func(id widget.ListItemID, item fyne.CanvasObject) {
 		if row, ok := item.(*instanceRow); ok && id < len(list.instances) {
-			row.show(list.instances[id])
+			instance := list.instances[id]
+			row.show(instance, list.describe(instance), func(action lima.Action, opener fyne.Focusable) {
+				list.onAction(action, instance.Name, opener)
+			})
 		}
 	}
 	list.widget.OnSelected = func(id widget.ListItemID) {
 		list.widget.selected = true
-		list.selected = list.instances[id].Name
+		list.selected, list.index = list.instances[id].Name, id
 		list.onSelect(&list.instances[id])
 	}
 	list.widget.OnHighlighted = func(id widget.ListItemID) {
@@ -69,20 +81,33 @@ func newInstanceList(onSelect func(*lima.Instance)) *instanceList {
 // show replaces the instances, keeping the selected one selected and visible.
 func (l *instanceList) show(instances []lima.Instance) {
 	name := l.selected
+	index := slices.IndexFunc(instances, func(i lima.Instance) bool { return i.Name == name })
+	l.instances = instances
+	if name != "" && index >= 0 && index == l.index {
+		// The row did not move: selecting it again would scroll the list.
+		l.widget.Refresh()
+		l.onSelect(&l.instances[index])
+		return
+	}
+
 	// The selection of the widget is a row number, which may now hold another
 	// instance, so it is cleared and made again.
 	l.widget.UnselectAll()
 	l.widget.selected = false
 	l.selected = ""
-	l.instances = instances
 	l.widget.Refresh()
-
-	index := slices.IndexFunc(instances, func(i lima.Instance) bool { return i.Name == name })
 	if name == "" || index < 0 {
 		l.onSelect(nil)
 		return
 	}
 	l.widget.Select(index)
+}
+
+// rowState is what a row shows besides the instance itself.
+type rowState struct {
+	// progress describes an active operation, or is empty.
+	progress string
+	allowed  map[lima.Action]bool
 }
 
 // instanceRow is one line of the list.
@@ -94,6 +119,8 @@ type instanceRow struct {
 	machine   *widget.Label
 	resources *widget.Label
 	alert     *widget.Icon
+	// actions are the quick buttons, in the order of lifecycleActions.
+	actions []*widget.Button
 }
 
 func newInstanceRow() *instanceRow {
@@ -108,6 +135,10 @@ func newInstanceRow() *instanceRow {
 	row.name.Truncation = fyne.TextTruncateEllipsis
 	row.machine.Truncation = fyne.TextTruncateEllipsis
 	row.resources.Truncation = fyne.TextTruncateEllipsis
+	// Every button exists from the start, so that the list measures rows with them.
+	for _, action := range lifecycleActions {
+		row.actions = append(row.actions, widget.NewButton(string(action), nil))
+	}
 	row.ExtendBaseWidget(row)
 	return row
 }
@@ -115,22 +146,50 @@ func newInstanceRow() *instanceRow {
 // CreateRenderer builds the visual content of the row.
 func (r *instanceRow) CreateRenderer() fyne.WidgetRenderer {
 	title := container.NewBorder(nil, nil, nil, container.NewHBox(r.alert, r.status), r.name)
-	text := container.NewVBox(title, r.machine, r.resources)
-	return widget.NewSimpleRenderer(container.NewBorder(nil, nil, container.NewCenter(r.icon), nil, text))
+	buttons := container.NewHBox()
+	for _, button := range r.actions {
+		buttons.Add(button)
+	}
+	machine := container.NewBorder(nil, nil, nil, buttons, r.machine)
+	text := container.NewVBox(title, machine, r.resources)
+	content := container.NewBorder(nil, nil, container.NewCenter(r.icon), nil, text)
+	// The padding keeps the buttons away from the divider.
+	return widget.NewSimpleRenderer(container.NewPadded(content))
 }
 
-func (r *instanceRow) show(instance lima.Instance) {
+func (r *instanceRow) show(
+	instance lima.Instance, state rowState, onAction func(lima.Action, fyne.Focusable),
+) {
 	r.icon.SetResource(statusIcon(instance.State))
 	r.status.SetText(string(instance.State))
 	r.name.SetText(instance.Name)
 	r.machine.SetText(describeMachine(instance))
-	r.resources.SetText(describeResources(instance.Resources))
+	resources := describeResources(instance.Resources)
+	if state.progress != "" {
+		resources = state.progress
+	}
+	r.resources.SetText(resources)
+	for i, action := range lifecycleActions {
+		button := r.actions[i]
+		button.OnTapped = func() { onAction(action, button) }
+		setVisible(button, offeredInRow(action, instance.State))
+		setEnabled(button, state.allowed[action])
+	}
 	// The alert marks problems reported by Lima and names that cannot be managed.
 	if len(instance.Errors) > 0 || lima.ValidateName(instance.Name) != nil {
 		r.alert.Show()
 	} else {
 		r.alert.Hide()
 	}
+}
+
+// offeredInRow reports the quick actions of a state: Start, or Stop and Restart.
+// Deletion is never offered in the list.
+func offeredInRow(action lima.Action, state lima.State) bool {
+	if action == lima.ActionStart {
+		return state == lima.StateStopped || state == lima.StateBroken
+	}
+	return state == lima.StateRunning
 }
 
 // describeMachine and describeResources name what is not available.

@@ -43,14 +43,21 @@ func main() {
 	}
 
 	log.Logger.Info("application started")
+	client := func(env environment.Environment) lima.Client {
+		return lima.Client{
+			Runner:   lima.ExecRunner{Path: env.LimactlPath},
+			Redactor: lima.NewRedactor(home, env.LimaHome),
+		}
+	}
 	window := ui.NewWindow(app.New(), ui.Services{
 		Discover: environment.NewDiscoverer(redactor).Discover,
 		NewLister: func(env environment.Environment) inventory.ListFunc {
-			return lima.Client{
-				Runner:   lima.ExecRunner{Path: env.LimactlPath},
-				Redactor: lima.NewRedactor(home, env.LimaHome),
-			}.List
+			return client(env).List
 		},
+		NewActions: func(env environment.Environment) inventory.RunFunc {
+			return client(env).Do
+		},
+		LogFile:  log.Path,
 		Warnings: warnings,
 		Logger:   log.Logger,
 	})

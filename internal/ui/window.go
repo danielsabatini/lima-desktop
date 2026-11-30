@@ -2,21 +2,30 @@ package ui
 
 import (
 	"context"
+	"image/color"
 	"log/slog"
+	"net/url"
 	"sync"
+	"sync/atomic"
+	"time"
 
 	"fyne.io/fyne/v2"
+	"fyne.io/fyne/v2/canvas"
 	"fyne.io/fyne/v2/container"
 	"fyne.io/fyne/v2/driver/desktop"
 
 	"lima-desktop/internal/environment"
 	"lima-desktop/internal/inventory"
+	"lima-desktop/internal/lima"
 )
 
 const (
 	windowTitle  = "Lima Desktop"
 	windowWidth  = 1024
 	windowHeight = 640
+	// Below the minimum size texts and buttons would be cut off.
+	minimumWidth  = 800
+	minimumHeight = 500
 	// listShare is the initial share of the width taken by the instance list.
 	listShare = 0.45
 )
@@ -32,31 +41,48 @@ type Window struct {
 	// ctx is cancelled when the window closes, stopping read only commands.
 	ctx    context.Context
 	cancel context.CancelFunc
-	group  sync.WaitGroup
+	group  *sync.WaitGroup
 
 	store *inventory.Store
 	env   environment.Environment
-	// list is nil until the environment is ready.
-	list inventory.ListFunc
-	// busy prevents overlapping discoveries and listings.
+	// list and act are nil until the environment is ready.
+	list    inventory.ListFunc
+	act     inventory.RunFunc
+	tracker *inventory.Tracker
+	// openURL opens an address with the programs of the system.
+	openURL func(*url.URL) error
+	// ticking reports that a refresh of the elapsed times is scheduled.
+	ticking bool
+	// busy prevents overlapping discoveries and manual listings.
 	busy bool
+	// polled is the lister used by the polling, which runs on its own goroutine;
+	// it is nil while Lima is not ready.
+	polled  atomic.Pointer[inventory.ListFunc]
+	polling bool
+	// listings keeps the polling and the manual listing from overlapping.
+	listings *sync.Mutex
 
-	bar     *environmentBar
-	loading *loadingView
-	setup   *setupView
-	ready   fyne.CanvasObject
-	listing *instanceList
-	empty   fyne.CanvasObject
-	failure *problemView
-	banner  *problemView
-	details *detailsView
+	bar       *environmentBar
+	loading   *loadingView
+	setup     *setupView
+	ready     fyne.CanvasObject
+	listing   *instanceList
+	empty     fyne.CanvasObject
+	failure   *problemView
+	banner    *problemView
+	listStack *fyne.Container
+	listArea  *fyne.Container
+	details   *detailsView
+	actions   *actionsPanel
+	feedback  *feedbackPanel
 }
 
 // NewWindow creates the main window. Call Start to begin, and Close after the
 // application ends.
 func NewWindow(app fyne.App, services Services) *Window {
-	window := newWindow(app, services, dispatcher{})
-	window.dispatch = goroutines(&window.group)
+	var group sync.WaitGroup
+	window := newWindow(app, services, goroutines(&group))
+	window.group = &group
 	return window
 }
 
@@ -70,26 +96,39 @@ func newWindow(app fyne.App, services Services, dispatch dispatcher) *Window {
 		services: services,
 		dispatch: dispatch,
 		logger:   logger,
-		store:    inventory.NewStore(nil),
+		store:    inventory.NewStore(dispatch.now),
+		openURL:  app.OpenURL,
+		listings: &sync.Mutex{},
 		loading:  newLoadingView(),
-		details:  newDetailsView(),
 		empty:    newEmptyView(),
 	}
 	w.ctx, w.cancel = context.WithCancel(context.Background())
-	w.bar = newEnvironmentBar(w.refresh)
+	w.tracker = inventory.NewTracker(w.store, dispatch.now, nil, w.operationChanged)
+	w.bar = newEnvironmentBar(w.refresh, w.openTroubleshoot)
 	w.setup = newSetupView(w.discover)
-	w.listing = newInstanceList(w.details.show)
+	w.actions = newActionsPanel(w.request)
+	w.feedback = newFeedbackPanel(func(operation inventory.Operation, opener fyne.Focusable) {
+		w.showTroubleshoot(&operation, opener)
+	})
+	// The operation comes first, so that it is seen without scrolling.
+	w.details = newDetailsView(w.feedback.content, w.actions.content)
+	w.actions.onResize = w.details.relayout
+	w.listing = newInstanceList(w.showSelection, w.rowState, w.request)
 	w.failure = newProblemView("", w.refresh)
 	w.banner = newProblemView("Outdated", w.refresh)
 
-	listArea := container.NewBorder(w.banner.content, nil, nil, nil,
-		container.NewStack(w.listing.widget, w.empty, w.failure.content))
-	split := container.NewHSplit(listArea, w.details.content)
+	w.listStack = container.NewStack(w.listing.widget, w.empty, w.failure.content)
+	w.listArea = container.NewBorder(w.banner.content, nil, nil, nil, w.listStack)
+	split := container.NewHSplit(w.listArea, w.details.content)
 	split.SetOffset(listShare)
 	w.ready = split
 
 	views := container.NewStack(w.loading.content, w.setup.content, w.ready)
-	w.window.SetContent(container.NewBorder(w.bar.content, nil, nil, nil, views))
+	// Fyne has no minimum window size; an invisible area enforces one.
+	minimum := canvas.NewRectangle(color.Transparent)
+	minimum.SetMinSize(fyne.NewSize(minimumWidth, minimumHeight))
+	content := container.NewBorder(w.bar.content, nil, nil, nil, views)
+	w.window.SetContent(container.NewStack(minimum, content))
 	w.window.Resize(fyne.NewSize(windowWidth, windowHeight))
 	// Ctrl+R, or Command+R on macOS.
 	w.window.Canvas().AddShortcut(
@@ -112,7 +151,10 @@ func (w *Window) ShowAndRun() {
 // Close stops the background work and waits for it.
 func (w *Window) Close() {
 	w.cancel()
-	w.group.Wait()
+	// Lifecycle operations are not waited for: limactl keeps running (FR-047).
+	if w.group != nil {
+		w.group.Wait()
+	}
 }
 
 func (w *Window) refreshShortcut(fyne.Shortcut) {
@@ -134,9 +176,11 @@ func (w *Window) refresh() {
 		w.showLoading(loadingMessage)
 	}
 
-	list, store := w.list, w.store
+	list, store, listings := w.list, w.store, w.listings
 	w.run(func(ctx context.Context) func() {
+		listings.Lock()
 		inventory.Refresh(ctx, store, list)
+		listings.Unlock()
 		return func() {
 			w.setBusy(false)
 			w.showInventory()
@@ -155,14 +199,15 @@ func (w *Window) discover() {
 		w.showLoading(checkingMessage)
 	}
 
-	discover, newLister := w.services.Discover, w.services.NewLister
+	discover, newLister, newActions := w.services.Discover, w.services.NewLister, w.services.NewActions
 	w.run(func(ctx context.Context) func() {
 		env := discover(ctx)
 		var list inventory.ListFunc
+		var act inventory.RunFunc
 		if env.Readiness == environment.Ready {
-			list = newLister(env)
+			list, act = newLister(env), newActions(env)
 		}
-		return func() { w.showEnvironment(env, list) }
+		return func() { w.showEnvironment(env, list, act) }
 	})
 }
 
@@ -178,26 +223,65 @@ func (w *Window) run(work func(context.Context) (update func())) {
 	})
 }
 
-func (w *Window) showEnvironment(env environment.Environment, list inventory.ListFunc) {
-	w.env, w.list = env, list
+func (w *Window) showEnvironment(env environment.Environment, list inventory.ListFunc, act inventory.RunFunc) {
+	w.env, w.list, w.act = env, list, act
 	w.logger.Info("environment discovered", "readiness", string(env.Readiness), "lima", env.LimaVersion)
 	w.setBusy(false)
 	w.bar.show(env, w.services.Warnings)
 	if list == nil {
+		w.polled.Store(nil)
 		w.setup.show(env)
 		w.showView(w.setup.content)
 		return
 	}
+	w.polled.Store(&list)
 	w.showView(w.loading.content)
 	w.refresh()
+	if !w.polling {
+		w.polling = true
+		w.dispatch.poll(w.ctx, w.pollCycle)
+	}
+}
+
+// pollCycle lists the instances once, away from the interface goroutine, so that
+// changes made outside the application appear on their own (FR-044).
+func (w *Window) pollCycle(ctx context.Context) {
+	list := w.polled.Load()
+	// A listing already running makes this cycle unnecessary.
+	if list == nil || !w.listings.TryLock() {
+		return
+	}
+	failed := w.store.Snapshot().Err != nil
+	inventory.Refresh(ctx, w.store, *list)
+	w.listings.Unlock()
+
+	// A failure is logged once, not at every cycle.
+	if err := w.store.Snapshot().Err; err != nil && !failed {
+		w.logger.Warn("listing failed", "error", err)
+	}
+	if ctx.Err() == nil {
+		w.dispatch.onUI(func() {
+			// While Lima is being checked, another view is on screen.
+			if w.ready.Visible() {
+				w.render()
+			}
+		})
+	}
 }
 
 // showInventory displays what the store holds.
 func (w *Window) showInventory() {
-	snapshot := w.store.Snapshot()
-	if snapshot.Err != nil {
-		w.logger.Warn("listing failed", "error", snapshot.Err)
+	if err := w.store.Snapshot().Err; err != nil {
+		w.logger.Warn("listing failed", "error", err)
 	}
+	w.render()
+	w.showView(w.ready)
+}
+
+// render updates the instances and operations without changing the current view.
+func (w *Window) render() {
+	snapshot := w.store.Snapshot()
+	w.bar.showOperations(w.tracker.ActiveCount())
 
 	w.listing.show(snapshot.Instances)
 	setVisible(w.listing.widget, snapshot.Loaded && len(snapshot.Instances) > 0)
@@ -210,7 +294,101 @@ func (w *Window) showInventory() {
 		w.failure.message.SetText(message)
 		w.banner.message.SetText(message)
 	}
-	w.showView(w.ready)
+	w.listArea.Refresh()
+}
+
+// showSelection fills the details panel; instance is nil without a selection.
+func (w *Window) showSelection(instance *lima.Instance) {
+	w.details.show(instance)
+	if instance == nil {
+		w.actions.show(nil, nil)
+		w.feedback.show(nil, inventory.Operation{}, false, w.dispatch.now())
+		return
+	}
+	w.actions.show(instance, func(action lima.Action) inventory.Availability {
+		return w.check(*instance, action)
+	})
+	operation, found := w.tracker.Operation(instance.Name)
+	w.feedback.show(instance, operation, found, w.dispatch.now())
+	w.details.relayout()
+}
+
+func (w *Window) check(instance lima.Instance, action lima.Action) inventory.Availability {
+	return inventory.Check(w.env, instance, w.tracker.Active(instance.Name), action)
+}
+
+func (w *Window) rowState(instance lima.Instance) rowState {
+	state := rowState{allowed: map[lima.Action]bool{}}
+	for _, action := range lifecycleActions {
+		state.allowed[action] = w.check(instance, action).Allowed
+	}
+	if operation, ok := w.tracker.Operation(instance.Name); ok && operation.Active() {
+		state.progress = progressText(operation, w.dispatch.now())
+	}
+	return state
+}
+
+// request starts an action chosen by the user, asking for confirmation if it
+// interrupts a running instance.
+func (w *Window) request(action lima.Action, name string, opener fyne.Focusable) {
+	if action == lima.ActionStart {
+		w.perform(action, name)
+		return
+	}
+	confirmAction(w.window, action, name, opener, func() { w.perform(action, name) })
+}
+
+// perform runs an operation. The tracker checks the action again before running.
+func (w *Window) perform(action lima.Action, name string) {
+	if w.list == nil || w.act == nil {
+		return
+	}
+	execute, err := w.tracker.Start(inventory.Request{
+		Env: w.env, Action: action, Name: name, List: w.list, Run: w.act,
+	})
+	if err != nil {
+		w.logger.Warn("operation refused", "instance", name, "error", err)
+		return
+	}
+	w.logger.Info("operation requested", "action", string(action), "instance", name)
+	w.render()
+	w.scheduleTick()
+	ctx := w.ctx
+	w.dispatch.detached(func() { execute(ctx) })
+}
+
+// operationChanged is called by the tracker away from the interface goroutine.
+func (w *Window) operationChanged(operation inventory.Operation) {
+	if result := operation.Result; result != nil {
+		w.logger.Info("operation finished", "action", string(operation.Action),
+			"instance", operation.InstanceName, "state", string(operation.State), "result", result.Message)
+	}
+	if w.ctx.Err() == nil {
+		w.dispatch.onUI(w.render)
+	}
+}
+
+// scheduleTick refreshes the elapsed times every second while operations run.
+func (w *Window) scheduleTick() {
+	if w.ticking || w.tracker.ActiveCount() == 0 {
+		return
+	}
+	w.ticking = true
+	w.dispatch.schedule(time.Second, func() {
+		w.ticking = false
+		if w.ctx.Err() == nil {
+			w.render()
+			w.scheduleTick()
+		}
+	})
+}
+
+func (w *Window) openTroubleshoot() {
+	if operation, ok := w.tracker.LastFailure(); ok {
+		w.showTroubleshoot(&operation, w.bar.troubleshoot)
+		return
+	}
+	w.showTroubleshoot(nil, w.bar.troubleshoot)
 }
 
 func (w *Window) showLoading(message string) {

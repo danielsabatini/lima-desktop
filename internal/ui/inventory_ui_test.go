@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/canvas"
@@ -28,6 +29,29 @@ type fakeServices struct {
 	listings    int
 	// held, when not nil, receives the background work instead of running it.
 	held *[]func()
+	// heldOperations does the same for the lifecycle operations.
+	heldOperations *[]func()
+	runErr         error
+	diagnostic     lima.Diagnostic
+	ran            []string
+	logFile        string
+	// clock is the time seen by the window, and pendingTick its next refresh.
+	clock       time.Time
+	pendingTick func()
+	// poll runs one automatic listing, once polling has started.
+	poll  func(context.Context)
+	polls int
+}
+
+// tick runs the refresh scheduled by the window.
+func (f *fakeServices) tick(t *testing.T) {
+	t.Helper()
+	tick := f.pendingTick
+	if tick == nil {
+		t.Fatal("no refresh is scheduled")
+	}
+	f.pendingTick = nil
+	tick()
 }
 
 func (f *fakeServices) services() Services {
@@ -39,8 +63,53 @@ func (f *fakeServices) services() Services {
 		NewLister: func(environment.Environment) inventory.ListFunc {
 			return func(context.Context) ([]lima.Instance, error) {
 				f.listings++
-				return f.instances, f.err
+				return slices.Clone(f.instances), f.err
 			}
+		},
+		NewActions: func(environment.Environment) inventory.RunFunc {
+			return func(_ context.Context, action lima.Action, name string) (lima.Diagnostic, error) {
+				f.ran = append(f.ran, string(action)+" "+name)
+				if f.runErr != nil {
+					return f.diagnostic, f.runErr
+				}
+				for i := range f.instances {
+					if f.instances[i].Name == name {
+						f.instances[i].State = lima.StateRunning
+						if action == lima.ActionStop {
+							f.instances[i].State = lima.StateStopped
+						}
+					}
+				}
+				return f.diagnostic, nil
+			}
+		},
+		LogFile: f.logFile,
+	}
+}
+
+// dispatcher runs everything on the test goroutine, unless the test holds it.
+func (f *fakeServices) dispatcher() dispatcher {
+	hold := func(held **[]func()) func(func()) {
+		return func(work func()) {
+			if *held != nil {
+				**held = append(**held, work)
+				return
+			}
+			work()
+		}
+	}
+	return dispatcher{
+		background: hold(&f.held),
+		detached:   hold(&f.heldOperations),
+		onUI:       func(update func()) { update() },
+		now:        func() time.Time { return f.clock },
+		poll: func(_ context.Context, cycle func(context.Context)) {
+			f.polls++
+			f.poll = cycle
+		},
+		schedule: func(_ time.Duration, tick func()) func() bool {
+			f.pendingTick = tick
+			return func() bool { return true }
 		},
 	}
 }
@@ -67,16 +136,7 @@ func sampleInstance(name string, state lima.State) lima.Instance {
 func openWindow(t *testing.T, fake *fakeServices) *Window {
 	t.Helper()
 	app := test.NewTempApp(t)
-	window := newWindow(app, fake.services(), dispatcher{
-		background: func(work func()) {
-			if fake.held != nil {
-				*fake.held = append(*fake.held, work)
-				return
-			}
-			work()
-		},
-		onUI: func(update func()) { update() },
-	})
+	window := newWindow(app, fake.services(), fake.dispatcher())
 	t.Cleanup(window.Close)
 	window.window.Resize(fyne.NewSize(windowWidth, windowHeight))
 	window.Start()
@@ -103,10 +163,18 @@ func walk(root fyne.CanvasObject, visit func(fyne.CanvasObject)) {
 	}
 }
 
+// walkWindow visits the content of the window and the open dialog, if any.
+func walkWindow(window *Window, visit func(fyne.CanvasObject)) {
+	walk(window.window.Content(), visit)
+	if overlay := window.window.Canvas().Overlays().Top(); overlay != nil {
+		walk(overlay, visit)
+	}
+}
+
 // visibleText joins the texts shown to the user.
 func visibleText(window *Window) string {
 	var texts []string
-	walk(window.window.Content(), func(object fyne.CanvasObject) {
+	walkWindow(window, func(object fyne.CanvasObject) {
 		switch o := object.(type) {
 		case *widget.Label:
 			texts = append(texts, o.Text)
@@ -125,7 +193,7 @@ func visibleText(window *Window) string {
 func findButton(t *testing.T, window *Window, text string) *widget.Button {
 	t.Helper()
 	var found *widget.Button
-	walk(window.window.Content(), func(object fyne.CanvasObject) {
+	walkWindow(window, func(object fyne.CanvasObject) {
 		if button, ok := object.(*widget.Button); ok && button.Text == text {
 			found = button
 		}
@@ -389,9 +457,7 @@ func TestWindowShowsWarnings(t *testing.T) {
 	app := test.NewTempApp(t)
 	services := fake.services()
 	services.Warnings = []string{"Log file unavailable"}
-	window := newWindow(app, services, dispatcher{
-		background: func(work func()) { work() }, onUI: func(update func()) { update() },
-	})
+	window := newWindow(app, services, fake.dispatcher())
 	t.Cleanup(window.Close)
 	window.Start()
 
@@ -422,5 +488,96 @@ func TestNewWindowRunsInTheBackground(t *testing.T) {
 
 	if fake.discoveries != 1 {
 		t.Errorf("discoveries = %d", fake.discoveries)
+	}
+}
+
+func TestWindowShowsExternalChangesAutomatically(t *testing.T) {
+	fake := &fakeServices{env: readyEnvironment(), instances: []lima.Instance{sampleInstance("web", lima.StateRunning)}}
+	window := openWindow(t, fake)
+	selectInstance(t, window, "web")
+
+	fake.instances = []lima.Instance{sampleInstance("web", lima.StateStopped), sampleInstance("new", lima.StateStopped)}
+	fake.poll(context.Background())
+
+	assertShows(t, window, "new")
+	if got := window.details.value("Status"); got != "Stopped" {
+		t.Errorf("status = %q, want the externally changed Stopped", got)
+	}
+	// Checking the environment again does not start a second polling.
+	window.discover()
+	if fake.polls != 1 {
+		t.Errorf("polls = %d, want 1", fake.polls)
+	}
+}
+
+// A long operation must not make a current inventory look outdated.
+func TestWindowStaysCurrentWhilePolling(t *testing.T) {
+	fake := &fakeServices{env: readyEnvironment(), instances: []lima.Instance{sampleInstance("web", lima.StateRunning)}}
+	window := openWindow(t, fake)
+
+	for range 10 {
+		fake.clock = fake.clock.Add(inventory.PollInterval)
+		fake.poll(context.Background())
+	}
+
+	assertHides(t, window, "Outdated")
+}
+
+func TestWindowDoesNotPollWhileLimaIsNotReady(t *testing.T) {
+	fake := &fakeServices{env: environment.Environment{Readiness: environment.LimaMissing}}
+
+	openWindow(t, fake)
+
+	if fake.polls != 0 {
+		t.Errorf("polls = %d", fake.polls)
+	}
+}
+
+// Parts that appear after the first layout must not be drawn over other parts.
+func TestNothingOverlapsAfterPartsAppear(t *testing.T) {
+	var held []func()
+	fake := &fakeServices{env: readyEnvironment(), heldOperations: &held, instances: []lima.Instance{
+		sampleInstance("web", lima.StateRunning),
+	}}
+	window := openWindow(t, fake)
+	selectInstance(t, window, "web")
+	test.Tap(window.actions.button(lima.ActionStop))
+	pressKey(window, fyne.KeyReturn)
+	fake.err = errors.New("down")
+	test.Tap(findButton(t, window, "Refresh"))
+
+	below := func(name string, upper, lower fyne.CanvasObject) {
+		t.Helper()
+		if bottom := upper.Position().Y + upper.Size().Height; lower.Position().Y < bottom {
+			t.Errorf("%s overlaps: starts at %v, the part above ends at %v", name, lower.Position().Y, bottom)
+		}
+	}
+	// stacked checks that the visible parts of a vertical box do not overlap.
+	stacked := func(name string, box *fyne.Container) {
+		t.Helper()
+		var previous fyne.CanvasObject
+		for _, object := range box.Objects {
+			if !object.Visible() || object.MinSize().Height == 0 {
+				continue
+			}
+			if previous != nil {
+				below(name, previous, object)
+			}
+			previous = object
+		}
+	}
+	// The progress comes first, so that it is seen without scrolling.
+	below("the fields", window.feedback.content, window.details.form)
+	below("the actions", window.details.form, window.actions.content)
+	below("the list", window.banner.content, window.listStack)
+	stacked("the actions panel", window.actions.content)
+
+	for _, action := range lifecycleActions {
+		test.Tap(window.actions.commandToggle(action))
+		stacked("the panel after showing the "+string(action)+" command", window.actions.content)
+	}
+	// A reason shared by consecutive actions is written once.
+	if count := strings.Count(visibleText(window), "Another operation is in progress"); count != 1 {
+		t.Errorf("the shared reason is shown %d times", count)
 	}
 }

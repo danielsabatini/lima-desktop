@@ -30,11 +30,15 @@ var detailFields = []struct {
 type detailsView struct {
 	empty    fyne.CanvasObject
 	instance fyne.CanvasObject
-	values   map[string]*widget.Label
-	content  fyne.CanvasObject
+	form     *widget.Form
+	// body stacks the form and the extra parts.
+	body    *fyne.Container
+	values  map[string]*widget.Label
+	content fyne.CanvasObject
 }
 
-func newDetailsView() *detailsView {
+// newDetailsView builds the panel, with a part above and one below the fields.
+func newDetailsView(above, below fyne.CanvasObject) *detailsView {
 	view := &detailsView{values: map[string]*widget.Label{}}
 	form := widget.NewForm()
 	for _, field := range detailFields {
@@ -45,7 +49,10 @@ func newDetailsView() *detailsView {
 		form.Append(field.label, value)
 	}
 	view.empty = container.NewCenter(widget.NewLabel(noSelectionMessage))
-	view.instance = container.NewVScroll(form)
+	view.form = form
+	view.body = container.NewVBox(above, form, below)
+	// The padding keeps the content away from the divider.
+	view.instance = container.NewVScroll(container.NewPadded(view.body))
 	view.content = container.NewStack(view.empty, view.instance)
 	view.show(nil)
 	return view
@@ -59,7 +66,11 @@ func (v *detailsView) show(instance *lima.Instance) {
 		return
 	}
 	for _, field := range detailFields {
-		v.values[field.label].SetText(field.value(*instance))
+		// An unchanged text is kept, so that a selection made by the user
+		// survives the automatic updates.
+		if value, label := field.value(*instance), v.values[field.label]; label.Text != value {
+			label.SetText(value)
+		}
 	}
 	v.empty.Hide()
 	v.instance.Show()
@@ -71,4 +82,10 @@ func (v *detailsView) value(label string) string {
 		return field.Text
 	}
 	return ""
+}
+
+// relayout places the parts again after some of them appeared or disappeared.
+func (v *detailsView) relayout() {
+	v.body.Refresh()
+	v.instance.Refresh()
 }
