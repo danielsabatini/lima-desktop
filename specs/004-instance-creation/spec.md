@@ -19,6 +19,18 @@
   A: Nada por padrão; o usuário pode marcar o compartilhamento da pasta pessoal, somente leitura.
 - Q: O que acontece depois de criar? → A: Há uma opção de ligar em seguida, marcada por padrão, e a
   área de atividade acompanha as duas etapas.
+- Q: Como proteger a máquina contra exclusão? → A: Uma caixa na criação, desmarcada, e os botões
+  "Protect" e "Unprotect" ao lado de "Delete"; remover a proteção pede confirmação. A janela de
+  criação também informa que o disco cresce conforme o uso.
+- Q: Quando ler a lista de modelos? → A: Em segundo plano, ao abrir a aplicação.
+- Q: Onde fica o botão "New instance"? → A: Acima da lista de instâncias. A janela de criação foi
+  aprovada a partir de imagens.
+- Q: É possível escolher onde a máquina fica? → A: O Lima mantém cada instância no seu diretório e
+  não permite escolher outro por instância. A janela mostra o local; não há como alterá-lo.
+- Q: A criação parece parada durante os downloads. O que a atividade deve mostrar? → A: O que está
+  acontecendo, uma linha completa da atividade por etapa, com a sua duração, a mais nova no topo, na criação
+  e no início. Após o sucesso, as etapas são recolhidas e podem ser exibidas de novo.
+- Q: Quais modelos a lista deve oferecer? → A: Todos os que podem ser executados no computador.
 
 ## Background
 
@@ -38,8 +50,8 @@ conferir pela CLI do Lima que ela existe e não tem acesso às pastas do host.
 
 **Acceptance Scenarios**:
 
-1. **Given** o ambiente pronto, **When** o usuário aciona "New instance", **Then** vê os modelos
-   oficiais do Lima, um campo de nome e a opção de criar ou cancelar.
+1. **Given** o ambiente pronto, **When** o usuário aciona "New instance", **Then** vê os modelos que
+   o computador pode executar, um campo de nome e a opção de criar ou cancelar.
 2. **Given** um nome inválido ou já usado, **When** o usuário o digita, **Then** a criação fica
    desabilitada, com o motivo.
 3. **Given** os dados válidos, **When** o usuário confirma, **Then** a criação aparece na área de
@@ -109,6 +121,51 @@ Quando o Lima demora a responder, o usuário entende por que a lista está desat
 
 ---
 
+### User Story 5 - See What Is Happening (Priority: P2)
+
+Durante uma operação demorada, o usuário vê a etapa em andamento e as já concluídas.
+
+**Why this priority**: Sem isso, o primeiro uso de um modelo parece travado.
+
+**Independent Test**: Criar e ligar uma instância cujo modelo ainda não está em cache e acompanhar
+as etapas.
+
+**Acceptance Scenarios**:
+
+1. **Given** uma imagem ainda não baixada, **When** a criação a baixa, **Then** a atividade mostra a
+   etapa de download, informando que ela não estava em cache, com o tempo decorrido.
+2. **Given** uma imagem já baixada, **When** a criação a usa, **Then** a etapa informa o uso do
+   arquivo em cache.
+3. **Given** um início em andamento, **When** o Lima informa cada fase do boot, **Then** ela aparece
+   como etapa, com a numeração informada pelo Lima.
+4. **Given** uma operação bem-sucedida, **When** termina, **Then** as etapas são recolhidas, e
+   "Show steps" as exibe.
+5. **Given** uma operação com erro ou aviso, **When** o usuário a vê, **Then** as etapas continuam
+   visíveis, com a que falhou indicada.
+
+---
+
+### User Story 6 - Protect Against Deletion (Priority: P3)
+
+O usuário protege uma instância, na criação ou depois, e remove a proteção quando quiser excluí-la.
+
+**Why this priority**: Evita perdas; uma instância protegida não é excluída nem de forma forçada.
+
+**Independent Test**: Criar com a proteção, conferir que a exclusão fica indisponível, remover a
+proteção e excluir.
+
+**Acceptance Scenarios**:
+
+1. **Given** o diálogo de criação, **When** é exibido, **Then** a proteção está desmarcada.
+2. **Given** a proteção marcada, **When** a criação termina com sucesso, **Then** "Protect" aparece
+   como outra operação e, depois dela, o início, se pedido.
+3. **Given** uma instância sem proteção, **When** o usuário aciona "Protect", **Then** a exclusão
+   fica indisponível, com o motivo.
+4. **Given** uma instância protegida, **When** o usuário aciona "Unprotect", **Then** confirma antes,
+   e só então a exclusão fica disponível.
+
+---
+
 ### Edge Cases
 
 - **Primeira criação de um modelo**: o Lima pode baixar uma imagem grande; a operação demora e
@@ -122,7 +179,9 @@ Quando o Lima demora a responder, o usuário entende por que a lista está desat
 - **Fechar a aplicação durante a criação**: o usuário é avisado, e o Lima continua a operação; o
   início opcional não acontece.
 - **Lista de modelos indisponível**: a falha é informada, com nova tentativa.
-- **Modelo incompatível com o computador ou a versão do Lima**: é apresentada a recusa do Lima.
+- **Lima 2.0.0 oficial, sem arquivos dos modelos**: a falha é informada, com a ação sugerida de
+  atualizar o Lima para 2.0.1 ou posterior.
+- **Modelo oferecido que o Lima recusa ao criar**: é apresentada a recusa do Lima.
 
 ## Requirements *(mandatory)*
 
@@ -132,8 +191,12 @@ Quando o Lima demora a responder, o usuário entende por que a lista está desat
 
 - **FR-001**: A aplicação MUST oferecer a ação "New instance" quando o ambiente estiver pronto,
   inclusive sem nenhuma instância.
-- **FR-002**: A aplicação MUST listar os modelos oficiais informados pelo Lima instalado, sem os
-  internos e os experimentais, com o modelo padrão do Lima pré-selecionado.
+- **FR-002**: A aplicação MUST listar todos os modelos oficiais informados pelo Lima instalado que o
+  computador pode executar, isto é, cujo virtualizador exigido o Lima informa como disponível, sem os
+  internos e os experimentais, com o modelo padrão do Lima pré-selecionado. Modelos que o Lima não
+  consegue carregar MUST NOT ser oferecidos; se nenhum puder, a falha informada MUST ser apresentada.
+  A lista MUST ser lida em segundo plano quando o ambiente estiver pronto, sem bloquear a interface;
+  uma falha MUST ser apresentada somente na janela de criação, com nova tentativa.
 - **FR-003**: A aplicação MUST NOT aceitar modelos informados pelo usuário, sejam arquivos ou
   endereços.
 - **FR-004**: O nome MUST seguir as regras de nomes de instância já adotadas e MUST NOT repetir o de
@@ -148,6 +211,9 @@ Quando o Lima demora a responder, o usuário entende por que a lista está desat
 - **FR-009**: A aplicação MUST informar que a criação pode baixar uma imagem pela rede.
 - **FR-010**: A aplicação MUST NOT cancelar nem forçar a criação, e MUST NOT alterar instâncias
   existentes.
+
+- **FR-018**: A aplicação MUST mostrar, antes de criar, o diretório em que o Lima manterá a
+  instância, sem oferecer a sua alteração.
 
 #### Resources (User Story 2)
 
@@ -168,6 +234,35 @@ Quando o Lima demora a responder, o usuário entende por que a lista está desat
 
 - **FR-016**: Quando a lista estiver desatualizada sem um erro conhecido, o aviso MUST explicar que o
   Lima não respondeu recentemente.
+
+#### Progress (User Story 5)
+
+- **FR-019**: Na criação, no início e no reinício, a área de atividade MUST mostrar as etapas que o
+  Lima informar, cada uma em uma linha completa, com a sua duração e a atual destacada, a mais
+  nova no topo.
+- **FR-020**: As etapas MUST vir somente do que o Lima informa na execução do comando. A aplicação
+  MUST NOT estimar porcentagem ou tempo restante.
+- **FR-021**: Uma mensagem não reconhecida MUST NOT afetar a operação nem o seu resultado.
+- **FR-022**: Textos vindos do Lima MUST passar pela redação, sem caracteres de controle e com
+  tamanho limitado.
+- **FR-023**: Etapas de operações bem-sucedidas MUST ficar recolhidas, com opção de exibir; com erro
+  ou aviso, visíveis. O resumo da área MUST mostrar a etapa atual quando houver uma única operação
+  em andamento. A altura inicial da área MUST mostrar três linhas quando isso não fizer o painel de detalhes
+  rolar, e duas nos demais casos; as outras linhas são vistas pela rolagem ou ajustando a
+  divisória.
+
+#### Protection (User Story 6)
+
+- **FR-024**: A aplicação MUST oferecer na criação, desmarcada, a proteção contra exclusão, aplicada
+  como outra operação após a criação bem-sucedida; uma falha na proteção MUST NOT impedir o início
+  pedido.
+- **FR-025**: A aplicação MUST oferecer, para a instância selecionada, "Protect" ou "Unprotect",
+  conforme o que o Lima informa, com o sucesso confirmado pelo Lima. Onde as ações não couberem, o
+  botão MAY mostrar somente o ícone, mantendo a janela mínima.
+- **FR-026**: Remover a proteção MUST exigir confirmação. A aplicação MUST NOT removê-la como parte
+  de outra ação.
+- **FR-027**: A janela de criação MUST informar que o disco cresce conforme o uso, e o comando
+  equivalente MUST incluir o da proteção quando marcada.
 
 #### Preservation (all User Stories)
 
@@ -192,6 +287,10 @@ Quando o Lima demora a responder, o usuário entende por que a lista está desat
   correspondem aos escolhidos.
 - **SC-004**: Em 100% das entradas inválidas testadas, nada é criado e o motivo é apresentado.
 - **SC-005**: Em 100% das falhas testadas, o item da atividade indica erro e oferece o diagnóstico.
+- **SC-008**: Em 100% das criações testadas que baixam arquivos, o download aparece como etapa
+  enquanto acontece, no Lima 2.0.0 e 2.3.0.
+- **SC-009**: Em 100% dos casos testados no Lima 2.0.0 e 2.3.0, uma instância protegida pela
+  aplicação não pode ser excluída até que a proteção seja removida.
 - **SC-006**: Criação verificada nas duas versões do Lima suportadas pelos testes.
 - **SC-007**: 100% dos cenários das funcionalidades anteriores continuam aprovados.
 
@@ -199,5 +298,10 @@ Quando o Lima demora a responder, o usuário entende por que a lista está desat
 
 - Os valores padrão do modelo são ajustados quando excedem o computador.
 - Não há edição de instâncias existentes, clonagem, redes, portas nem pastas além da pessoal.
+- Tooltips ficam fora do escopo, por decisão do responsável em 2026-11-30.
+- Escolher o formato do disco e excluir a instância preservando o disco ficam fora do escopo: o Lima
+  não oferece essas opções (decisão do responsável, 2026-11-30).
+- Escolher o diretório do Lima (`LIMA_HOME`), que vale para todas as instâncias, fica fora do
+  escopo; a aplicação continua respeitando a variável.
 - A aplicação não baixa imagens: quem o faz é o Lima.
 - Linux AMD64 continua sendo a única plataforma validada; textos da interface em inglês.

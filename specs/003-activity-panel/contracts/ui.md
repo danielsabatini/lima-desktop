@@ -67,3 +67,6 @@ Abre em 1024 × 768; mínimo de 800 × 600.
 | `activity.height` | Altura escolhida; ausente ou inválida usa o padrão |
 
 Uma operação sem sucesso abre a área sem alterar a preferência e sem mover o foco.
+
+> A [funcionalidade 004](../../004-instance-creation/contracts/ui.md) acrescenta as etapas das
+> operações e mostra três linhas na altura inicial quando há espaço.

@@ -202,3 +202,6 @@ selecionada deixa de existir, o foco vai para a lista.
 Adota a variante clara ou escura do sistema operacional ao iniciar e, quando o sistema a altera
 com a aplicação aberta, segue o comportamento padrão do Fyne (FR-053). Contraste e escala de
 exibição seguem o tema padrão (R17).
+
+> A [funcionalidade 004](../../004-instance-creation/contracts/ui.md) acrescenta "Protect" e
+> "Unprotect"; a orientação para desproteger pela CLI deixa de valer.
