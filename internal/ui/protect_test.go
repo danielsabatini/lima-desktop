@@ -2,6 +2,7 @@ package ui
 
 import (
 	"slices"
+	"strings"
 	"testing"
 
 	"fyne.io/fyne/v2"
@@ -175,6 +176,27 @@ func TestProtectionShrinksToItsIcon(t *testing.T) {
 			if end > step.width {
 				t.Errorf("width %v: Delete ends at %v", step.width, end)
 			}
+		}
+		window.Close()
+	}
+}
+
+// The padlock shows the state of the instance, and the name what the button does.
+func TestProtectionIconShowsTheState(t *testing.T) {
+	for protected, want := range map[bool]struct {
+		action lima.Action
+		icon   string
+	}{
+		false: {lima.ActionProtect, "_unlock.svg"},
+		true:  {lima.ActionUnprotect, "_lock.svg"},
+	} {
+		fake := runningAndStopped()
+		fake.instances[0].Protected = protected
+		window := openWindow(t, fake)
+		selectInstance(t, window, "db")
+
+		if name := window.actions.button(want.action).Icon.Name(); !strings.HasSuffix(name, want.icon) {
+			t.Errorf("protected %t: icon = %q, want %q", protected, name, want.icon)
 		}
 		window.Close()
 	}

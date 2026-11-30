@@ -144,7 +144,7 @@ func newWindow(app fyne.App, services Services, dispatch dispatcher) *Window {
 	w.activity = newActivityPanel(app.Preferences(), func(operation inventory.Operation, opener fyne.Focusable) {
 		w.showOperationDetails(operation, opener)
 	})
-	w.details = newDetailsView(w.actions.content, w.actions.commands)
+	w.details = newDetailsView(w.actions.content, w.actions.commands, w.actions.reasons)
 	w.listing = newInstanceList(w.showSelection, w.rowState, w.request)
 	w.failure = newProblemView("", w.refresh)
 	w.banner = newProblemView("Outdated", w.refresh)

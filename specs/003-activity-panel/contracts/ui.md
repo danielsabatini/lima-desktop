@@ -70,3 +70,5 @@ Uma operação sem sucesso abre a área sem alterar a preferência e sem mover o
 
 > A [funcionalidade 004](../../004-instance-creation/contracts/ui.md) acrescenta as etapas das
 > operações e mostra três linhas na altura inicial quando há espaço.
+> Pela mesma funcionalidade, a área "Instance information" dos detalhes pode exigir rolagem quando o
+> seu conteúdo não couber.

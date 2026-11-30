@@ -1,0 +1,79 @@
+package ui
+
+import (
+	"strings"
+
+	"lima-desktop/internal/lima"
+)
+
+// The notes answer what could be doubted while using an instance. Each one states
+// something verified about Lima, and none repeats what another screen already
+// says at the right moment, such as the confirmations of deletion and quitting.
+const (
+	notesTitle       = "Good to know"
+	noSharingNote    = "No folder of this computer is shared with the instance."
+	readNote         = "The instance can read these folders of this computer: "
+	writeNote        = "The instance can read and change these folders of this computer: "
+	brokenNote       = "Start is accepted while the instance is Broken and may recover it."
+	distributionNote = "The Linux distribution is only shown while the instance is running."
+	diskNote         = "The disk grows as it is used: the allocated size is its limit."
+	allocatedNote    = "CPUs, memory and disk show what is allocated, not what is in use."
+	editNote         = `To change CPUs, memory or disk, stop the instance and use "limactl edit". ` +
+		"The disk can only grow."
+	forcedStopNote = "Stopping may take a few minutes: Lima forces it if the guest does not respond."
+)
+
+// experimentalGuests are the systems that Lima documents as experimental, with
+// the release that introduced each one. A note names a release when what it
+// states differs between the releases the application supports.
+var experimentalGuests = []struct{ system, since string }{
+	{"Windows", "2.2.0"},
+	{"FreeBSD", "2.1.0"},
+}
+
+// instanceNotes returns the notes that apply to an instance, one for each line.
+// The system of the instance is the one shown to the user.
+func instanceNotes(instance lima.Instance) string {
+	notes := sharingNotes(instance)
+	if instance.State == lima.StateBroken {
+		notes = append(notes, brokenNote)
+	}
+	if instance.State != lima.StateRunning && instance.OS == "Linux" {
+		notes = append(notes, distributionNote)
+	}
+	notes = append(notes, diskNote, allocatedNote, editNote)
+	for _, guest := range experimentalGuests {
+		if strings.HasPrefix(instance.OS, guest.system) {
+			notes = append(notes,
+				guest.system+" guests are experimental in Lima (since version "+guest.since+").", forcedStopNote)
+		}
+	}
+	return notesTitle + "\n• " + strings.Join(notes, "\n• ")
+}
+
+// sharingNotes tells which folders of the computer the instance can reach, which
+// matters for security. Nothing is said if Lima did not report them.
+func sharingNotes(instance lima.Instance) []string {
+	if !instance.MountsKnown {
+		return nil
+	}
+	if len(instance.Mounts) == 0 {
+		return []string{noSharingNote}
+	}
+	var read, write []string
+	for _, mount := range instance.Mounts {
+		if mount.Writable {
+			write = append(write, mount.Location)
+		} else {
+			read = append(read, mount.Location)
+		}
+	}
+	var notes []string
+	if len(read) > 0 {
+		notes = append(notes, readNote+strings.Join(read, ", ")+".")
+	}
+	if len(write) > 0 {
+		notes = append(notes, writeNote+strings.Join(write, ", ")+".")
+	}
+	return notes
+}

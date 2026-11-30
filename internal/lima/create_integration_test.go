@@ -115,6 +115,12 @@ func TestIntegrationCreate(t *testing.T) {
 	if got := mounts(t, runner, "private"); len(got) != 0 {
 		t.Errorf("private mounts = %v, want none", got)
 	}
+	// The application reads the same folders from the listing.
+	for _, instance := range instances {
+		if !instance.MountsKnown || (len(instance.Mounts) == 0) != (instance.Name == "private") {
+			t.Errorf("%s mounts = %t %+v", instance.Name, instance.MountsKnown, instance.Mounts)
+		}
+	}
 	got := mounts(t, runner, "shared")
 	if writable, ok := got[home]; len(got) != 1 || !ok || writable {
 		t.Errorf("shared mounts = %v, want only the home folder, read only", got)

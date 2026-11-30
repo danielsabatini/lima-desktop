@@ -65,11 +65,45 @@ O resumo, com uma operação em andamento e uma etapa, é "<instância>: <etapa>
 
 ## Protection Actions
 
-Nas ações do painel de detalhes, antes de "Delete": "Protect" (cadeado fechado) ou "Unprotect"
-(cadeado aberto). Quando as ações não cabem na largura, como na janela mínima, o botão mostra
+Nas ações do painel de detalhes, antes de "Delete": "Protect" ou "Unprotect". O cadeado mostra o
+estado da instância, e o nome, o que o botão faz: aberto em "Protect" (sem proteção) e fechado em
+"Unprotect" (protegida). Em uma instância protegida, o motivo da exclusão indisponível é "Instance
+is protected against deletion. Use Unprotect first". Quando as ações não cabem na largura, como na janela mínima, o botão mostra
 somente o cadeado. Não aparecem na lista. "Unprotect" confirma com o título "Unprotect instance N?",
 o texto "The instance can be deleted after this." e o comando equivalente. Na atividade:
 "Protecting…"/"Protected" e "Unprotecting…"/"Unprotected". "CLI commands" inclui os dois comandos.
+
+## Instance Information
+
+No painel de detalhes, abaixo do quadro de detalhes, um quadro "Instance information" ocupa o espaço
+restante. Mostra informações sobre a instância selecionada que podem causar dúvidas no uso, de cima
+para baixo:
+
+| Content | Text | When |
+|---|---|---|
+| Ações indisponíveis | Uma linha por motivo, no formato já definido | Sempre que houver |
+| Problemas informados para a instância | "Lima reports a problem:" | Sempre que houver |
+| Título dos avisos | "Good to know" | Sempre |
+| Nenhuma pasta | "• No folder of this computer is shared with the instance." | Sem compartilhamentos |
+| Pastas para leitura | "• The instance can read these folders of this computer: <pastas>." | Se houver |
+| Pastas com escrita | "• The instance can read and change these folders of this computer: <pastas>." | Se houver |
+| Recuperação | "• Start is accepted while the instance is Broken and may recover it." | `Broken` |
+| Distribuição | "• The Linux distribution is only shown while the instance is running." | Linux que não está `Running` |
+| Disco | "• The disk grows as it is used: the allocated size is its limit." | Sempre |
+| Recursos | "• CPUs, memory and disk show what is allocated, not what is in use." | Sempre |
+| Alterar recursos | "• To change CPUs, memory or disk, stop the instance and use \"limactl edit\". The disk can only grow." | Sempre |
+| Convidado experimental | "• <Sistema> guests are experimental in Lima (since version <versão>)." (Windows 2.2.0; FreeBSD 2.1.0) | Windows e FreeBSD |
+| Desligamento | "• Stopping may take a few minutes: Lima forces it if the guest does not respond." | Windows e FreeBSD |
+
+| Area | Subject | Content |
+|---|---|---|
+| Instance information | A instância selecionada | Motivos, problemas e avisos; muda com o estado e o sistema |
+| Activity | O que foi feito, em todas as instâncias | Operações, etapas, resultados, erros e alertas, com "Show details" |
+| Barra e avisos do topo e da lista | A plataforma e a aplicação | Ambiente Lima, lista desatualizada e avisos |
+
+Nada acima do quadro se move quando o conteúdo muda. Substitui a posição dos motivos do
+[contrato visual](../../002-visual-identity/contracts/ui.md). Quando o conteúdo não couber, somente o quadro
+exige rolagem. Pastas não informadas pelo Lima não são mencionadas; a pasta pessoal é escrita como "~".
 
 ## Outdated Notice
 

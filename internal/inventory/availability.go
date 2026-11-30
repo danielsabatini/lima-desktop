@@ -47,7 +47,7 @@ func Check(env environment.Environment, instance lima.Instance, active bool, act
 	case instance.RequiresNewerLima(env.LimaVersion):
 		reason = "Requires Lima " + instance.MinimumLimaVersion + " or later"
 	case action == lima.ActionDelete && instance.Protected:
-		reason = "Instance is protected against deletion"
+		reason = "Instance is protected against deletion. Use Unprotect first"
 	case action == lima.ActionProtect && instance.Protected:
 		reason = "Instance is already protected"
 	case action == lima.ActionUnprotect && !instance.Protected:

@@ -52,6 +52,13 @@ Use nomes começando por `new-` nas instâncias da validação e exclua-as ao fi
 4. Reduza a janela ao mínimo. Esperado: somente o cadeado, ao lado de **Delete**.
 5. Desproteja e exclua as máquinas `new-`.
 
+### Instance Information
+
+1. Alterne entre uma máquina protegida e uma sem proteção. Esperado: as mensagens mudam na área
+   **Instance information** e nada acima dela se move.
+2. Inicie uma máquina. Esperado: a área mostra apenas os motivos das ações; o andamento fica na
+   **Activity**.
+
 ### US4: Explain Outdated Information
 
 Coberto por teste automatizado.

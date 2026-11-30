@@ -22,6 +22,22 @@
 - Q: Como proteger a máquina contra exclusão? → A: Uma caixa na criação, desmarcada, e os botões
   "Protect" e "Unprotect" ao lado de "Delete"; remover a proteção pede confirmação. A janela de
   criação também informa que o disco cresce conforme o uso.
+- Q: O cadeado aberto no botão "Unprotect" parece indicar que a máquina já está desprotegida. O que
+  mostrar? → A: O cadeado mostra o estado atual (fechado quando protegida), o texto mostra a ação, e
+  o motivo da exclusão indisponível indica usar "Unprotect".
+- Q: Os motivos acima dos recursos mudam de uma para duas linhas e empurram o painel. Onde
+  mostrá-los? → A: Em uma área abaixo dos detalhes, que ocupa o espaço livre. Na janela
+  mínima com a atividade aberta, ela pode exigir rolagem (ampliado depois: quando o conteúdo não
+  couber, somente ela rola).
+- Q: O que fica nessa área? → A: Informações da instância selecionada que podem causar dúvidas no
+  uso: os motivos das ações indisponíveis, os problemas informados para ela e os avisos sobre o
+  disco, os recursos alocados e os convidados Windows e FreeBSD. O título é "Instance information".
+- Q: E quando houver diferença entre versões? → A: O aviso informa a versão, como "(since version
+  2.2.0)".
+- Q: A área se limita a esses avisos? → A: Não; o que for relevante e puder causar dúvida fica nela,
+  sem repetir informações que outras telas já dão. Ela não
+  registra atividades: operações, andamento, erros e alertas ficam na área "Activity", e avisos sobre
+  a plataforma Lima ficam onde estão.
 - Q: Quando ler a lista de modelos? → A: Em segundo plano, ao abrir a aplicação.
 - Q: Onde fica o botão "New instance"? → A: Acima da lista de instâncias. A janela de criação foi
   aprovada a partir de imagens.
@@ -263,6 +279,23 @@ proteção e excluir.
   de outra ação.
 - **FR-027**: A janela de criação MUST informar que o disco cresce conforme o uso, e o comando
   equivalente MUST incluir o da proteção quando marcada.
+
+#### Instance Information
+
+- **FR-028**: A aplicação MUST mostrar, em uma área "Instance information" abaixo dos detalhes,
+  informações relevantes sobre a instância selecionada que podem causar dúvidas no uso: os motivos
+  das ações indisponíveis, os problemas informados para ela e avisos curtos, baseados em
+  comportamento verificado do Lima, como as pastas do computador que ela alcança. A área MUST NOT
+  repetir o que outra tela já informa no momento certo, como as confirmações de exclusão e de saída.
+  Quando o que um aviso afirma variar entre versões suportadas do Lima, ele MUST informar a versão,
+  como em "(since version 2.2.0)".
+  Mudanças nesse conteúdo MUST NOT mover as demais partes. Substitui, para essa área, a exigência de
+  não rolar das funcionalidades 002 e 003: quando o conteúdo não couber, somente ela pode exigir
+  rolagem, e tudo acima dela MUST continuar visível sem rolagem.
+- **FR-029**: "Instance information" e "Activity" MUST ter papéis distintos. A primeira descreve o
+  estado atual de uma instância e MUST NOT registrar operações, andamento, resultados nem histórico;
+  a segunda registra as operações de todas as instâncias. Avisos sobre o ambiente ou a plataforma
+  Lima MUST NOT ficar em nenhuma das duas como informação da instância.
 
 #### Preservation (all User Stories)
 

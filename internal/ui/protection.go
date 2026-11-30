@@ -20,11 +20,13 @@ var (
 	unlockContent []byte
 )
 
-// protectionIcon returns a padlock that follows the colour of the theme.
+// protectionIcon returns the padlock of the current state of an instance, in the
+// colour of the theme: open where "Protect" is offered and closed where
+// "Unprotect" is. The name of the button tells what it does.
 func protectionIcon(action lima.Action) fyne.Resource {
-	name, content := "lock.svg", lockContent
+	name, content := "unlock.svg", unlockContent
 	if action == lima.ActionUnprotect {
-		name, content = "unlock.svg", unlockContent
+		name, content = "lock.svg", lockContent
 	}
 	return theme.NewThemedResource(fyne.NewStaticResource(name, content))
 }
