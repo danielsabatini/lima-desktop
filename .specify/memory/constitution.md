@@ -147,6 +147,8 @@ recursos órfãos. Decisões puras tornam as regras de estado verificáveis por 
   cobertura de testes do código novo MUST ser de no mínimo 80%.
 - Toda interface do Lima consumida MUST possuir testes de contrato baseados em saídas reais do
   Lima, anonimizadas.
+- Testes de contrato e de integração MUST cobrir a versão mínima suportada do Lima e a versão
+  estável mais recente validada.
 - Tokens e credenciais de ferramentas de análise MUST NOT ser versionados.
 - Testes de concorrência MUST utilizar o race detector (`-race`) nas plataformas compatíveis.
 - Falhas nos quality gates MUST impedir a integração de alterações.
@@ -155,7 +157,8 @@ recursos órfãos. Decisões puras tornam as regras de estado verificáveis por 
 integração com o Lima da interface gráfica permite testes rápidos, determinísticos e
 reproduzíveis em qualquer ambiente de CI. A análise contínua do SonarQube e a cobertura mínima no
 código novo impedem a degradação gradual da qualidade, e os testes de contrato detectam mudanças
-no Lima antes que cheguem ao usuário.
+no Lima antes que cheguem ao usuário. Testar a versão mínima e a mais recente validada comprova a
+faixa de compatibilidade declarada e revela diferenças de comportamento entre versões.
 
 ### VII. User Experience and Portability
 
@@ -315,4 +318,4 @@ Os pilares do projeto, em ordem de prioridade, são: **1. Segurança**, **2. Sim
 Princípio final: construir a menor solução correta, segura e utilizável, validar seu valor e
 evoluir progressivamente, sem introduzir complexidade antes da necessidade.
 
-**Version**: 1.5.0 | **Ratified**: 2026-11-29 | **Last Amended**: 2026-11-29
+**Version**: 1.6.0 | **Ratified**: 2026-11-29 | **Last Amended**: 2026-11-29
