@@ -22,6 +22,10 @@ const lifecycleEnv = "LIMA_DESKTOP_IT_LIFECYCLE"
 // must be seen (SC-006).
 const externalChangeLimit = 5 * time.Second
 
+// guestSystemLimit is the time in which the system of a ready guest must be
+// shown (SC-011).
+const guestSystemLimit = 15 * time.Second
+
 // alpineTemplate declares the image itself, because not every Lima release is
 // distributed with image templates. The image is pinned by its checksum.
 const alpineTemplate = `vmType: qemu
@@ -56,11 +60,7 @@ func TestIntegrationLifecycle(t *testing.T) {
 	assertSeen(t, store, "create", only(lima.StateStopped))
 
 	instance.do(t, lima.ActionStart, lima.StateRunning)
-	system, err := instance.client.GuestOS(ctx, instance.name)
-	if err != nil || !strings.Contains(system, "Alpine") {
-		t.Fatalf("GuestOS() = (%q, %v), want Alpine", system, err)
-	}
-	t.Logf("guest system: %s", system)
+	instance.assertGuestSystem(t, "Alpine")
 	instance.do(t, lima.ActionRestart, lima.StateRunning)
 	assertSeen(t, store, "restart", only(lima.StateRunning))
 
@@ -113,6 +113,22 @@ func (d disposable) do(t *testing.T, action lima.Action, want lima.State) {
 	if err != nil || !only(want)(instances) {
 		t.Fatalf("List() = (%+v, %v), want %s", instances, err, want)
 	}
+}
+
+// assertGuestSystem checks that a ready guest names its system in time (SC-011).
+func (d disposable) assertGuestSystem(t *testing.T, want string) {
+	t.Helper()
+	start := time.Now()
+	system, err := d.client.GuestOS(d.ctx, d.name)
+	if err != nil || !strings.Contains(system, want) {
+		t.Fatalf("GuestOS() = (%q, %v), want %s", system, err, want)
+	}
+	// The application asks at the next polling cycle.
+	elapsed := time.Since(start) + inventory.PollInterval
+	if elapsed > guestSystemLimit {
+		t.Errorf("guest system after %v, want %v at most", elapsed, guestSystemLimit)
+	}
+	t.Logf("guest system: %s, shown within %v", system, elapsed.Round(time.Millisecond))
 }
 
 // startPolling keeps a store updated as the application does.

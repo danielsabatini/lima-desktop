@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -160,6 +161,54 @@ func TestIntegrationClient(t *testing.T) {
 	}
 	if got.Resources.CPUs == nil || *got.Resources.CPUs != 1 {
 		t.Errorf("resources = %+v", got.Resources)
+	}
+}
+
+// manyInstances is the size of the large inventory of SC-002.
+const manyInstances = 20
+
+// TestIntegrationManyInstances checks that every instance of a large inventory is
+// decoded as Lima reports it (SC-002).
+func TestIntegrationManyInstances(t *testing.T) {
+	runner, _ := integrationRunner(t)
+	for i := range manyInstances {
+		createInstance(t, runner, fmt.Sprintf("many-%02d", i))
+	}
+
+	start := time.Now()
+	instances, err := Client{Runner: runner}.List(context.Background())
+	if err != nil {
+		t.Fatalf("List() error = %v", err)
+	}
+	t.Logf("%d instances listed in %v", len(instances), time.Since(start).Round(time.Millisecond))
+
+	reported := map[string]map[string]any{}
+	for _, raw := range listInstances(t, runner) {
+		name, _ := raw["name"].(string)
+		reported[name] = raw
+	}
+	if len(instances) != manyInstances || len(reported) != manyInstances {
+		t.Fatalf("instances = %d, reported = %d, want %d", len(instances), len(reported), manyInstances)
+	}
+	for _, instance := range instances {
+		assertMatches(t, instance, reported[instance.Name])
+	}
+}
+
+// assertMatches compares the name, state and allocated resources of an instance
+// with the output of Lima.
+func assertMatches(t *testing.T, instance Instance, raw map[string]any) {
+	t.Helper()
+	resources := instance.Resources
+	if resources.CPUs == nil || resources.Memory == nil || resources.Disk == nil {
+		t.Errorf("%s: missing resources", instance.Name)
+		return
+	}
+	got := []any{instance.Name, string(instance.State), float64(*resources.CPUs),
+		float64(*resources.Memory), float64(*resources.Disk)}
+	want := []any{raw["name"], raw["status"], raw["cpus"], raw["memory"], raw["disk"]}
+	if !slices.Equal(got, want) {
+		t.Errorf("instance = %v, Lima reports %v", got, want)
 	}
 }
 
