@@ -25,6 +25,16 @@ go run ./cmd/lima-desktop
 1. Abra a aplicação com o sistema em tema claro e depois em tema escuro. Esperado: a paleta aprovada
    em cada variante.
 
+### US4: Details at a Glance
+
+1. Na janela mínima, selecione instâncias ligadas e desligadas e inicie uma. Esperado: tudo visível
+   sem rolagem.
+2. Acione "CLI commands" e copie um comando. Esperado: o diálogo mostra as quatro ações.
+
+### US5: Theme Choice
+
+1. Escolha "Dark theme", feche e reabra. Esperado: continua escuro. Volte para "System theme".
+
 ### US3: Application Icon
 
 1. Com `LIMA_HOME` apontando para um diretório vazio, abra a aplicação. Esperado: ícone no estado

@@ -37,6 +37,12 @@ As referências são os critérios de contraste das
 - Q: Qual paleta e qual ícone foram aprovados, pelas imagens apresentadas (FR-011, FR-012)? → A: A
   paleta A (neutros esverdeados) e o ícone b (letra "L" com um ponto de estado), registrados em
   [contracts/visual.md](contracts/visual.md) e [contracts/icon.svg](contracts/icon.svg).
+- Q: Na validação da janela, botões disponíveis e indisponíveis ficaram parecidos. Como resolver? →
+  A: Os disponíveis têm fundo; os indisponíveis são apenas texto.
+- Q: O usuário pode escolher o tema? → A: Sim, entre System, Light e Dark. O padrão segue o sistema,
+  e a escolha é lembrada ao reabrir.
+- Q: Como deve ser o painel de detalhes? → A: Recursos alocados em blocos de destaque e demais dados
+  em um quadro, sem necessidade de rolagem vertical.
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -111,6 +117,45 @@ tamanhos previstos.
 
 ---
 
+### User Story 4 - Details at a Glance (Priority: P2)
+
+O usuário vê, sem rolar, quem é a instância selecionada, o que pode fazer com ela, o andamento da
+operação, os recursos alocados e os demais dados.
+
+**Why this priority**: O painel atual é uma lista longa, que esconde as ações abaixo da área
+visível.
+
+**Independent Test**: Selecionar instâncias em cada estado na janela de 800 × 500 e verificar que
+tudo aparece sem rolagem.
+
+**Acceptance Scenarios**:
+
+1. **Given** a janela no tamanho mínimo, **When** o usuário seleciona uma instância sem problemas
+   reportados, **Then** identificação, ações, recursos e demais dados aparecem sem rolagem vertical.
+2. **Given** uma operação em andamento ou recém-concluída, **When** o usuário vê o painel, **Then** o
+   andamento ou o resultado aparece sem rolagem.
+3. **Given** uma instância selecionada, **When** o usuário aciona "CLI commands", **Then** vê e
+   copia o comando de cada ação, sem que o painel mude de tamanho.
+
+---
+
+### User Story 5 - Theme Choice (Priority: P3)
+
+O usuário escolhe entre seguir o tema do sistema, usar o claro ou usar o escuro.
+
+**Why this priority**: Conveniência; o padrão já acompanha o sistema.
+
+**Independent Test**: Trocar a opção, observar as cores, fechar e reabrir.
+
+**Acceptance Scenarios**:
+
+1. **Given** a primeira abertura, **When** o usuário vê a janela, **Then** o tema segue o sistema.
+2. **Given** a janela aberta, **When** o usuário escolhe claro ou escuro, **Then** as cores mudam
+   imediatamente.
+3. **Given** uma escolha feita, **When** a aplicação é reaberta, **Then** a escolha é mantida.
+
+---
+
 ### Edge Cases
 
 - **Troca de tema com a aplicação aberta**: segue o comportamento já definido na funcionalidade
@@ -140,8 +185,8 @@ tamanhos previstos.
 
 #### Color Palette (User Story 2)
 
-- **FR-008**: A aplicação MUST usar uma paleta própria nas variantes clara e escura, escolhida pela
-  configuração do sistema.
+- **FR-008**: A aplicação MUST usar uma paleta própria nas variantes clara e escura, escolhida
+  conforme FR-022.
 - **FR-009**: O verde-lima MUST ser usado apenas em destaques, sobre fundos neutros.
 - **FR-010**: As cores de sucesso, aviso e perigo MUST ser distintas entre si e do destaque da
   marca.
@@ -161,6 +206,26 @@ tamanhos previstos.
   administrador, MUST ser executada apenas por ação explícita do usuário e MUST informar os
   arquivos que grava.
 - **FR-015b**: O projeto MUST oferecer a remoção dos arquivos instalados, sem apagar nenhum outro.
+
+#### Details Panel (User Story 4)
+
+- **FR-018**: O painel de detalhes MUST apresentar, nesta ordem: identificação (nome e estado),
+  ações com o motivo das indisponíveis, andamento ou resultado da operação, recursos alocados em
+  destaque e demais dados.
+- **FR-019**: Em janelas a partir de 800 × 500, o painel MUST exibir tudo sem rolagem vertical para
+  instâncias sem problemas reportados, inclusive durante uma operação. Quando houver conteúdo
+  adicional, como problemas reportados, MAY haver rolagem; nada MUST ficar inacessível.
+- **FR-020**: Os comandos equivalentes das quatro ações MUST ser acessíveis por um único controle,
+  "CLI commands", sem alterar o tamanho do painel. Substitui o controle por ação definido na
+  funcionalidade anterior.
+- **FR-021**: Ações disponíveis MUST ter fundo de botão, e ações indisponíveis MUST NOT ter.
+
+#### Theme Choice (User Story 5)
+
+- **FR-022**: O usuário MUST poder escolher entre "System", "Light" e "Dark"; o padrão MUST ser
+  "System".
+- **FR-023**: A escolha MUST ser aplicada imediatamente e mantida ao reabrir. Ela MUST ser o único
+  dado persistido por esta funcionalidade, e um valor desconhecido MUST ser tratado como "System".
 
 #### Preservation (all User Stories)
 
@@ -182,13 +247,15 @@ tamanhos previstos.
 - **SC-004**: Nenhum corte ou sobreposição em todas as telas e diálogos na janela de 800 × 500.
 - **SC-005**: 100% dos cenários de aceitação da funcionalidade anterior continuam aprovados.
 - **SC-006**: O responsável aprova a paleta e o ícone pelas imagens apresentadas.
+- **SC-007**: Em 100% dos estados testados, o painel de detalhes na janela de 800 × 500 não exige
+  rolagem vertical para instâncias sem problemas reportados.
+- **SC-008**: Em 100% das reaberturas testadas, o tema escolhido é mantido.
 
 ## Assumptions
 
 - O nome do produto continua "Lima Desktop".
-- A aplicação não oferece seletor de tema: segue o sistema.
 - As fontes continuam as atuais; adotar fontes novas não faz parte desta funcionalidade.
-- Não há mudança de funções, fluxos ou organização das telas além do necessário à legibilidade.
+- Fora o painel de detalhes e a escolha de tema, não há mudança de funções, fluxos ou telas.
 - Leitor de tela e modo de alto contraste continuam fora do escopo.
 - Instalar a aplicação, criar pacotes ou itens visíveis no menu do sistema fica fora do escopo; a
   exceção é a integração opcional do ícone (FR-015).

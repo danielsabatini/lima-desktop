@@ -11,7 +11,7 @@ do ícone com o ambiente gráfico. Nenhuma função muda.
 
 **Language/Version**: Go 1.27
 **Primary Dependencies**: Fyne v2.8.3 (sem dependências novas)
-**Storage**: N/A
+**Storage**: uma preferência de tema, pelo mecanismo do toolkit (R9)
 **Testing**: `go test`, testes de interface sem janela, validação manual por imagens
 **Target Platform**: Linux AMD64
 **Project Type**: Aplicação desktop
@@ -41,6 +41,9 @@ internal/ui/
 ├── brand.go               # Ícone incorporado
 ├── assets/icon.svg
 ├── instance_list.go       # Hierarquia da linha e contorno de foco
+├── details_view.go        # Painel de detalhes
+├── actions.go             # Ações em linha e diálogo dos comandos
+├── theme_choice.go        # Seletor e preferência de tema
 └── states.go              # Ícone nos estados vazio e de carregamento
 cmd/lima-desktop/main.go   # Identificador da aplicação
 scripts/desktop-integration.sh
@@ -49,7 +52,7 @@ Makefile                   # install-icon, uninstall-icon
 
 As dependências permitidas entre pacotes não mudam (`docs/architecture.md`).
 
-**Data model**: não há entidades nem dados nesta funcionalidade.
+**Data model**: não há entidades; o único dado é a preferência de tema (contracts/ui.md).
 
 ## Complexity Tracking
 

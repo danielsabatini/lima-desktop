@@ -24,11 +24,12 @@
 ## R3. Keyboard focus
 
 - **Decision**: Botões e links usam a cor `Focus` translúcida do tema; campos de texto usam a borda
-  `Primary`; a lista ganha um contorno próprio enquanto tem o foco.
+  `Primary`; a lista marca com uma barra a linha selecionada enquanto tem o foco.
 - **Rationale**: O botão do Fyne v2.8.3 indica o foco combinando `Focus` com a cor de fundo. Uma
   busca numérica encontrou uma cor por variante que atinge 3:1 com o entorno e 4,5:1 com o texto nos
   botões comuns, de destaque e de perigo. A lista só realça o item com a cor de passagem do
-  ponteiro, que é quase invisível, por isso precisa do contorno.
+  ponteiro, que é quase invisível, por isso precisa de marca própria. O contorno em volta da lista,
+  usado primeiro, foi rejeitado pelo responsável por ser pesado e aparecer também ao clicar.
 - **Measured**: no tema claro, o botão comum muda 3,0:1 ao receber o foco; os de destaque e perigo,
   1,6:1 a 1,7:1. No escuro, de 1,8:1 a 2,5:1. A exigência da spec é o contraste com o entorno, que é
   atendido; a percepção nos botões coloridos é validada pelo responsável (SC-002).
@@ -67,3 +68,28 @@
 - **Security**: grava apenas dois arquivos do próprio usuário, sem privilégios, sem sobrescrever
   nem apagar arquivos alheios (princípio I).
 - **Alternatives considered**: atalho visível (não escolhido); somente ícone interno (não atende).
+
+## R7. Buttons
+
+- **Decision**: Botão disponível com fundo mais forte; indisponível com fundo transparente. A cor de
+  foco do tema claro foi recalculada para o novo fundo.
+- **Rationale**: Na validação da janela, o contraste calculado era suficiente, mas os dois botões
+  pareciam iguais (FR-021).
+
+## R8. Details panel without scrolling
+
+- **Decision**: Cabeçalho, ações em uma linha, três blocos de recursos e um quadro em duas colunas.
+  Os comandos da CLI passam para um diálogo. O painel continua dentro de uma área com rolagem, como
+  segurança para conteúdo adicional.
+- **Rationale**: Cabe na janela mínima, o que um teste verifica em cada estado (FR-019, SC-007); um
+  diálogo não aumenta a altura do painel.
+- **Alternatives considered**: seção recolhível (aumenta a altura ao abrir); janela mínima maior
+  (não atende telas pequenas).
+
+## R9. Theme preference
+
+- **Decision**: `Preferences` do Fyne, com a chave `theme`; exige o identificador `lima-desktop`
+  (R6). O tema próprio recebe a variante escolhida e, em "system", respeita a informada pelo toolkit.
+- **Security**: valor lido é entrada externa; qualquer outro vira `system`.
+- **Rationale**: Mecanismo do toolkit, no diretório de configuração do usuário, sem dependências
+  (<https://docs.fyne.io/explore/preferences/>). Nenhum estado do Lima é persistido.
