@@ -1,0 +1,426 @@
+package ui
+
+import (
+	"context"
+	"errors"
+	"slices"
+	"strings"
+	"testing"
+
+	"fyne.io/fyne/v2"
+	"fyne.io/fyne/v2/canvas"
+	"fyne.io/fyne/v2/container"
+	"fyne.io/fyne/v2/test"
+	"fyne.io/fyne/v2/widget"
+
+	"lima-desktop/internal/environment"
+	"lima-desktop/internal/inventory"
+	"lima-desktop/internal/lima"
+)
+
+// fakeServices simulates Lima for the interface.
+type fakeServices struct {
+	env       environment.Environment
+	instances []lima.Instance
+	err       error
+	// discoveries and listings count the calls made by the interface.
+	discoveries int
+	listings    int
+	// held, when not nil, receives the background work instead of running it.
+	held *[]func()
+}
+
+func (f *fakeServices) services() Services {
+	return Services{
+		Discover: func(context.Context) environment.Environment {
+			f.discoveries++
+			return f.env
+		},
+		NewLister: func(environment.Environment) inventory.ListFunc {
+			return func(context.Context) ([]lima.Instance, error) {
+				f.listings++
+				return f.instances, f.err
+			}
+		},
+	}
+}
+
+func readyEnvironment() environment.Environment {
+	return environment.Environment{
+		HostOS: "linux", HostArch: "x86_64", LimaVersion: "v2.3.0",
+		LimaHome: "/home/user/.lima", Readiness: environment.Ready,
+	}
+}
+
+func pointer[T any](value T) *T { return &value }
+
+func sampleInstance(name string, state lima.State) lima.Instance {
+	return lima.Instance{
+		Name: name, State: state, Dir: "/home/user/.lima/" + name, VMType: "qemu", Arch: "x86_64",
+		Resources: lima.Resources{
+			CPUs: pointer(4), Memory: pointer(int64(8 << 30)), Disk: pointer(int64(64 << 30)),
+		},
+	}
+}
+
+// openWindow builds the window and runs background work immediately.
+func openWindow(t *testing.T, fake *fakeServices) *Window {
+	t.Helper()
+	app := test.NewTempApp(t)
+	window := newWindow(app, fake.services(), dispatcher{
+		background: func(work func()) {
+			if fake.held != nil {
+				*fake.held = append(*fake.held, work)
+				return
+			}
+			work()
+		},
+		onUI: func(update func()) { update() },
+	})
+	t.Cleanup(window.Close)
+	window.window.Resize(fyne.NewSize(windowWidth, windowHeight))
+	window.Start()
+	return window
+}
+
+// walk visits every visible object below root.
+func walk(root fyne.CanvasObject, visit func(fyne.CanvasObject)) {
+	if root == nil || !root.Visible() {
+		return
+	}
+	visit(root)
+	switch object := root.(type) {
+	case *fyne.Container:
+		for _, child := range object.Objects {
+			walk(child, visit)
+		}
+	case *widget.Label, *widget.Button, *widget.Hyperlink:
+		// Their text is read from the widget, not from what draws it.
+	case fyne.Widget:
+		for _, child := range test.WidgetRenderer(object).Objects() {
+			walk(child, visit)
+		}
+	}
+}
+
+// visibleText joins the texts shown to the user.
+func visibleText(window *Window) string {
+	var texts []string
+	walk(window.window.Content(), func(object fyne.CanvasObject) {
+		switch o := object.(type) {
+		case *widget.Label:
+			texts = append(texts, o.Text)
+		case *widget.Button:
+			texts = append(texts, o.Text)
+		case *widget.Hyperlink:
+			texts = append(texts, o.Text)
+		case *canvas.Text:
+			// Form labels are drawn directly on the canvas.
+			texts = append(texts, o.Text)
+		}
+	})
+	return strings.Join(texts, "\n")
+}
+
+func findButton(t *testing.T, window *Window, text string) *widget.Button {
+	t.Helper()
+	var found *widget.Button
+	walk(window.window.Content(), func(object fyne.CanvasObject) {
+		if button, ok := object.(*widget.Button); ok && button.Text == text {
+			found = button
+		}
+	})
+	if found == nil {
+		t.Fatalf("no visible button %q in:\n%s", text, visibleText(window))
+	}
+	return found
+}
+
+func assertShows(t *testing.T, window *Window, wanted ...string) {
+	t.Helper()
+	text := visibleText(window)
+	for _, want := range wanted {
+		if !strings.Contains(text, want) {
+			t.Errorf("window does not show %q:\n%s", want, text)
+		}
+	}
+}
+
+func assertHides(t *testing.T, window *Window, unwanted ...string) {
+	t.Helper()
+	text := visibleText(window)
+	for _, not := range unwanted {
+		if strings.Contains(text, not) {
+			t.Errorf("window should not show %q:\n%s", not, text)
+		}
+	}
+}
+
+func TestWindowShowsTheInventory(t *testing.T) {
+	fake := &fakeServices{env: readyEnvironment(), instances: []lima.Instance{
+		sampleInstance("web", lima.StateRunning), sampleInstance("db", lima.StateStopped),
+	}}
+
+	window := openWindow(t, fake)
+
+	if got := window.window.Title(); got != "Lima Desktop" {
+		t.Errorf("title = %q", got)
+	}
+	if size := window.window.Canvas().Size(); size != fyne.NewSize(1024, 640) {
+		t.Errorf("size = %v, want 1024x640", size)
+	}
+	assertShows(t, window,
+		"Lima v2.3.0 · linux/x86_64 · /home/user/.lima",
+		"web", "Running", "db", "Stopped",
+		"qemu · x86_64", "4 CPU · 8.0 GiB memory · 64.0 GiB disk",
+		"Select an instance to see its details")
+	assertHides(t, window, "Outdated", "No Lima instances found")
+	if text := visibleText(window); strings.Index(text, "db") > strings.Index(text, "web") {
+		t.Errorf("instances are not sorted by name:\n%s", text)
+	}
+	var split bool
+	walk(window.window.Content(), func(object fyne.CanvasObject) {
+		if _, ok := object.(*container.Split); ok {
+			split = true
+		}
+	})
+	if !split {
+		t.Error("the list and the details are not in a resizable split")
+	}
+}
+
+func TestWindowShowsTheDetailsOfTheSelection(t *testing.T) {
+	incomplete := lima.Instance{Name: "bare", State: lima.StateStopped, Resources: lima.Resources{CPUs: pointer(0)}}
+	fake := &fakeServices{env: readyEnvironment(), instances: []lima.Instance{
+		incomplete, sampleInstance("web", lima.StateRunning),
+	}}
+	window := openWindow(t, fake)
+
+	window.listing.widget.Select(1)
+	assertShows(t, window, "Allocated CPUs", "Allocated memory", "Allocated disk", "/home/user/.lima/web")
+	assertHides(t, window, "Select an instance to see its details")
+
+	window.listing.widget.Select(0)
+	// Unavailable values are never shown as zero, and a real zero is shown.
+	assertShows(t, window, "Not available")
+	if got := window.details.value("Allocated CPUs"); got != "0" {
+		t.Errorf("CPUs = %q, want the reported zero", got)
+	}
+	if got := window.details.value("Allocated memory"); got != "Not available" {
+		t.Errorf("memory = %q", got)
+	}
+	if got := window.details.value("Directory"); got != "Not available" {
+		t.Errorf("directory = %q", got)
+	}
+}
+
+func TestWindowKeepsTheSelectionByName(t *testing.T) {
+	fake := &fakeServices{env: readyEnvironment(), instances: []lima.Instance{
+		sampleInstance("web", lima.StateStopped),
+	}}
+	window := openWindow(t, fake)
+	window.listing.widget.Select(0)
+
+	// A new instance sorted first moves the selected one to another row.
+	fake.instances = []lima.Instance{sampleInstance("api", lima.StateStopped), sampleInstance("web", lima.StateRunning)}
+	test.Tap(findButton(t, window, "Refresh"))
+
+	if got := window.details.value("Name"); got != "web" || window.details.value("Status") != "Running" {
+		t.Errorf("details show %q %q, want the updated web", got, window.details.value("Status"))
+	}
+
+	fake.instances = []lima.Instance{sampleInstance("api", lima.StateStopped)}
+	test.Tap(findButton(t, window, "Refresh"))
+
+	assertShows(t, window, "Select an instance to see its details")
+}
+
+func TestWindowSelectsWithTheKeyboard(t *testing.T) {
+	fake := &fakeServices{env: readyEnvironment(), instances: []lima.Instance{
+		sampleInstance("a", lima.StateStopped), sampleInstance("b", lima.StateStopped),
+	}}
+	window := openWindow(t, fake)
+	window.window.Canvas().Focus(window.listing.widget)
+
+	for _, step := range []struct {
+		key  fyne.KeyName
+		want string
+	}{{fyne.KeyDown, "a"}, {fyne.KeyDown, "b"}, {fyne.KeyDown, "b"}, {fyne.KeyUp, "a"}} {
+		window.listing.widget.TypedKey(&fyne.KeyEvent{Name: step.key})
+
+		if got := window.details.value("Name"); got != step.want {
+			t.Errorf("after %s the selection is %q, want %q", step.key, got, step.want)
+		}
+	}
+}
+
+func TestWindowRefreshShortcut(t *testing.T) {
+	fake := &fakeServices{env: readyEnvironment()}
+	window := openWindow(t, fake)
+
+	window.refreshShortcut(nil)
+
+	if fake.listings != 2 || fake.discoveries != 1 {
+		t.Errorf("listings = %d, discoveries = %d", fake.listings, fake.discoveries)
+	}
+}
+
+func TestWindowShowsAnEmptyInventory(t *testing.T) {
+	window := openWindow(t, &fakeServices{env: readyEnvironment()})
+
+	assertShows(t, window, "No Lima instances found", "limactl start", "Copy", "Lima documentation")
+	assertHides(t, window, "Outdated", "Try again")
+}
+
+func TestWindowShowsAListingFailureWithoutData(t *testing.T) {
+	fake := &fakeServices{env: readyEnvironment(), err: &lima.Error{
+		Context: "list instances", Cause: "limactl did not answer in time", SuggestedAction: "Try again",
+	}}
+	window := openWindow(t, fake)
+
+	assertShows(t, window, "Could not list instances: limactl did not answer in time. Try again.")
+	assertHides(t, window, "No Lima instances found")
+
+	fake.err, fake.instances = nil, []lima.Instance{sampleInstance("web", lima.StateRunning)}
+	test.Tap(findButton(t, window, "Try again"))
+
+	assertShows(t, window, "web")
+	assertHides(t, window, "Could not list instances")
+}
+
+func TestWindowMarksTheInventoryOutdated(t *testing.T) {
+	fake := &fakeServices{env: readyEnvironment(), instances: []lima.Instance{sampleInstance("web", lima.StateRunning)}}
+	window := openWindow(t, fake)
+
+	fake.err = errors.New("unexpected")
+	test.Tap(findButton(t, window, "Refresh"))
+
+	assertShows(t, window, "Outdated", "Could not list instances: unexpected.", "web", "Try again")
+}
+
+func TestWindowShowsTheGuidedSetup(t *testing.T) {
+	env := environment.Environment{
+		HostOS: "linux", HostArch: "x86_64", Readiness: environment.LimaMissing,
+		Prerequisites: []environment.Prerequisite{
+			{
+				Name: environment.LimaName, Required: true, Status: environment.Missing,
+				Problem: "Lima is not installed: limactl was not found",
+				Guidance: &environment.Guidance{
+					Summary: "Install Lima using one of the official methods.", Commands: []string{"brew install lima"},
+					DocumentationURL: "https://lima-vm.io/docs/installation/",
+				},
+			},
+			{
+				Name: environment.QEMUName, Required: true, Status: environment.Missing, Problem: "QEMU is not installed",
+				Guidance: &environment.Guidance{
+					Summary: "Install QEMU.", Commands: []string{"apt-get install qemu-system"}, RequiresAdmin: true,
+					DocumentationURL: "https://www.qemu.org/download/",
+				},
+			},
+		},
+	}
+	fake := &fakeServices{env: env}
+	window := openWindow(t, fake)
+
+	assertShows(t, window,
+		"Lima is not available · linux/x86_64",
+		"Lima is not installed: limactl was not found", "brew install lima",
+		"QEMU is not installed", "apt-get install qemu-system",
+		"Run in a terminal. Requires administrator privileges.", "Official documentation")
+	if count := strings.Count(visibleText(window), "Requires administrator"); count != 1 {
+		t.Errorf("administrator label shown %d times, want only for QEMU", count)
+	}
+	if fake.listings != 0 {
+		t.Errorf("listings = %d, want none while Lima is not ready", fake.listings)
+	}
+
+	// After the user installs Lima, checking again shows the inventory.
+	fake.env = readyEnvironment()
+	test.Tap(findButton(t, window, "Check again"))
+
+	assertShows(t, window, "No Lima instances found")
+	if fake.discoveries != 2 || fake.listings != 1 {
+		t.Errorf("discoveries = %d, listings = %d", fake.discoveries, fake.listings)
+	}
+}
+
+func TestWindowShowsAnIncompatibleLima(t *testing.T) {
+	env := environment.Environment{
+		HostOS: "linux", HostArch: "x86_64", LimaVersion: "v1.2.3", Readiness: environment.LimaIncompatible,
+		Prerequisites: []environment.Prerequisite{{
+			Name: environment.LimaName, Required: true, Status: environment.Incompatible,
+			Problem:  "Lima v1.2.3 is installed, but 2.0.0 or later is required",
+			Guidance: &environment.Guidance{Summary: "Upgrade Lima.", DocumentationURL: "https://lima-vm.io/docs/installation/"},
+		}},
+	}
+	window := openWindow(t, &fakeServices{env: env})
+
+	assertShows(t, window, "Lima is not ready", "2.0.0 or later is required", "Upgrade Lima.", "Check again")
+}
+
+func TestWindowShowsProgressWhileWorking(t *testing.T) {
+	var held []func()
+	fake := &fakeServices{env: readyEnvironment(), held: &held}
+	window := openWindow(t, fake)
+
+	assertShows(t, window, "Checking Lima environment…")
+	if button := findButton(t, window, "Refresh"); !button.Disabled() {
+		t.Error("Refresh is enabled while checking")
+	}
+	// A second request while busy is ignored.
+	window.refreshShortcut(nil)
+	if len(held) != 1 {
+		t.Fatalf("pending work = %d, want 1", len(held))
+	}
+
+	held[0]()
+	assertShows(t, window, "Loading instances…")
+	held[1]()
+	assertShows(t, window, "No Lima instances found")
+}
+
+func TestWindowShowsWarnings(t *testing.T) {
+	env := readyEnvironment()
+	env.Prerequisites = []environment.Prerequisite{{
+		Name: environment.QEMUName, Status: environment.BelowRecommended,
+		Problem: "QEMU 5.2 is older than the recommended version 6.2.0",
+	}}
+	fake := &fakeServices{env: env}
+	app := test.NewTempApp(t)
+	services := fake.services()
+	services.Warnings = []string{"Log file unavailable"}
+	window := newWindow(app, services, dispatcher{
+		background: func(work func()) { work() }, onUI: func(update func()) { update() },
+	})
+	t.Cleanup(window.Close)
+	window.Start()
+
+	assertShows(t, window, "QEMU 5.2 is older than the recommended version 6.2.0", "Log file unavailable")
+}
+
+func TestStatusIconsDifferInShape(t *testing.T) {
+	test.NewTempApp(t)
+	var shapes []string
+	for _, state := range []lima.State{lima.StateRunning, lima.StateStopped, lima.StateBroken} {
+		shapes = append(shapes, statusIcon(state).Name())
+	}
+
+	slices.Sort(shapes)
+	if len(slices.Compact(shapes)) != 3 {
+		t.Errorf("icons = %v, want a different shape for each state", shapes)
+	}
+}
+
+func TestNewWindowRunsInTheBackground(t *testing.T) {
+	app := test.NewTempApp(t)
+	fake := &fakeServices{env: readyEnvironment()}
+
+	window := NewWindow(app, fake.services())
+	window.Start()
+	// Close waits for the background work to finish.
+	window.Close()
+
+	if fake.discoveries != 1 {
+		t.Errorf("discoveries = %d", fake.discoveries)
+	}
+}

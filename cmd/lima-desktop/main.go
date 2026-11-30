@@ -9,6 +9,8 @@ import (
 	"fyne.io/fyne/v2/app"
 
 	"lima-desktop/internal/applog"
+	"lima-desktop/internal/environment"
+	"lima-desktop/internal/inventory"
 	"lima-desktop/internal/lima"
 	"lima-desktop/internal/platform"
 	"lima-desktop/internal/ui"
@@ -35,14 +37,25 @@ func main() {
 	if logDirErr != nil {
 		log.Logger.Warn("log directory unknown", "error", logDirErr)
 	}
-
-	log.Logger.Info("application started")
-	if path, err := lima.Locate(); err != nil {
-		log.Logger.Warn("limactl not available", "error", err)
-	} else {
-		log.Logger.Info("limactl found", "path", path)
+	var warnings []string
+	if problem := log.Problem(); problem != nil {
+		warnings = append(warnings, "Log file unavailable: "+redactor.Redact(problem.Error()))
 	}
 
-	ui.NewMainWindow(app.New()).ShowAndRun()
+	log.Logger.Info("application started")
+	window := ui.NewWindow(app.New(), ui.Services{
+		Discover: environment.NewDiscoverer(redactor).Discover,
+		NewLister: func(env environment.Environment) inventory.ListFunc {
+			return lima.Client{
+				Runner:   lima.ExecRunner{Path: env.LimactlPath},
+				Redactor: lima.NewRedactor(home, env.LimaHome),
+			}.List
+		},
+		Warnings: warnings,
+		Logger:   log.Logger,
+	})
+	window.Start()
+	window.ShowAndRun()
+	window.Close()
 	log.Logger.Info("application closed")
 }
