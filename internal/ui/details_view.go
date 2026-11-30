@@ -18,6 +18,8 @@ var detailFields = []struct {
 }{
 	{"Name", func(i lima.Instance) string { return i.Name }},
 	{"Status", func(i lima.Instance) string { return string(i.State) }},
+	// The caller replaces OS with the name reported by the guest, when known.
+	{"Guest OS", func(i lima.Instance) string { return orNotAvailable(i.OS) }},
 	{"Allocated CPUs", func(i lima.Instance) string { return FormatCPUs(i.Resources.CPUs) }},
 	{"Allocated memory", func(i lima.Instance) string { return FormatGiB(i.Resources.Memory) }},
 	{"Allocated disk", func(i lima.Instance) string { return FormatGiB(i.Resources.Disk) }},

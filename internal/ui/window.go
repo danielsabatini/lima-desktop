@@ -57,10 +57,13 @@ type Window struct {
 	busy bool
 	// polled is the lister used by the polling, which runs on its own goroutine;
 	// it is nil while Lima is not ready.
-	polled  atomic.Pointer[inventory.ListFunc]
+	polled  atomic.Pointer[lister]
 	polling bool
 	// listings keeps the polling and the manual listing from overlapping.
 	listings *sync.Mutex
+	guests   *inventory.Guests
+	// asking prevents two rounds of questions to the guests at the same time.
+	asking atomic.Bool
 
 	bar       *environmentBar
 	loading   *loadingView
@@ -75,6 +78,13 @@ type Window struct {
 	details   *detailsView
 	actions   *actionsPanel
 	feedback  *feedbackPanel
+}
+
+// lister is what the background work needs from a ready environment.
+type lister struct {
+	list        inventory.ListFunc
+	guest       inventory.GuestFunc
+	limaVersion string
 }
 
 // NewWindow creates the main window. Call Start to begin, and Close after the
@@ -99,6 +109,7 @@ func newWindow(app fyne.App, services Services, dispatch dispatcher) *Window {
 		store:    inventory.NewStore(dispatch.now),
 		openURL:  app.OpenURL,
 		listings: &sync.Mutex{},
+		guests:   inventory.NewGuests(dispatch.now),
 		loading:  newLoadingView(),
 		empty:    newEmptyView(),
 	}
@@ -184,6 +195,7 @@ func (w *Window) refresh() {
 		return func() {
 			w.setBusy(false)
 			w.showInventory()
+			w.askGuests()
 		}
 	})
 }
@@ -200,14 +212,19 @@ func (w *Window) discover() {
 	}
 
 	discover, newLister, newActions := w.services.Discover, w.services.NewLister, w.services.NewActions
+	newGuestOS := w.services.NewGuestOS
 	w.run(func(ctx context.Context) func() {
 		env := discover(ctx)
 		var list inventory.ListFunc
 		var act inventory.RunFunc
+		var guest inventory.GuestFunc
 		if env.Readiness == environment.Ready {
 			list, act = newLister(env), newActions(env)
+			if newGuestOS != nil {
+				guest = newGuestOS(env)
+			}
 		}
-		return func() { w.showEnvironment(env, list, act) }
+		return func() { w.showEnvironment(env, list, act, guest) }
 	})
 }
 
@@ -223,7 +240,9 @@ func (w *Window) run(work func(context.Context) (update func())) {
 	})
 }
 
-func (w *Window) showEnvironment(env environment.Environment, list inventory.ListFunc, act inventory.RunFunc) {
+func (w *Window) showEnvironment(
+	env environment.Environment, list inventory.ListFunc, act inventory.RunFunc, guest inventory.GuestFunc,
+) {
 	w.env, w.list, w.act = env, list, act
 	w.logger.Info("environment discovered", "readiness", string(env.Readiness), "lima", env.LimaVersion)
 	w.setBusy(false)
@@ -234,7 +253,7 @@ func (w *Window) showEnvironment(env environment.Environment, list inventory.Lis
 		w.showView(w.setup.content)
 		return
 	}
-	w.polled.Store(&list)
+	w.polled.Store(&lister{list: list, guest: guest, limaVersion: env.LimaVersion})
 	w.showView(w.loading.content)
 	w.refresh()
 	if !w.polling {
@@ -246,13 +265,13 @@ func (w *Window) showEnvironment(env environment.Environment, list inventory.Lis
 // pollCycle lists the instances once, away from the interface goroutine, so that
 // changes made outside the application appear on their own (FR-044).
 func (w *Window) pollCycle(ctx context.Context) {
-	list := w.polled.Load()
+	backend := w.polled.Load()
 	// A listing already running makes this cycle unnecessary.
-	if list == nil || !w.listings.TryLock() {
+	if backend == nil || !w.listings.TryLock() {
 		return
 	}
 	failed := w.store.Snapshot().Err != nil
-	inventory.Refresh(ctx, w.store, *list)
+	inventory.Refresh(ctx, w.store, backend.list)
 	w.listings.Unlock()
 
 	// A failure is logged once, not at every cycle.
@@ -264,9 +283,53 @@ func (w *Window) pollCycle(ctx context.Context) {
 			// While Lima is being checked, another view is on screen.
 			if w.ready.Visible() {
 				w.render()
+				w.askGuests()
 			}
 		})
 	}
+}
+
+// askGuests asks, away from the interface goroutine, the running guests that are
+// not yet known for their system. Listings are never delayed by it.
+func (w *Window) askGuests() {
+	backend := w.polled.Load()
+	if backend == nil || backend.guest == nil || !w.asking.CompareAndSwap(false, true) {
+		return
+	}
+	snapshot := w.store.Snapshot()
+	var targets []string
+	if snapshot.Err == nil {
+		targets = w.guests.Targets(snapshot.Instances, backend.limaVersion, w.tracker.Active)
+	}
+	if len(targets) == 0 {
+		w.asking.Store(false)
+		return
+	}
+
+	w.run(func(ctx context.Context) func() {
+		defer w.asking.Store(false)
+		for _, name := range targets {
+			system, err := backend.guest(ctx, name)
+			if err != nil {
+				w.logger.Debug("guest system unavailable", "instance", name, "error", err)
+			}
+			w.guests.Record(name, system, err)
+		}
+		return func() {
+			if w.ready.Visible() {
+				w.render()
+			}
+		}
+	})
+}
+
+// system is the guest operating system to show: what the guest reported, or the
+// type known by Lima.
+func (w *Window) system(instance lima.Instance) string {
+	if name := w.guests.Name(instance.Name); name != "" && instance.State == lima.StateRunning {
+		return name
+	}
+	return instance.OS
 }
 
 // showInventory displays what the store holds.
@@ -281,6 +344,10 @@ func (w *Window) showInventory() {
 // render updates the instances and operations without changing the current view.
 func (w *Window) render() {
 	snapshot := w.store.Snapshot()
+	// A failed listing proves nothing about the instances.
+	if snapshot.Err == nil {
+		w.guests.Observe(snapshot.Instances)
+	}
 	w.bar.showOperations(w.tracker.ActiveCount())
 
 	w.listing.show(snapshot.Instances)
@@ -299,12 +366,15 @@ func (w *Window) render() {
 
 // showSelection fills the details panel; instance is nil without a selection.
 func (w *Window) showSelection(instance *lima.Instance) {
-	w.details.show(instance)
 	if instance == nil {
+		w.details.show(nil)
 		w.actions.show(nil, nil)
 		w.feedback.show(nil, inventory.Operation{}, false, w.dispatch.now())
 		return
 	}
+	shown := *instance
+	shown.OS = w.system(*instance)
+	w.details.show(&shown)
 	w.actions.show(instance, func(action lima.Action) inventory.Availability {
 		return w.check(*instance, action)
 	})
@@ -318,7 +388,7 @@ func (w *Window) check(instance lima.Instance, action lima.Action) inventory.Ava
 }
 
 func (w *Window) rowState(instance lima.Instance) rowState {
-	state := rowState{allowed: map[lima.Action]bool{}}
+	state := rowState{allowed: map[lima.Action]bool{}, system: w.system(instance)}
 	for _, action := range lifecycleActions {
 		state.allowed[action] = w.check(instance, action).Allowed
 	}
@@ -351,6 +421,8 @@ func (w *Window) perform(action lima.Action, name string) {
 		return
 	}
 	w.logger.Info("operation requested", "action", string(action), "instance", name)
+	// The operation may change the system that runs in the instance.
+	w.guests.Forget(name)
 	w.render()
 	w.scheduleTick()
 	ctx := w.ctx

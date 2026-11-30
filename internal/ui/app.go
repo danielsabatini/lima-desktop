@@ -20,6 +20,8 @@ type Services struct {
 	NewLister func(environment.Environment) inventory.ListFunc
 	// NewActions returns how to act on the instances of a ready environment.
 	NewActions func(environment.Environment) inventory.RunFunc
+	// NewGuestOS returns how to ask a guest for its system.
+	NewGuestOS func(environment.Environment) inventory.GuestFunc
 	// LogFile is the path of the log, or "" if it is unavailable.
 	LogFile string
 	// Warnings describes application features that are not working.

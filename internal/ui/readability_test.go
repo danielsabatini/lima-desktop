@@ -114,3 +114,15 @@ func TestTroubleshootFitsTheSmallestWindow(t *testing.T) {
 		t.Errorf("the Close button ends at %v, below the window", bottom)
 	}
 }
+
+// A compact row lets more instances be seen at once.
+func TestInstanceRowIsCompact(t *testing.T) {
+	test.NewTempApp(t)
+	line := widget.NewLabel("x").MinSize().Height
+
+	got := newInstanceRow().MinSize().Height
+
+	if got >= 3*line {
+		t.Errorf("row height = %v, want less than three spaced lines of %v", got, line)
+	}
+}

@@ -6,6 +6,7 @@ import (
 
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/container"
+	"fyne.io/fyne/v2/layout"
 	"fyne.io/fyne/v2/theme"
 	"fyne.io/fyne/v2/widget"
 
@@ -108,6 +109,8 @@ type rowState struct {
 	// progress describes an active operation, or is empty.
 	progress string
 	allowed  map[lima.Action]bool
+	// system is the guest operating system to show.
+	system string
 }
 
 // instanceRow is one line of the list.
@@ -145,13 +148,15 @@ func newInstanceRow() *instanceRow {
 
 // CreateRenderer builds the visual content of the row.
 func (r *instanceRow) CreateRenderer() fyne.WidgetRenderer {
-	title := container.NewBorder(nil, nil, nil, container.NewHBox(r.alert, r.status), r.name)
 	buttons := container.NewHBox()
 	for _, button := range r.actions {
 		buttons.Add(button)
 	}
-	machine := container.NewBorder(nil, nil, nil, buttons, r.machine)
-	text := container.NewVBox(title, machine, r.resources)
+	end := container.NewHBox(r.alert, r.status, buttons)
+	title := container.NewBorder(nil, nil, nil, end, r.name)
+	// Each label has its own padding, so the lines overlap it to stay close.
+	text := container.New(layout.NewCustomPaddedVBoxLayout(-theme.InnerPadding()),
+		title, r.machine, r.resources)
 	content := container.NewBorder(nil, nil, container.NewCenter(r.icon), nil, text)
 	// The padding keeps the buttons away from the divider.
 	return widget.NewSimpleRenderer(container.NewPadded(content))
@@ -163,7 +168,7 @@ func (r *instanceRow) show(
 	r.icon.SetResource(statusIcon(instance.State))
 	r.status.SetText(string(instance.State))
 	r.name.SetText(instance.Name)
-	r.machine.SetText(describeMachine(instance))
+	r.machine.SetText(describeMachine(state.system, instance))
 	resources := describeResources(instance.Resources)
 	if state.progress != "" {
 		resources = state.progress
@@ -192,9 +197,14 @@ func offeredInRow(action lima.Action, state lima.State) bool {
 	return state == lima.StateRunning
 }
 
+// fieldSeparator divides the values written on one line of a row.
+const fieldSeparator = " | "
+
 // describeMachine and describeResources name what is not available.
-func describeMachine(instance lima.Instance) string {
-	return orNotAvailable(instance.VMType) + " · " + orNotAvailable(instance.Arch)
+func describeMachine(system string, instance lima.Instance) string {
+	return strings.Join([]string{
+		orNotAvailable(system), orNotAvailable(instance.VMType), orNotAvailable(instance.Arch),
+	}, fieldSeparator)
 }
 
 func describeResources(resources lima.Resources) string {
@@ -202,7 +212,7 @@ func describeResources(resources lima.Resources) string {
 		FormatCPUs(resources.CPUs) + " CPU",
 		FormatGiB(resources.Memory) + " memory",
 		FormatGiB(resources.Disk) + " disk",
-	}, " · ")
+	}, fieldSeparator)
 }
 
 func orNotAvailable(value string) string {

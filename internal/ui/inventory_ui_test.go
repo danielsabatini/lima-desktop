@@ -35,6 +35,10 @@ type fakeServices struct {
 	diagnostic     lima.Diagnostic
 	ran            []string
 	logFile        string
+	// guests answers the questions to the guest systems.
+	guests       map[string]string
+	guestErr     error
+	guestQueries []string
 	// clock is the time seen by the window, and pendingTick its next refresh.
 	clock       time.Time
 	pendingTick func()
@@ -66,25 +70,37 @@ func (f *fakeServices) services() Services {
 				return slices.Clone(f.instances), f.err
 			}
 		},
-		NewActions: func(environment.Environment) inventory.RunFunc {
-			return func(_ context.Context, action lima.Action, name string) (lima.Diagnostic, error) {
-				f.ran = append(f.ran, string(action)+" "+name)
-				if f.runErr != nil {
-					return f.diagnostic, f.runErr
-				}
-				for i := range f.instances {
-					if f.instances[i].Name == name {
-						f.instances[i].State = lima.StateRunning
-						if action == lima.ActionStop {
-							f.instances[i].State = lima.StateStopped
-						}
-					}
-				}
-				return f.diagnostic, nil
-			}
-		},
-		LogFile: f.logFile,
+		NewActions: func(environment.Environment) inventory.RunFunc { return f.act },
+		NewGuestOS: func(environment.Environment) inventory.GuestFunc { return f.askGuest },
+		LogFile:    f.logFile,
 	}
+}
+
+// act simulates the effect of a command on the instances.
+func (f *fakeServices) act(_ context.Context, action lima.Action, name string) (lima.Diagnostic, error) {
+	f.ran = append(f.ran, string(action)+" "+name)
+	if f.runErr != nil {
+		return f.diagnostic, f.runErr
+	}
+	state := lima.StateRunning
+	if action == lima.ActionStop {
+		state = lima.StateStopped
+	}
+	for i := range f.instances {
+		if f.instances[i].Name == name {
+			f.instances[i].State = state
+		}
+	}
+	return f.diagnostic, nil
+}
+
+// askGuest answers as the guest of an instance.
+func (f *fakeServices) askGuest(_ context.Context, name string) (string, error) {
+	f.guestQueries = append(f.guestQueries, name)
+	if f.guestErr != nil {
+		return "", f.guestErr
+	}
+	return f.guests[name], nil
 }
 
 // dispatcher runs everything on the test goroutine, unless the test holds it.
@@ -125,7 +141,7 @@ func pointer[T any](value T) *T { return &value }
 
 func sampleInstance(name string, state lima.State) lima.Instance {
 	return lima.Instance{
-		Name: name, State: state, Dir: "/home/user/.lima/" + name, VMType: "qemu", Arch: "x86_64",
+		Name: name, State: state, Dir: "/home/user/.lima/" + name, VMType: "qemu", Arch: "x86_64", OS: "Linux",
 		Resources: lima.Resources{
 			CPUs: pointer(4), Memory: pointer(int64(8 << 30)), Disk: pointer(int64(64 << 30)),
 		},
@@ -240,7 +256,7 @@ func TestWindowShowsTheInventory(t *testing.T) {
 	assertShows(t, window,
 		"Lima v2.3.0 · linux/x86_64 · /home/user/.lima",
 		"web", "Running", "db", "Stopped",
-		"qemu · x86_64", "4 CPU · 8.0 GiB memory · 64.0 GiB disk",
+		"Linux | qemu | x86_64", "4 CPU | 8.0 GiB memory | 64.0 GiB disk",
 		"Select an instance to see its details")
 	assertHides(t, window, "Outdated", "No Lima instances found")
 	if text := visibleText(window); strings.Index(text, "db") > strings.Index(text, "web") {

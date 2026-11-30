@@ -57,6 +57,9 @@ func main() {
 		NewActions: func(env environment.Environment) inventory.RunFunc {
 			return client(env).Do
 		},
+		NewGuestOS: func(env environment.Environment) inventory.GuestFunc {
+			return client(env).GuestOS
+		},
 		LogFile:  log.Path,
 		Warnings: warnings,
 		Logger:   log.Logger,
