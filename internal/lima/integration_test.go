@@ -1,0 +1,202 @@
+//go:build integration
+
+package lima
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+)
+
+// These tests run a real limactl against a temporary LIMA_HOME, so they never
+// touch the instances of the user. "make test-integration" runs them once for
+// the oldest and once for the newest supported Lima release.
+
+// integrationVersionEnv names the Lima release under test. It is required, so
+// that these tests never pick up a limactl by accident.
+const integrationVersionEnv = "LIMA_DESKTOP_IT_VERSION"
+
+// integrationRunner prepares an isolated Lima and returns a runner for it.
+func integrationRunner(t *testing.T) (ExecRunner, string) {
+	t.Helper()
+	version := os.Getenv(integrationVersionEnv)
+	if version == "" {
+		t.Skipf("%s is not set; run make test-integration", integrationVersionEnv)
+	}
+
+	// Lima limits the length of LIMA_HOME because of its socket paths, and the
+	// directories of t.TempDir can be too long.
+	home, err := os.MkdirTemp("", "lima-it")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if err := os.RemoveAll(home); err != nil {
+			t.Error(err)
+		}
+	})
+	t.Setenv("LIMA_HOME", home)
+
+	path, err := Locate()
+	if err != nil {
+		t.Fatalf("Locate() error = %v", err)
+	}
+	return ExecRunner{Path: path}, version
+}
+
+func run(t *testing.T, runner ExecRunner, args ...string) (Result, error) {
+	t.Helper()
+	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+	defer cancel()
+	return runner.Run(ctx, Command{Args: args})
+}
+
+func mustRun(t *testing.T, runner ExecRunner, args ...string) Result {
+	t.Helper()
+	result, err := run(t, runner, args...)
+	if err != nil {
+		t.Fatalf("limactl %v: %v\n%s", args, err, result.Stderr)
+	}
+	return result
+}
+
+// createInstance creates a stopped instance from an empty local image, so that
+// nothing is downloaded. It cannot be started.
+func createInstance(t *testing.T, runner ExecRunner, name string) {
+	t.Helper()
+	dir := t.TempDir()
+	image := filepath.Join(dir, "image.raw")
+	if err := os.WriteFile(image, make([]byte, 1<<20), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	template := filepath.Join(dir, "template.yaml")
+	content := fmt.Sprintf(`minimumLimaVersion: %q
+vmType: qemu
+cpus: 1
+memory: 512MiB
+disk: 1GiB
+images:
+- location: %q
+mounts: []
+containerd:
+  system: false
+  user: false
+`, MinimumVersion, image)
+	if err := os.WriteFile(template, []byte(content), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	mustRun(t, runner, "create", "--name="+name, template)
+}
+
+// listInstances decodes the output of "list --json", one object per line.
+func listInstances(t *testing.T, runner ExecRunner) []map[string]any {
+	t.Helper()
+	var instances []map[string]any
+	for line := range strings.Lines(string(mustRun(t, runner, "list", "--json").Stdout)) {
+		if strings.TrimSpace(line) == "" {
+			continue
+		}
+		var instance map[string]any
+		if err := json.Unmarshal([]byte(line), &instance); err != nil {
+			t.Fatalf("invalid line in list output: %v", err)
+		}
+		instances = append(instances, instance)
+	}
+	return instances
+}
+
+func TestIntegrationInfo(t *testing.T) {
+	runner, version := integrationRunner(t)
+
+	var info map[string]any
+	if err := json.Unmarshal(mustRun(t, runner, "info").Stdout, &info); err != nil {
+		t.Fatalf("invalid info output: %v", err)
+	}
+
+	if got := info["version"]; got != "v"+version {
+		t.Errorf("version = %v, want v%s", got, version)
+	}
+	if got := info["limaHome"]; got != os.Getenv("LIMA_HOME") {
+		t.Errorf("limaHome = %v, want the temporary directory", got)
+	}
+	for _, field := range []string{"vmTypes", "hostOS", "hostArch"} {
+		if _, ok := info[field]; !ok {
+			t.Errorf("info has no field %q", field)
+		}
+	}
+}
+
+func TestIntegrationListWithoutInstances(t *testing.T) {
+	runner, _ := integrationRunner(t)
+
+	if got := listInstances(t, runner); len(got) != 0 {
+		t.Errorf("instances = %d, want none", len(got))
+	}
+}
+
+// TestIntegrationInstance checks the fields and the rules the application
+// relies on, as documented in contracts/limactl.md.
+func TestIntegrationInstance(t *testing.T) {
+	runner, _ := integrationRunner(t)
+	const name = "contract"
+	createInstance(t, runner, name)
+
+	instances := listInstances(t, runner)
+	if len(instances) != 1 {
+		t.Fatalf("instances = %d, want 1", len(instances))
+	}
+	instance := instances[0]
+	for field, want := range map[string]any{
+		"name":      name,
+		"status":    "Stopped",
+		"vmType":    "qemu",
+		"cpus":      float64(1),
+		"memory":    float64(512 << 20),
+		"disk":      float64(1 << 30),
+		"protected": false,
+	} {
+		if got := instance[field]; got != want {
+			t.Errorf("%s = %v, want %v", field, got, want)
+		}
+	}
+	for _, field := range []string{"dir", "arch"} {
+		if value, _ := instance[field].(string); value == "" {
+			t.Errorf("list has no field %q", field)
+		}
+	}
+	config, _ := instance["config"].(map[string]any)
+	if got := config["minimumLimaVersion"]; got != MinimumVersion {
+		t.Errorf("config.minimumLimaVersion = %v, want %s", got, MinimumVersion)
+	}
+
+	var exitErr *ExitError
+	if _, err := run(t, runner, "stop", "--", name); !errors.As(err, &exitErr) {
+		t.Errorf("stop of a stopped instance: error = %v, want a failure", err)
+	}
+
+	mustRun(t, runner, "protect", "--", name)
+	if got := listInstances(t, runner)[0]["protected"]; got != true {
+		t.Errorf("protected = %v after protect", got)
+	}
+	result, err := run(t, runner, "delete", "--", name)
+	if !errors.As(err, &exitErr) {
+		t.Fatalf("delete of a protected instance: error = %v, want a failure", err)
+	}
+	// Releases quote names differently, so only the stable part is compared.
+	messages := strings.Join(StderrMessages(result.Stderr), "\n")
+	if !strings.Contains(messages, "instance is protected to prohibit accidental removal") {
+		t.Errorf("messages = %q, want the protection refusal", messages)
+	}
+
+	mustRun(t, runner, "unprotect", "--", name)
+	mustRun(t, runner, "delete", "--", name)
+	if got := listInstances(t, runner); len(got) != 0 {
+		t.Errorf("instances = %d after delete, want none", len(got))
+	}
+}
