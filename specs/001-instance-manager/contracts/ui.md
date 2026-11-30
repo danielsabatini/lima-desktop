@@ -69,6 +69,9 @@ Instância com `errors` não vazio mostra também o ícone de alerta ao lado do 
 - Sem instância selecionada: "Select an instance to see its details".
 - Campo "Guest OS": a distribuição informada pelo convidado quando conhecida; senão, o tipo
   reportado pelo Lima (FR-059, FR-060).
+- Campo "Deletion protection": "Protected" ou "Not protected" (FR-034).
+- Mensagem e erros reportados pelo Lima, com redação, aparecem abaixo dos campos sob "Lima reports
+  a problem:".
 - Ordem, de cima para baixo: progresso ou resultado da operação (visível sem rolagem), campos da
   instância e ações. Um motivo de indisponibilidade comum a ações consecutivas aparece uma vez.
 - **Requested vs observed** (identidade, R20): durante uma operação, o painel exibe lado a lado
@@ -167,6 +170,8 @@ privileges." (R16).
 
 ## Notifications
 
+- Exclusão confirmada pelo Lima: faixa abaixo da barra de ambiente com "Instance <name> was
+  deleted" e o botão "Dismiss"; a seleção é limpa e o foco vai para a lista (FR-040).
 - A instância selecionada foi excluída externamente: aviso "Instance <name> no longer exists" e
   seleção limpa (FR-045).
 - Segunda abertura da aplicação: faixa no topo da janela com "Lima Desktop is already running",

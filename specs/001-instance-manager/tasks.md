@@ -172,16 +172,16 @@ do código (`*_test.go`), conforme a convenção do Go; fixtures em `internal/li
 
 ### Tests for User Story 3
 
-- [ ] T073 [P] [US3] Acrescentar à tabela de disponibilidade os casos de Delete (`Stopped`, `Running`, `Broken`, protegida) em `internal/inventory/availability_test.go` para `data-model.md` `Instance.Protected`
-- [ ] T074 [P] [US3] Escrever testes de contrato dos argumentos de `delete` e da recusa por proteção em `internal/lima/actions_delete_test.go` (contracts/limactl.md, Known Behaviors; spec FR-024, FR-031, FR-034, FR-046)
-- [ ] T075 [P] [US3] Escrever testes do diálogo de exclusão (igualdade exata, maiúsculas, espaços, Enter no campo não confirma, cancelar preserva) em `internal/ui/delete_dialog_test.go` (spec FR-032, FR-033)
+- [X] T073 [P] [US3] Acrescentar à tabela de disponibilidade os casos de Delete (`Stopped`, `Running`, `Broken`, protegida) em `internal/inventory/availability_test.go` para `data-model.md` `Instance.Protected`
+- [X] T074 [P] [US3] Escrever testes de contrato dos argumentos de `delete` e da recusa por proteção em `internal/lima/actions_delete_test.go` (contracts/limactl.md, Known Behaviors; spec FR-024, FR-031, FR-034, FR-046)
+- [X] T075 [P] [US3] Escrever testes do diálogo de exclusão (igualdade exata, maiúsculas, espaços, Enter no campo não confirma, cancelar preserva) em `internal/ui/delete_dialog_test.go` (spec FR-032, FR-033)
 
 ### Implementation for User Story 3
 
-- [ ] T076 [P] [US3] Implementar `delete` sem `--force` e a confirmação por ausência na listagem em `internal/lima/actions.go` e `internal/inventory/operations.go` conforme `data-model.md` `Operation.Kind` (contracts/limactl.md)
-- [ ] T077 [P] [US3] Completar o painel de detalhes com todos os campos do FR-035, erros com redação e indicação de proteção em `internal/ui/details_view.go` (spec FR-034, FR-035, FR-036)
-- [ ] T078 [US3] Implementar o diálogo de exclusão com digitação do nome, aviso de irreversibilidade e comando da CLI em `internal/ui/delete_dialog.go` (contracts/ui.md, Dialogs e Keyboard)
-- [ ] T079 [US3] Expor Delete somente no painel de detalhes e ligá-lo ao rastreador de operações em `internal/ui/actions.go` (contracts/ui.md, Row Actions; research.md R20)
+- [X] T076 [P] [US3] Implementar `delete` sem `--force` e a confirmação por ausência na listagem em `internal/lima/actions.go` e `internal/inventory/operations.go` conforme `data-model.md` `Operation.Kind` (contracts/limactl.md)
+- [X] T077 [P] [US3] Completar o painel de detalhes com todos os campos do FR-035, erros com redação e indicação de proteção em `internal/ui/details_view.go` (spec FR-034, FR-035, FR-036)
+- [X] T078 [US3] Implementar o diálogo de exclusão com digitação do nome, aviso de irreversibilidade e comando da CLI em `internal/ui/delete_dialog.go` (contracts/ui.md, Dialogs e Keyboard)
+- [X] T079 [US3] Expor Delete somente no painel de detalhes e ligá-lo ao rastreador de operações em `internal/ui/actions.go` (contracts/ui.md, Row Actions; research.md R20)
 
 **Checkpoint**: User Stories 1, 2 e 3 funcionam de forma independente
 
