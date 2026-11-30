@@ -19,3 +19,5 @@ O formato segue [Keep a Changelog 1.1](https://keepachangelog.com/en/1.1.0/), e 
 - Comando equivalente da CLI do Lima para cada ação, pronto para copiar.
 - Área de solução de problemas, com o local do log e o diagnóstico da última falha.
 - Atualização automática da lista, que reflete mudanças feitas pela CLI do Lima.
+- Sistema operacional de cada instância: o tipo informado pelo Lima e, nas instâncias Linux em
+  execução, a distribuição e a versão informadas pelo próprio sistema.
