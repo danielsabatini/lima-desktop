@@ -211,19 +211,19 @@ do código (`*_test.go`), conforme a convenção do Go; fixtures em `internal/li
 ### Tests for User Story 4
 
 - [X] T080 [P] [US4] Escrever testes do poller (intervalo de 2 s com relógio injetável, ciclo pulado se o anterior não terminou, ciclo imediato na atualização manual, encerramento da goroutine ao cancelar o contexto) em `internal/inventory/poller_test.go` (research.md R6)
-- [ ] T081 [P] [US4] Escrever testes da redescoberta automática quando o executável não é encontrado em `internal/inventory/rediscovery_test.go` (research.md R10)
-- [ ] T082 [P] [US4] Escrever testes do canal de instância única (cliente e servidor, mensagem inválida, conexão ociosa, socket obsoleto, diretório inseguro) em `internal/singleinstance/singleinstance_test.go` (contracts/single-instance.md)
-- [ ] T083 [P] [US4] Escrever testes de interface para instância selecionada excluída externamente, regras de foco e aviso de encerramento com operações em andamento em `internal/ui/recovery_ui_test.go` (spec FR-045, FR-048)
+- [X] T081 [P] [US4] Escrever testes da redescoberta automática quando o executável não é encontrado em `internal/inventory/rediscovery_test.go` (research.md R10)
+- [X] T082 [P] [US4] Escrever testes do canal de instância única (cliente e servidor, mensagem inválida, conexão ociosa, socket obsoleto, diretório inseguro) em `internal/singleinstance/singleinstance_test.go` (contracts/single-instance.md)
+- [X] T083 [P] [US4] Escrever testes de interface para instância selecionada excluída externamente, regras de foco e aviso de encerramento com operações em andamento em `internal/ui/recovery_ui_test.go` (spec FR-045, FR-048)
 
 ### Implementation for User Story 4
 
 - [X] T084 [US4] Implementar o poller com ciclo de vida definido em `internal/inventory/poller.go` (research.md R6; spec FR-044)
-- [ ] T085 [US4] Implementar a redescoberta automática do ambiente em `internal/inventory/rediscovery.go` (research.md R10)
-- [ ] T086 [US4] Implementar o aviso "Instance <name> no longer exists", a limpeza da seleção e as regras de foco em `internal/ui/window.go` (contracts/ui.md, Notifications e Keyboard; spec FR-045)
-- [ ] T087 [US4] Implementar o aviso de encerramento com operações em andamento (`Running` e `Confirming`) por interceptação do fechamento, sem interromper processos, em `internal/ui/quit.go` (contracts/ui.md, Dialogs; spec FR-047, FR-048; data-model.md, Operation)
-- [ ] T088 [US4] Implementar o canal de instância única em `internal/singleinstance/singleinstance.go` (contracts/single-instance.md; research.md R13)
-- [ ] T089 [US4] Integrar a instância única ao `main`, com `RequestFocus` e faixa "Lima Desktop is already running" em `cmd/lima-desktop/main.go` e `internal/ui/banner.go` (contracts/ui.md, Notifications; spec FR-057)
-- [ ] T090 [US4] Escrever teste de integração de ciclo de vida completo, medindo também o tempo entre uma alteração feita pela CLI e sua aplicação no store (meta de 5 s do SC-006), com `LIMA_DESKTOP_IT_LIFECYCLE=1`, `LIMA_HOME` temporário e nunca instâncias reais, em `internal/lima/lifecycle_integration_test.go` com `//go:build integration` (research.md R18)
+- [X] T085 [US4] Implementar a redescoberta automática do ambiente em `internal/inventory/rediscovery.go` (research.md R10)
+- [X] T086 [US4] Implementar o aviso "Instance <name> no longer exists", a limpeza da seleção e as regras de foco em `internal/ui/window.go` (contracts/ui.md, Notifications e Keyboard; spec FR-045)
+- [X] T087 [US4] Implementar o aviso de encerramento com operações em andamento (`Running` e `Confirming`) por interceptação do fechamento, sem interromper processos, em `internal/ui/quit.go` (contracts/ui.md, Dialogs; spec FR-047, FR-048; data-model.md, Operation)
+- [X] T088 [US4] Implementar o canal de instância única em `internal/singleinstance/singleinstance.go` (contracts/single-instance.md; research.md R13)
+- [X] T089 [US4] Integrar a instância única ao `main`, com `RequestFocus` e faixa "Lima Desktop is already running" em `cmd/lima-desktop/main.go` e `internal/ui/banner.go` (contracts/ui.md, Notifications; spec FR-057)
+- [X] T090 [US4] Escrever teste de integração de ciclo de vida completo, medindo também o tempo entre uma alteração feita pela CLI e sua aplicação no store (meta de 5 s do SC-006), com `LIMA_DESKTOP_IT_LIFECYCLE=1`, `LIMA_HOME` temporário e nunca instâncias reais, em `internal/lima/lifecycle_integration_test.go` com `//go:build integration` (research.md R18)
 
 **Checkpoint**: Todas as user stories funcionam de forma independente
 

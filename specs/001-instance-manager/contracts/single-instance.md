@@ -27,9 +27,12 @@ Canal local entre uma nova cópia da aplicação e a cópia já em execução do
 
 | Condition on connect | Action |
 |---|---|
-| Conexão aceita | Executar o protocolo como cliente e encerrar |
+| Conexão aceita | Executar o protocolo como cliente e encerrar, mesmo sem a resposta `ok` |
 | Conexão recusada ou socket inexistente | Remover o socket obsoleto, se houver, escutar e seguir a inicialização |
-| Erro de permissão, diretório de outro usuário, link simbólico ou permissão de escrita para grupo ou outros (Unix) | Registrar em log e seguir sem instância única, exibindo um aviso no Troubleshoot (R13) |
+| Erro de permissão, diretório de outro usuário, link simbólico, permissão de escrita para grupo ou outros (Unix), ou `instance.sock` que não é um socket (nunca é removido) | Registrar em log e seguir sem instância única, exibindo um aviso no Troubleshoot (R13) |
+
+A verificação acontece antes da abertura do log, para que uma segunda cópia nunca escreva nele. O
+pedido `focus` válido é atendido mesmo que o cliente já tenha encerrado a conexão.
 
 ## Shutdown
 

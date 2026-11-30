@@ -150,7 +150,7 @@ Unprotect it with the Lima CLI." O detalhe técnico fica no diagnóstico (Troubl
 | Stop | "Stop instance <name>?" e um aviso de que processos em execução no convidado serão encerrados | Sempre |
 | Restart | "Restart instance <name>?" e o mesmo aviso de encerramento de processos | Sempre |
 | Delete | "Delete instance <name>?", "This cannot be undone." e o campo "Type the instance name to confirm" | O texto digitado é exatamente igual ao nome (diferencia maiúsculas; sem remoção de espaços) |
-| Quit with operations running | "Operations are still running. Closing Lima Desktop will not stop them." com [Quit] e [Cancel] | Sempre |
+| Quit with operations running | "Quit Lima Desktop?" e "Operations are still running. Closing Lima Desktop will not stop them." com [Quit] e [Cancel] | Sempre |
 
 O cancelamento de qualquer diálogo não executa nenhuma ação (FR-023a, FR-033). Comandos de
 instalação que exigem privilégios aparecem com o rótulo "Run in a terminal. Requires administrator
@@ -172,10 +172,12 @@ privileges." (R16).
 
 - Exclusão confirmada pelo Lima: faixa abaixo da barra de ambiente com "Instance <name> was
   deleted" e o botão "Dismiss"; a seleção é limpa e o foco vai para a lista (FR-040).
-- A instância selecionada foi excluída externamente: aviso "Instance <name> no longer exists" e
-  seleção limpa (FR-045).
+- A instância selecionada foi excluída externamente: faixa "Instance <name> no longer exists",
+  com "Dismiss", e seleção limpa; o foco vai para a lista, sem sair de um diálogo aberto (FR-045).
+  A exclusão feita pela própria aplicação mostra apenas "was deleted".
 - Segunda abertura da aplicação: faixa no topo da janela com "Lima Desktop is already running",
   que pode ser fechada e some sozinha após 10 segundos (FR-057).
+- Há uma única faixa: uma mensagem nova substitui a anterior.
 
 ## Keyboard (FR-054, R17)
 
