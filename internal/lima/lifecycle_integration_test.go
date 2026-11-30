@@ -1,6 +1,6 @@
 //go:build integration
 
-package lima
+package lima_test
 
 import (
 	"context"
@@ -9,11 +9,18 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"lima-desktop/internal/inventory"
+	"lima-desktop/internal/lima"
 )
 
 // lifecycleEnv enables the tests that boot a virtual machine. They download a
 // system image and take about a minute for each Lima release.
 const lifecycleEnv = "LIMA_DESKTOP_IT_LIFECYCLE"
+
+// externalChangeLimit is the time in which a change made with the command line
+// must be seen (SC-006).
+const externalChangeLimit = 5 * time.Second
 
 // alpineTemplate declares the image itself, because not every Lima release is
 // distributed with image templates. The image is pinned by its checksum.
@@ -33,52 +40,118 @@ containerd:
 `
 
 // TestIntegrationLifecycle boots a disposable instance in a temporary LIMA_HOME,
-// checks the commands of the application against it and removes it.
+// checks the commands of the application against it and removes it. Changes made
+// with the command line must reach the inventory through the polling.
 func TestIntegrationLifecycle(t *testing.T) {
 	if os.Getenv(lifecycleEnv) != "1" {
 		t.Skipf("%s is not 1", lifecycleEnv)
 	}
-	runner, _ := integrationRunner(t)
-	client := Client{Runner: runner}
-	const name = "lifecycle"
+	runner, _ := lima.IntegrationRunner(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 12*time.Minute)
 	defer cancel()
+	instance := disposable{ctx: ctx, runner: runner, client: lima.Client{Runner: runner}, name: "lifecycle"}
+	store := startPolling(t, instance.client)
 
-	template := filepath.Join(t.TempDir(), "alpine.yaml")
-	if err := os.WriteFile(template, []byte(alpineTemplate), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	if result, err := runner.Run(ctx, Command{Args: []string{"create", "--name=" + name, template}}); err != nil {
-		t.Fatalf("create: %v\n%s", err, result.Stderr)
-	}
-	t.Cleanup(func() {
-		// Forced removal is only used to clean up the disposable instance.
-		if _, err := runner.Run(context.Background(), Command{Args: []string{"delete", "--force", name}}); err != nil {
-			t.Error(err)
-		}
-	})
+	instance.create(t)
+	assertSeen(t, store, "create", only(lima.StateStopped))
 
-	assertState := func(want State) {
-		t.Helper()
-		instances, err := client.List(ctx)
-		if err != nil || len(instances) != 1 || instances[0].State != want {
-			t.Fatalf("List() = (%+v, %v), want %s", instances, err, want)
-		}
-	}
-	do := func(action Action, want State) {
-		t.Helper()
-		if diagnostic, err := client.Do(ctx, action, name); err != nil {
-			t.Fatalf("%s: %v %+v", action, err, diagnostic)
-		}
-		assertState(want)
-	}
-
-	do(ActionStart, StateRunning)
-	system, err := client.GuestOS(ctx, name)
+	instance.do(t, lima.ActionStart, lima.StateRunning)
+	system, err := instance.client.GuestOS(ctx, instance.name)
 	if err != nil || !strings.Contains(system, "Alpine") {
 		t.Fatalf("GuestOS() = (%q, %v), want Alpine", system, err)
 	}
 	t.Logf("guest system: %s", system)
-	do(ActionRestart, StateRunning)
-	do(ActionStop, StateStopped)
+	instance.do(t, lima.ActionRestart, lima.StateRunning)
+	assertSeen(t, store, "restart", only(lima.StateRunning))
+
+	instance.commandLine(t, "stop", instance.name)
+	assertSeen(t, store, "stop", only(lima.StateStopped))
+
+	instance.commandLine(t, "delete", instance.name)
+	assertSeen(t, store, "delete", func(instances []lima.Instance) bool { return len(instances) == 0 })
+}
+
+// disposable is the instance created for the test.
+type disposable struct {
+	ctx    context.Context
+	runner lima.ExecRunner
+	client lima.Client
+	name   string
+}
+
+func (d disposable) commandLine(t *testing.T, args ...string) {
+	t.Helper()
+	if result, err := d.runner.Run(d.ctx, lima.Command{Args: args}); err != nil {
+		t.Fatalf("%s: %v\n%s", args[0], err, result.Stderr)
+	}
+}
+
+func (d disposable) create(t *testing.T) {
+	t.Helper()
+	template := filepath.Join(t.TempDir(), "alpine.yaml")
+	if err := os.WriteFile(template, []byte(alpineTemplate), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		// Forced removal is only used to clean up the disposable instance. Lima
+		// ignores an instance that no longer exists.
+		command := lima.Command{Args: []string{"delete", "--force", d.name}}
+		if _, err := d.runner.Run(context.Background(), command); err != nil {
+			t.Error(err)
+		}
+	})
+	d.commandLine(t, "create", "--name="+d.name, template)
+}
+
+// do performs an action as the application does and checks the resulting state.
+func (d disposable) do(t *testing.T, action lima.Action, want lima.State) {
+	t.Helper()
+	if diagnostic, err := d.client.Do(d.ctx, action, d.name); err != nil {
+		t.Fatalf("%s: %v %+v", action, err, diagnostic)
+	}
+	instances, err := d.client.List(d.ctx)
+	if err != nil || !only(want)(instances) {
+		t.Fatalf("List() = (%+v, %v), want %s", instances, err, want)
+	}
+}
+
+// startPolling keeps a store updated as the application does.
+func startPolling(t *testing.T, client lima.Client) *inventory.Store {
+	t.Helper()
+	store := inventory.NewStore(nil)
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		ticker := time.NewTicker(inventory.PollInterval)
+		defer ticker.Stop()
+		inventory.Poll(ctx, ticker.C, func(ctx context.Context) { inventory.Refresh(ctx, store, client.List) })
+	}()
+	t.Cleanup(func() {
+		cancel()
+		<-done
+	})
+	return store
+}
+
+func only(state lima.State) func([]lima.Instance) bool {
+	return func(instances []lima.Instance) bool { return len(instances) == 1 && instances[0].State == state }
+}
+
+// assertSeen waits, from the end of a command, until the inventory shows its
+// effect.
+func assertSeen(t *testing.T, store *inventory.Store, change string, shown func([]lima.Instance) bool) {
+	t.Helper()
+	start := time.Now()
+	for {
+		snapshot := store.Snapshot()
+		if snapshot.Loaded && snapshot.Err == nil && shown(snapshot.Instances) {
+			t.Logf("%s seen after %v", change, time.Since(start).Round(time.Millisecond))
+			return
+		}
+		if time.Since(start) > externalChangeLimit {
+			t.Fatalf("%s not seen after %v: %+v", change, externalChangeLimit, snapshot)
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
 }
