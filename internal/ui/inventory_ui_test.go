@@ -49,6 +49,26 @@ type fakeServices struct {
 	// poll runs one automatic listing, once polling has started.
 	poll  func(context.Context)
 	polls int
+	// templates are offered by the creation, and created are its requests.
+	templates     []string
+	templatesErr  error
+	templateLoads int
+	host          inventory.HostResources
+	home          string
+	created       []lima.CreateRequest
+	createErr     error
+	// steps are reported by each command, and duringSteps runs after them.
+	steps       []lima.Step
+	duringSteps func()
+}
+
+func (f *fakeServices) report(progress lima.ProgressFunc) {
+	for _, step := range f.steps {
+		progress(step)
+	}
+	if f.duringSteps != nil {
+		f.duringSteps()
+	}
 }
 
 // tick runs the refresh scheduled by the window.
@@ -74,18 +94,53 @@ func (f *fakeServices) services() Services {
 				return slices.Clone(f.instances), f.err
 			}
 		},
-		NewActions: func(environment.Environment) inventory.RunFunc { return f.act },
-		NewGuestOS: func(environment.Environment) inventory.GuestFunc { return f.askGuest },
-		LogFile:    f.logFile,
-		Logger:     f.logger,
+		NewActions:   func(environment.Environment) inventory.RunFunc { return f.act },
+		NewGuestOS:   func(environment.Environment) inventory.GuestFunc { return f.askGuest },
+		NewTemplates: func(environment.Environment) TemplatesFunc { return f.listTemplates },
+		NewCreator:   func(environment.Environment) CreateFunc { return f.create },
+		HostResources: func(environment.Environment) inventory.HostResources {
+			return f.host
+		},
+		Home:    f.home,
+		LogFile: f.logFile,
+		Logger:  f.logger,
 	}
 }
 
+func (f *fakeServices) listTemplates(context.Context) ([]string, error) {
+	f.templateLoads++
+	return slices.Clone(f.templates), f.templatesErr
+}
+
+// create simulates a creation, which leaves a stopped instance.
+func (f *fakeServices) create(
+	_ context.Context, request lima.CreateRequest, progress lima.ProgressFunc,
+) (lima.Diagnostic, error) {
+	f.created = append(f.created, request)
+	f.report(progress)
+	if f.createErr != nil {
+		return f.diagnostic, f.createErr
+	}
+	f.instances = append(f.instances, sampleInstance(request.Name, lima.StateStopped))
+	return f.diagnostic, nil
+}
+
 // act simulates the effect of a command on the instances.
-func (f *fakeServices) act(_ context.Context, action lima.Action, name string) (lima.Diagnostic, error) {
+func (f *fakeServices) act(
+	_ context.Context, action lima.Action, name string, progress lima.ProgressFunc,
+) (lima.Diagnostic, error) {
 	f.ran = append(f.ran, string(action)+" "+name)
+	f.report(progress)
 	if f.runErr != nil {
 		return f.diagnostic, f.runErr
+	}
+	if action == lima.ActionProtect || action == lima.ActionUnprotect {
+		for i := range f.instances {
+			if f.instances[i].Name == name {
+				f.instances[i].Protected = action == lima.ActionProtect
+			}
+		}
+		return f.diagnostic, nil
 	}
 	state := lima.StateRunning
 	if action == lima.ActionStop {

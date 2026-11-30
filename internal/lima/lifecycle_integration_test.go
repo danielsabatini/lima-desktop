@@ -106,9 +106,17 @@ func (d disposable) create(t *testing.T) {
 // do performs an action as the application does and checks the resulting state.
 func (d disposable) do(t *testing.T, action lima.Action, want lima.State) {
 	t.Helper()
-	if diagnostic, err := d.client.Do(d.ctx, action, d.name); err != nil {
+	var steps []string
+	report := func(step lima.Step) { steps = append(steps, step.Text) }
+	if diagnostic, err := d.client.Do(d.ctx, action, d.name, report); err != nil {
 		t.Fatalf("%s: %v %+v", action, err, diagnostic)
 	}
+	// Both releases name the boot and its numbered phases.
+	text := strings.Join(steps, "; ")
+	if !strings.Contains(text, "Booting the virtual machine") || !strings.Contains(text, "tep 1 of ") {
+		t.Errorf("%s: steps = %q", action, text)
+	}
+	t.Logf("%s: %s", action, text)
 	instances, err := d.client.List(d.ctx)
 	if err != nil || !only(want)(instances) {
 		t.Fatalf("List() = (%+v, %v), want %s", instances, err, want)

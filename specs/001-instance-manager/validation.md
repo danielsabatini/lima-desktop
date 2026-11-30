@@ -85,7 +85,8 @@ Wayland). Os testes de integração usam também o Lima 2.0.0.
 
 - A integração contínua (`.github/workflows/ci.yml`) nunca foi executada: o repositório ainda não
   tem servidor remoto.
-- Problema de teclado com o método de entrada do sistema (`fcitx5`): adiado pelo responsável.
 - No host de referência, a biblioteca da NVIDIA para Wayland não inicializa, e a janela é desenhada
-  por software. É um problema dos pacotes do sistema, reproduzido fora da aplicação; o responsável
-  decidiu manter como está. `FYNE_PLATFORM=x11` contorna o problema.
+  por software. É um problema dos pacotes do sistema, reproduzido fora da aplicação.
+  `FYNE_PLATFORM=x11` contorna o problema. Em 2026-11-30, o responsável decidiu manter como está.
+- O problema de teclado com o método de entrada do sistema (`fcitx5`), antes adiado, foi encerrado em
+  2026-11-30: o responsável o considerou não relevante.

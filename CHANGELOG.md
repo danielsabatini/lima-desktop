@@ -19,6 +19,13 @@ O formato segue [Keep a Changelog 1.1](https://keepachangelog.com/en/1.1.0/), e 
 - Atualização automática da lista, que reflete mudanças feitas pela CLI do Lima, e atualização
   manual, também pelo atalho Ctrl+R.
 - Aviso quando a instância selecionada deixa de existir.
+- Criação de instâncias a partir dos modelos do Lima, com escolha de recursos, sem acesso a pastas
+  do computador por padrão, compartilhamento opcional da pasta pessoal somente para leitura e início
+  opcional após criar.
+- Etapas das operações na área **Activity**: download ou uso em cache dos arquivos, preparação do
+  disco e fases do boot, com a duração de cada uma e a atual no resumo.
+- Proteção contra exclusão, na criação ou pelos botões **Protect** e **Unprotect**.
+- Explicação no aviso de lista desatualizada quando o Lima não responde.
 - Iniciar, desligar e reiniciar instâncias, com confirmação para desligar e reiniciar, tempo
   decorrido, aviso de demora e resultado confirmado pelo Lima.
 - Exclusão de instâncias desligadas e não protegidas, confirmada pela digitação do nome. A

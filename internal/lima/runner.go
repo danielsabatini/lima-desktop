@@ -43,6 +43,9 @@ type Command struct {
 	// Detached marks a lifecycle operation: it is not cancelled by the context
 	// and keeps running if the application is closed (FR-047).
 	Detached bool
+	// OnStderrLine receives each line of the standard error of a detached command
+	// while it runs, from another goroutine. It may be nil.
+	OnStderrLine func(line []byte)
 }
 
 // Result is what a command produced. It is filled even when Run returns an
@@ -75,7 +78,7 @@ func (r ExecRunner) Run(ctx context.Context, command Command) (Result, error) {
 		limit = defaultStdoutLimit
 	}
 	if command.Detached {
-		return r.runDetached(ctx, args, limit)
+		return r.runDetached(ctx, args, limit, command.OnStderrLine)
 	}
 	return r.runAttached(ctx, args, limit)
 }
@@ -108,7 +111,9 @@ func (r ExecRunner) runAttached(ctx context.Context, args []string, limit int) (
 // runDetached runs a lifecycle command that may outlive the application. Its
 // output goes to temporary files: writing to a pipe whose reader has exited
 // would kill limactl with SIGPIPE and interrupt the operation.
-func (r ExecRunner) runDetached(ctx context.Context, args []string, limit int) (result Result, err error) {
+func (r ExecRunner) runDetached(
+	ctx context.Context, args []string, limit int, onStderrLine func([]byte),
+) (result Result, err error) {
 	stdout, removeStdout, err := temporaryFile()
 	if err != nil {
 		return Result{ExitCode: -1}, err
@@ -124,7 +129,9 @@ func (r ExecRunner) runDetached(ctx context.Context, args []string, limit int) (
 	cmd.Stdout = stdout
 	cmd.Stderr = stderr
 	platform.DetachProcess(cmd)
+	stopFollowing := follow(stderr, onStderrLine)
 	runErr := cmd.Run()
+	stopFollowing()
 
 	result.ExitCode = exitCode(cmd)
 	var stdoutErr, stderrErr error

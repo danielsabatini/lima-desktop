@@ -10,6 +10,7 @@ import (
 
 	"lima-desktop/internal/environment"
 	"lima-desktop/internal/inventory"
+	"lima-desktop/internal/lima"
 )
 
 // Services gives the interface access to the rest of the application.
@@ -22,12 +23,35 @@ type Services struct {
 	NewActions func(environment.Environment) inventory.RunFunc
 	// NewGuestOS returns how to ask a guest for its system.
 	NewGuestOS func(environment.Environment) inventory.GuestFunc
+	// NewTemplates returns how to list the templates the computer can run.
+	NewTemplates func(environment.Environment) TemplatesFunc
+	// NewCreator returns how to create an instance.
+	NewCreator func(environment.Environment) CreateFunc
+	// HostResources measures the computer; it may block.
+	HostResources func(environment.Environment) inventory.HostResources
+	// Home is the home folder of the user, or "" if unknown.
+	Home string
 	// LogFile is the path of the log, or "" if it is unavailable.
 	LogFile string
 	// Warnings describes application features that are not working.
 	Warnings []string
 	// Logger may be nil.
 	Logger *slog.Logger
+}
+
+// TemplatesFunc lists templates, normally lima.Client.Templates.
+type TemplatesFunc func(ctx context.Context) ([]string, error)
+
+// CreateFunc creates an instance, normally lima.Client.Create.
+type CreateFunc func(
+	ctx context.Context, request lima.CreateRequest, progress lima.ProgressFunc,
+) (lima.Diagnostic, error)
+
+// creator is what a ready environment offers to create instances.
+type creator struct {
+	templates TemplatesFunc
+	create    CreateFunc
+	host      func(environment.Environment) inventory.HostResources
 }
 
 // dispatcher decides where and when work runs. Tests replace it to run

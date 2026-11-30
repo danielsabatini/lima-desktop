@@ -21,6 +21,12 @@ const (
 // progressLabel describes an action while it runs.
 func progressLabel(action lima.Action) string {
 	switch action {
+	case lima.ActionCreate:
+		return "Creating…"
+	case lima.ActionProtect:
+		return "Protecting…"
+	case lima.ActionUnprotect:
+		return "Unprotecting…"
 	case lima.ActionStart:
 		return "Starting…"
 	case lima.ActionStop:
@@ -71,6 +77,12 @@ func statusText(operation inventory.Operation, now time.Time) string {
 // pastTense names an action that succeeded.
 func pastTense(action lima.Action) string {
 	switch action {
+	case lima.ActionCreate:
+		return "Created"
+	case lima.ActionProtect:
+		return "Protected"
+	case lima.ActionUnprotect:
+		return "Unprotected"
 	case lima.ActionStart:
 		return "Started"
 	case lima.ActionStop:

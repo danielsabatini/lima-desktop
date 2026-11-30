@@ -16,6 +16,7 @@ const (
 	limaUsageURL    = "https://lima-vm.io/docs/usage/"
 	checkingMessage = "Checking Lima environment…"
 	loadingMessage  = "Loading instances…"
+	outdatedMessage = "Lima has not answered recently. The list may not reflect its current state."
 )
 
 // loadingView shows that work is in progress.
@@ -38,7 +39,7 @@ func newEmptyView() fyne.CanvasObject {
 	return container.NewVScroll(container.NewVBox(
 		iconImage(),
 		title,
-		wrappedLabel("Instances created with the Lima command line appear here. For example:"),
+		wrappedLabel("Create one with New instance, or with the Lima command line. For example:"),
 		commandRow(exampleCommand),
 		documentationLink("Lima documentation", limaUsageURL),
 	))

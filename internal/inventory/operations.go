@@ -21,6 +21,8 @@ const (
 	// operation is never failed because of time.
 	slowStartThreshold = 3 * time.Minute
 	slowStopThreshold  = time.Minute
+	// A creation downloads the system image of a template used for the first time.
+	slowCreateThreshold = 10 * time.Minute
 	// OutcomeUnconfirmed is an operation that ended without the expected state.
 	OutcomeUnconfirmed Outcome = "Unconfirmed"
 )
@@ -68,6 +70,8 @@ type Operation struct {
 	State      State
 	// Result is nil while the operation is active.
 	Result *OperationResult
+	// Steps are the phases reported while the action ran, oldest first.
+	Steps []Step
 }
 
 // Active reports an operation that has not ended.
@@ -85,10 +89,14 @@ func (o Operation) Elapsed(now time.Time) time.Duration {
 
 // SlowThreshold is the duration expected for the action.
 func (o Operation) SlowThreshold() time.Duration {
-	if o.Action == lima.ActionStop || o.Action == lima.ActionDelete {
+	switch o.Action {
+	case lima.ActionStop, lima.ActionDelete, lima.ActionProtect, lima.ActionUnprotect:
 		return slowStopThreshold
+	case lima.ActionCreate:
+		return slowCreateThreshold
+	default:
+		return slowStartThreshold
 	}
-	return slowStartThreshold
 }
 
 // Slow reports an active operation that takes longer than expected.
@@ -96,8 +104,11 @@ func (o Operation) Slow(now time.Time) bool {
 	return o.Active() && o.Elapsed(now) > o.SlowThreshold()
 }
 
-// RunFunc performs an action, normally lima.Client.Do.
-type RunFunc func(ctx context.Context, action lima.Action, name string) (lima.Diagnostic, error)
+// RunFunc performs an action, normally lima.Client.Do. For a creation it runs
+// lima.Client.Create with the data chosen by the user.
+type RunFunc func(
+	ctx context.Context, action lima.Action, name string, progress lima.ProgressFunc,
+) (lima.Diagnostic, error)
 
 // Request describes an operation to perform.
 type Request struct {
@@ -182,6 +193,10 @@ func (t *Tracker) Start(request Request) (execute func(context.Context), err err
 
 func (t *Tracker) execute(ctx context.Context, request Request) {
 	what := strings.ToLower(string(request.Action)) + " instance " + request.Name
+	if request.Action == lima.ActionCreate {
+		t.create(ctx, request, what)
+		return
+	}
 
 	// The action is checked against a new listing right before it runs (FR-026).
 	instance, found, err := t.observe(ctx, request)
@@ -201,7 +216,7 @@ func (t *Tracker) execute(ctx context.Context, request Request) {
 	}
 
 	t.advance(request.Name, StateRunning)
-	diagnostic, err := request.Run(ctx, request.Action, request.Name)
+	diagnostic, err := request.Run(ctx, request.Action, request.Name, t.reporter(request.Name))
 	if err != nil {
 		// The observed state is updated after a failure too (FR-030).
 		if latest, ok, listErr := t.observe(ctx, request); listErr == nil && ok {
@@ -213,6 +228,56 @@ func (t *Tracker) execute(ctx context.Context, request Request) {
 
 	t.advance(request.Name, StateConfirming)
 	t.confirm(ctx, request, what, diagnostic)
+}
+
+// create performs a creation, which unlike the other actions needs a name that
+// no instance uses.
+func (t *Tracker) create(ctx context.Context, request Request, what string) {
+	_, found, err := t.observe(ctx, request)
+	switch {
+	case err != nil:
+		t.finish(request.Name, StateDiscarded, failure(what, err, lima.Diagnostic{}))
+		return
+	case request.Env.Readiness != environment.Ready:
+		t.finish(request.Name, StateDiscarded, failure(what,
+			&lima.Error{Context: what, Cause: "Lima is not ready"}, lima.Diagnostic{}))
+		return
+	case found:
+		t.finish(request.Name, StateDiscarded, failure(what,
+			&lima.Error{Context: what, Cause: "an instance with this name already exists"}, lima.Diagnostic{}))
+		return
+	}
+
+	t.advance(request.Name, StateRunning)
+	diagnostic, err := request.Run(ctx, request.Action, request.Name, t.reporter(request.Name))
+	if err == nil {
+		t.advance(request.Name, StateConfirming)
+		t.confirm(ctx, request, what, diagnostic)
+		return
+	}
+	latest, left, listErr := t.observe(ctx, request)
+	left = left && listErr == nil
+	if left {
+		diagnostic = diagnostic.WithInstance(latest)
+	}
+	result := failure(what, err, diagnostic)
+	// An instance that already existed was not left by this creation.
+	if left && !strings.Contains(result.Cause, "already exists") {
+		result.SuggestedAction = cleanupSuggestion(latest, result.SuggestedAction)
+	}
+	t.finish(request.Name, StateFailed, result)
+}
+
+// cleanupSuggestion tells how to remove what a failed creation left behind. The
+// application only deletes stopped instances and never forces a deletion.
+func cleanupSuggestion(instance lima.Instance, otherwise string) string {
+	if instance.State == lima.StateStopped {
+		return "Delete the incomplete instance " + instance.Name + " before trying again"
+	}
+	if command, ok := lima.ForceDeleteCommand(instance.Name); ok {
+		return "Remove the incomplete instance with: " + command
+	}
+	return otherwise
 }
 
 // confirm waits until a listing started after limactl ended shows the expected
@@ -247,6 +312,12 @@ func expectedState(action lima.Action, instance lima.Instance, found bool) bool 
 	switch action {
 	case lima.ActionDelete:
 		return !found
+	case lima.ActionCreate:
+		return found
+	case lima.ActionProtect:
+		return found && instance.Protected
+	case lima.ActionUnprotect:
+		return found && !instance.Protected
 	case lima.ActionStop:
 		return found && instance.State == lima.StateStopped
 	default:
@@ -260,8 +331,12 @@ func unconfirmedMessage(action lima.Action, instance lima.Instance, found bool, 
 		return "Completed, but the state could not be confirmed"
 	case found && action == lima.ActionDelete:
 		return "Completed, but Lima still reports the instance"
+	case !found && action == lima.ActionCreate:
+		return "Completed, but Lima does not report the instance"
 	case !found:
 		return "Completed, but Lima no longer reports the instance"
+	case action == lima.ActionProtect || action == lima.ActionUnprotect:
+		return "Completed, but Lima does not report the change"
 	default:
 		return "Completed, but Lima reports " + string(instance.State)
 	}
@@ -304,6 +379,8 @@ func (t *Tracker) finish(name string, state State, result OperationResult) {
 		operation.State = state
 		operation.Result = &result
 		operation.FinishedAt = t.now()
+		operation.Steps = slices.Clone(operation.Steps)
+		finishStep(operation.Steps, operation.FinishedAt)
 	})
 }
 

@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"log/slog"
 	"os"
+	"runtime"
 	"sync"
 
 	"fyne.io/fyne/v2/app"
@@ -79,6 +80,15 @@ func main() {
 		NewGuestOS: func(env environment.Environment) inventory.GuestFunc {
 			return client(env).GuestOS
 		},
+		NewTemplates: func(env environment.Environment) ui.TemplatesFunc {
+			return client(env).Templates
+		},
+		NewCreator: func(env environment.Environment) ui.CreateFunc {
+			return client(env).Create
+		},
+		HostResources: hostResources,
+		Home:          home,
+
 		LogFile:  log.Path,
 		Warnings: warnings,
 		Logger:   log.Logger,
@@ -89,6 +99,13 @@ func main() {
 	stopServing()
 	window.Close()
 	log.Logger.Info("application closed")
+}
+
+// hostResources measures the computer, which limits a new instance.
+func hostResources(env environment.Environment) inventory.HostResources {
+	memory, memoryKnown := platform.HostMemory()
+	free, freeKnown := platform.FreeSpace(env.LimaHome)
+	return inventory.NewHostResources(runtime.NumCPU(), memory, memoryKnown, free, freeKnown)
 }
 
 func acquireInstance() (*singleinstance.Server, error) {
