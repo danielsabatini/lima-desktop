@@ -41,6 +41,11 @@ func runHelper(mode string) int {
 	case "flood-stderr":
 		fmt.Fprint(os.Stderr, strings.Repeat("a", maxStderrBytes), "the end")
 		return 0
+	case "stream":
+		fmt.Println("first")
+		fmt.Println("second")
+		time.Sleep(30 * time.Second)
+		return 0
 	}
 	return 99
 }
@@ -175,5 +180,28 @@ func TestExecRunnerMissingExecutable(t *testing.T) {
 				t.Fatalf("Run() error = %v, want %v", err, fs.ErrNotExist)
 			}
 		})
+	}
+}
+
+func TestExecRunnerStreamsStdoutLinesAndCancels(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	runner := helperRunner(t, "stream")
+	var got []string
+
+	result, err := runner.Run(ctx, Command{
+		OnStdoutLine: func(line []byte) {
+			got = append(got, string(line))
+			if len(got) == 2 {
+				cancel()
+			}
+		},
+	})
+
+	if !errors.Is(err, context.Canceled) {
+		t.Errorf("Run() error = %v, want Canceled", err)
+	}
+	if !slices.Equal(got, []string{"first", "second"}) || len(result.Stdout) != 0 {
+		t.Errorf("got = %q, stdout = %q", got, result.Stdout)
 	}
 }

@@ -46,6 +46,9 @@ type Command struct {
 	// OnStderrLine receives each line of the standard error of a detached command
 	// while it runs, from another goroutine. It may be nil.
 	OnStderrLine func(line []byte)
+	// OnStdoutLine receives each line of the standard output of a command that
+	// keeps running until ctx is cancelled, while it runs. Stdout is not kept.
+	OnStdoutLine func(line []byte)
 }
 
 // Result is what a command produced. It is filled even when Run returns an
@@ -80,12 +83,14 @@ func (r ExecRunner) Run(ctx context.Context, command Command) (Result, error) {
 	if command.Detached {
 		return r.runDetached(ctx, args, limit, command.OnStderrLine)
 	}
-	return r.runAttached(ctx, args, limit)
+	return r.runAttached(ctx, args, limit, command.OnStdoutLine)
 }
 
 // runAttached runs a short command, reading its output through pipes. The
 // process is killed if the context ends or the output exceeds the limit.
-func (r ExecRunner) runAttached(ctx context.Context, args []string, limit int) (Result, error) {
+func (r ExecRunner) runAttached(
+	ctx context.Context, args []string, limit int, onStdoutLine func([]byte),
+) (Result, error) {
 	runCtx, stop := context.WithCancel(ctx)
 	defer stop()
 
@@ -93,7 +98,11 @@ func (r ExecRunner) runAttached(ctx context.Context, args []string, limit int) (
 	stderr := &tailBuffer{limit: maxStderrBytes}
 
 	cmd := r.command(runCtx, args)
-	cmd.Stdout = stdout
+	if onStdoutLine != nil {
+		cmd.Stdout = &lineWriter{reader: lineReader{onLine: onStdoutLine}}
+	} else {
+		cmd.Stdout = stdout
+	}
 	cmd.Stderr = stderr
 	err := cmd.Run()
 
@@ -188,6 +197,16 @@ func temporaryFile() (*os.File, func(), error) {
 		}
 	}
 	return file, cleanup, nil
+}
+
+// lineWriter splits a stream into lines as it is written.
+type lineWriter struct {
+	reader lineReader
+}
+
+func (w *lineWriter) Write(data []byte) (int, error) {
+	w.reader.split(data)
+	return len(data), nil
 }
 
 // readHead reads a file that must not be larger than limit.
