@@ -113,6 +113,6 @@ ou inexistente é o reportado pelo `limactl` (saída vazia resulta no estado `Em
 ## Contract Tests
 
 Os testes unitários de `internal/lima` validam o parsing contra fixtures em
-`internal/lima/testdata/` derivadas da saída real do Lima 2.3.0 e 2.0.0, anonimizadas (R18). O teste de
-integração `//go:build integration` executa `info` e `list --json` contra o `limactl` real com
-`LIMA_HOME` temporário.
+`internal/lima/testdata/v2.0.0/` e `internal/lima/testdata/v2.3.0/`, derivadas da saída real dessas
+versões e anonimizadas (R18). Os testes de integração (`//go:build integration`) executam o
+`limactl` real das duas versões, com `LIMA_HOME` temporário, em toda execução do `make check`.

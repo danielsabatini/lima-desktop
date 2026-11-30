@@ -26,7 +26,7 @@ operacional ficam isoladas em um pacote de plataforma. Decisões detalhadas em
 **Storage**: Nenhum armazenamento de estado. Apenas arquivo de log local com rotação (R14)
 
 **Testing**: `go test` (table-driven), `fyne.io/fyne/v2/test`, race detector, testes de contrato
-com fixtures, testes de integração com build tag `integration` (R18); `golangci-lint` e SonarQube
+com fixtures, testes de integração com build tag `integration` sempre no Lima 2.0.0 e 2.3.0 (R18); `golangci-lint` e SonarQube
 com quality gate "Sonar way" e cobertura ≥ 80% no código novo (R19)
 
 **Target Platform**: Linux AMD64 validado nesta funcionalidade; arquitetura compatível com macOS e

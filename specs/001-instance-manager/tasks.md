@@ -42,7 +42,7 @@ do código (`*_test.go`), conforme a convenção do Go; fixtures em `internal/li
 - [X] T008 [P] Criar `.github/workflows/ci.yml` que instala as dependências do Fyne da documentação oficial e executa `make check` em `ubuntu-latest`
 - [X] T009 [P] Criar `README.md` (títulos em inglês, conteúdo em pt-BR) com propósito do produto, estado atual e indicação da constituição em `.specify/memory/constitution.md` e de `docs/architecture.md` (Governance)
 - [X] T010 [P] Criar `CHANGELOG.md` no formato Keep a Changelog 1.1 com a seção `Unreleased`
-- [ ] T011 Preparar o SonarQube do projeto conforme `specs/001-instance-manager/quickstart.md`: criar o projeto `lima-desktop`, atribuir o quality profile de Go "Sonar way comprehensive" e gerar um Project Analysis Token mantido só no ambiente; requer confirmação prévia do responsável por alterar a instância (AGENTS.md 4.5)
+- [X] T011 Preparar o SonarQube do projeto conforme `specs/001-instance-manager/quickstart.md`: criar o projeto `lima-desktop`, atribuir o quality profile de Go "Sonar way comprehensive" e gerar um Project Analysis Token mantido só no ambiente; requer confirmação prévia do responsável por alterar a instância (AGENTS.md 4.5)
 
 ---
 
@@ -78,7 +78,7 @@ do código (`*_test.go`), conforme a convenção do Go; fixtures em `internal/li
 ### Contract fixtures
 
 - [X] T029 Capturar a saída real de `limactl info` e `limactl list --json` do Lima 2.3.0, anonimizar nomes de usuário e caminhos pessoais e salvar em `internal/lima/testdata/v2.3.0/info.json` e `internal/lima/testdata/v2.3.0/list.jsonl` (research.md R18)
-- [ ] T030 Capturar a saída real de `info` e `list --json` do Lima 2.0.0 usando o binário oficial dos GitHub Releases, com checksum verificado, executado a partir de `.workspace/` com `LIMA_HOME` temporário, anonimizar e salvar em `internal/lima/testdata/v2.0.0/` (research.md R18; AGENTS.md 3.5, 4.11)
+- [X] T030 Capturar a saída real de `info` e `list --json` do Lima 2.0.0 usando o binário oficial dos GitHub Releases, com checksum verificado, executado a partir de `.workspace/` com `LIMA_HOME` temporário, anonimizar e salvar em `internal/lima/testdata/v2.0.0/` (research.md R18; AGENTS.md 3.5, 4.11)
 
 ### Logging
 
@@ -110,7 +110,7 @@ do código (`*_test.go`), conforme a convenção do Go; fixtures em `internal/li
 - [ ] T040 [P] [US1] Escrever testes da detecção do QEMU (ausente, versão abaixo de 6.2.0, `QEMU_SYSTEM_<ARCH>`) em `internal/environment/qemu_test.go` para `data-model.md` `Prerequisite.Status` (research.md R16)
 - [ ] T041 [P] [US1] Escrever testes da leitura de `/etc/os-release` (`ID`, `ID_LIKE`, distribuição desconhecida) e da orientação por condição em `internal/environment/guidance_test.go` para `data-model.md` `InstallationGuidance.Commands` e `InstallationGuidance.DocumentationURL` (research.md R16)
 - [ ] T042 [P] [US1] Escrever testes do store de inventário (sequência crescente, descarte de resultado obsoleto, falha mantém inventário e marca `Unknown`, "Outdated" após 10 s, ordenação alfabética) em `internal/inventory/store_test.go` para `data-model.md` `Observation.Sequence` e `Observation.Outcome` (research.md R6)
-- [ ] T043 [US1] Escrever teste de integração de `info` e `list --json` contra o `limactl` real com `LIMA_HOME` temporário em `internal/lima/integration_test.go` com `//go:build integration` (research.md R18)
+- [X] T043 [US1] Escrever teste de integração de `info` e `list --json` contra o `limactl` real com `LIMA_HOME` temporário em `internal/lima/integration_test.go` com `//go:build integration` (research.md R18)
 
 ### Implementation for User Story 1
 
@@ -306,6 +306,8 @@ T049 internal/environment/osrelease.go e guidance.go
 ## Notes
 
 - [P] tasks = different files, no dependencies
+- Testes de integração rodam sempre no Lima 2.0.0 e 2.3.0 (`make test-integration`, research.md R18);
+  T043 foi antecipada junto com T030 e valida a saída bruta, sem depender dos decodificadores da US1
 - [Story] label maps task to specific user story for traceability
 - Each user story should be independently completable and testable
 - Verify tests fail before implementing

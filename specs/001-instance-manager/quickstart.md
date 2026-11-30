@@ -29,7 +29,7 @@ sudo apt-get install gcc libgl1-mesa-dev xorg-dev libwayland-dev libxkbcommon-de
 ## Build and Quality Gates
 
 ```sh
-make check   # gofmt, go vet, golangci-lint, go test -race com cobertura, govulncheck
+make check   # gofmt, go vet, golangci-lint, testes unitários e de integração, govulncheck
 go run ./cmd/lima-desktop
 ```
 
@@ -47,11 +47,13 @@ export SONAR_TOKEN=<project analysis token>   # nunca versionar
 make sonar                                    # falha se o quality gate for reprovado
 ```
 
-Testes de integração com o Lima real (`LIMA_HOME` temporário):
+Testes de integração com o Lima real, sempre na versão mínima (2.0.0) e na mais recente validada
+(2.3.0), com `LIMA_HOME` temporário. Já fazem parte do `make check`; na primeira execução, os
+binários oficiais são baixados para `bin/lima/` (exige QEMU instalado):
 
 ```sh
-go test -tags integration ./...
-LIMA_DESKTOP_IT_LIFECYCLE=1 go test -tags integration ./...   # baixa uma imagem
+make test-integration
+LIMA_DESKTOP_IT_LIFECYCLE=1 make test-integration   # baixa uma imagem
 ```
 
 ## Validation Scenarios

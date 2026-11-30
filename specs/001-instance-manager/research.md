@@ -322,8 +322,18 @@ Fyne (<https://github.com/fyne-io/fyne/releases>), página oficial de download d
     testados com tabelas (table-driven tests). A interface é testada com o pacote
     `fyne.io/fyne/v2/test`, sem exibir janelas.
   - **Integração** (`//go:build integration`): executam o `limactl` real com `LIMA_HOME` apontando
-    para um diretório temporário criado pelo teste (isolamento explícito). O teste de ciclo de vida
-    completo, que baixa uma imagem, só roda com `LIMA_DESKTOP_IT_LIFECYCLE=1`.
+    para um diretório temporário criado pelo teste (isolamento explícito) e **sempre** nas duas
+    versões: a mínima suportada (**2.0.0**) e a mais recente validada (**2.3.0**). O
+    `scripts/fetch-lima.sh` baixa os arquivos oficiais dos GitHub Releases para `bin/lima/<versão>`
+    (ignorado pelo git), com checksum SHA-256 fixado, sem instalar nada no sistema. `make
+    test-integration` faz parte do `make check`. Os testes criam uma instância a partir de uma
+    imagem local vazia, sem download, e verificam campos consumidos, proteção, recusas de `stop` e
+    `delete` e exclusão. Sem `LIMA_DESKTOP_IT_VERSION`, os testes são ignorados, para nunca usar um
+    `limactl` por acaso. O teste de ciclo de vida completo, que baixa uma imagem, só roda com
+    `LIMA_DESKTOP_IT_LIFECYCLE=1`. Quando uma nova versão do Lima for validada, ela substitui a
+    2.3.0 em `LIMA_TEST_VERSIONS` e no script.
+  - **Diferença observada entre versões**: as mensagens de erro citam nomes com `"nome"` na 2.0.0
+    e com crases na 2.3.0; comparações usam apenas o trecho estável.
   - **Race detector**: `go test -race ./...` no Linux AMD64.
 - **Rationale**: Princípio VI (lógica do Lima testável sem interface gráfica; testes unitários sem
   Lima real; integração isolada). A interface `Runner` existe por necessidade concreta: permitir
@@ -335,7 +345,8 @@ Fyne (<https://github.com/fyne-io/fyne/releases>), página oficial de download d
 
 - **Decision**:
   - **`make check`** executa, nesta ordem: `gofmt -l` (falha se houver saída), `go vet ./...`,
-    `golangci-lint run`, `go test -race -coverprofile=coverage.out ./...` e `govulncheck ./...`.
+    `golangci-lint run`, `go test -race -coverprofile=coverage.out ./...`, `make test-integration`
+    (R18) e `govulncheck ./...`.
   - **`make sonar`** gera os relatórios (`coverage.out`, `govet-report.out` e
     `golangci-lint-report.xml` com `--output.checkstyle.path`) e executa o scanner oficial
     (imagem `sonarsource/sonar-scanner-cli`) contra o SonarQube do projeto, com

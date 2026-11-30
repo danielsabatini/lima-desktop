@@ -29,6 +29,9 @@ interoperabilidade com a CLI do Lima e experiência desktop em Linux AMD64."
   que a janela existente venha para frente, informando que a aplicação já está aberta quando o
   ambiente gráfico não permitir.
 
+- Q: Qual é a versão mínima suportada do Lima e contra quais versões a aplicação é testada? → A:
+  Mínima 2.0.0; os testes MUST sempre cobrir a mínima (2.0.0) e a mais recente validada (2.3.0).
+
 ## User Scenarios & Testing *(mandatory)*
 
 ### User Story 1 - Environment Discovery and Instance Inventory (Priority: P1)
@@ -259,7 +262,7 @@ o estado exibido após reabrir.
   arquitetura do host.
 - **FR-003**: A aplicação MUST exibir o diretório de dados do Lima em uso e MUST respeitar o
   diretório configurado pelo usuário, sem presumir um caminho fixo.
-- **FR-004**: A aplicação MUST declarar uma versão mínima suportada do Lima e MUST tratar
+- **FR-004**: A aplicação MUST declarar a versão mínima suportada do Lima, 2.0.0, e MUST tratar
   versões inferiores como incompatíveis.
 - **FR-005**: A aplicação MUST identificar individualmente cada pré-requisito ausente ou
   inacessível: o Lima e o driver de virtualização padrão do host.
@@ -474,9 +477,9 @@ o estado exibido após reabrir.
   plataformas virá por especificação própria.
 - O Lima permanece responsável pela virtualização e é a única fonte de verdade sobre o estado e a
   configuração das instâncias. A aplicação não persiste estado próprio sobre as instâncias.
-- A versão mínima suportada do Lima será definida no planejamento técnico, com base nas
-  capacidades necessárias. A linha 2.x é a única com suporte ativo segundo o ciclo de vida
-  oficial do Lima (a 1.x saiu de suporte em 2026-02-06).
+- A versão mínima suportada do Lima é a 2.0.0. A linha 2.x é a única com suporte ativo segundo o
+  ciclo de vida oficial do Lima (a 1.x saiu de suporte em 2026-02-06). A funcionalidade é validada
+  na versão mínima (2.0.0) e na mais recente validada (2.3.0).
 - No Linux, o driver de virtualização padrão do Lima é o QEMU; a documentação oficial do Lima
   recomenda a versão 6.2.0 ou superior.
 - A documentação oficial do Lima não trata do acesso à virtualização por hardware no host. A
