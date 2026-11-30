@@ -143,8 +143,8 @@ recursos órfãos. Decisões puras tornam as regras de estado verificáveis por 
 - A configuração do `golangci-lint` MUST ser versionada no repositório, com o conjunto de linters
   explícito e incluindo análise de segurança (`gosec`); supressões de lint MUST conter
   justificativa.
-- O quality gate do SonarQube MUST ser aprovado antes da integração na branch principal; a
-  cobertura de testes do código novo MUST ser de no mínimo 80%.
+- O quality gate do SonarQube MUST ser aprovado antes de cada integração nas branches `dev`, `stg`
+  e `main`; a cobertura de testes do código novo MUST ser de no mínimo 80%.
 - Toda interface do Lima consumida MUST possuir testes de contrato baseados em saídas reais do
   Lima, anonimizadas.
 - Testes de contrato e de integração MUST cobrir a versão mínima suportada do Lima e a versão
@@ -264,8 +264,16 @@ Os pilares do projeto, em ordem de prioridade, são: **1. Segurança**, **2. Sim
 - O `CHANGELOG.md` MUST seguir Keep a Changelog 1.1 e registrar as mudanças visíveis ao usuário.
 - Commits MUST seguir Conventional Commits 1.0.0, com escopo referente ao pacote ou à área; mudanças
   incompatíveis MUST ser sinalizadas com `!` ou `BREAKING CHANGE:`.
+- O repositório MUST manter as branches permanentes `dev` (integração), `stg` (homologação) e
+  `main` (produção, a branch principal).
 - Branches de funcionalidade MUST seguir o padrão `NNN-nome`, vinculadas ao diretório
-  correspondente em `specs/`.
+  correspondente em `specs/`, MUST ser criadas a partir da `dev` e MUST ser integradas somente à
+  `dev`.
+- As mudanças MUST ser promovidas na ordem `dev` → `stg` → `main` e MUST NOT pular etapas,
+  inclusive em correções urgentes.
+- A `stg` e a `main` MUST NOT receber commits diretos: somente a integração da etapa anterior.
+- Os quality gates do Princípio VI MUST ser aprovados antes de cada integração na `dev`, na `stg` e
+  na `main`.
 
 ## Governance
 
@@ -318,4 +326,4 @@ Os pilares do projeto, em ordem de prioridade, são: **1. Segurança**, **2. Sim
 Princípio final: construir a menor solução correta, segura e utilizável, validar seu valor e
 evoluir progressivamente, sem introduzir complexidade antes da necessidade.
 
-**Version**: 1.6.0 | **Ratified**: 2026-11-29 | **Last Amended**: 2026-11-29
+**Version**: 1.7.0 | **Ratified**: 2026-11-29 | **Last Amended**: 2026-11-30
