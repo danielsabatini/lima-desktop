@@ -21,7 +21,7 @@ Desktop).
 
 ```text
 ┌───────────────────────────────────────────────────────────────────┐
-│ Environment bar: ● Lima v2.3.0 · linux/x86_64 · ~/.lima           │
+│ Environment bar: ● Lima v2.3.0 | linux/x86_64 | ~/.lima           │
 │                  [warnings]              [Troubleshoot] [Refresh] │
 ├──────────────────────────────┬────────────────────────────────────┤
 │ Instance list                │ Instance details                   │
@@ -65,6 +65,9 @@ Instância com `errors` não vazio mostra também o ícone de alerta ao lado do 
   como faixa acima da lista, com "Outdated" e "Try again", sem alterar as linhas.
 
 ## Details Panel
+
+O painel de detalhes e os comandos da CLI foram substituídos pela funcionalidade
+[002-visual-identity](../../002-visual-identity/contracts/ui.md).
 
 - Sem instância selecionada: "Select an instance to see its details".
 - Campo "Guest OS": a distribuição informada pelo convidado quando conhecida; senão, o tipo

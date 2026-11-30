@@ -143,30 +143,6 @@ func TestUnavailableActionsShowTheReason(t *testing.T) {
 	assertShows(t, window, "Not available while the instance is Running")
 }
 
-func TestShowCLICommandRunsNothing(t *testing.T) {
-	fake := runningAndStopped()
-	window := openWindow(t, fake)
-	selectInstance(t, window, "web")
-	assertHides(t, window, "limactl stop web")
-
-	test.Tap(window.actions.commandToggle(lima.ActionStop))
-
-	assertShows(t, window, "limactl stop web", "Copy", "Hide CLI command")
-	if len(fake.ran) != 0 {
-		t.Errorf("ran = %v", fake.ran)
-	}
-	// A refresh keeps it visible; another instance starts hidden.
-	test.Tap(findButton(t, window, "Refresh"))
-	assertShows(t, window, "limactl stop web")
-	selectInstance(t, window, "db")
-	assertHides(t, window, "limactl stop")
-
-	selectInstance(t, window, "web")
-	test.Tap(window.actions.commandToggle(lima.ActionStop))
-	test.Tap(window.actions.commandToggle(lima.ActionStop))
-	assertHides(t, window, "limactl stop web")
-}
-
 // While an operation runs, the interface stays usable and separates what was
 // requested from what Lima reports.
 func TestOperationInProgress(t *testing.T) {

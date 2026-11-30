@@ -77,21 +77,22 @@ type feedbackPanel struct {
 func newFeedbackPanel(onDetails func(inventory.Operation, fyne.Focusable)) *feedbackPanel {
 	panel := &feedbackPanel{
 		progress:  widget.NewLabelWithStyle("", fyne.TextAlignLeading, fyne.TextStyle{Bold: true}),
-		observed:  widget.NewLabel(""),
-		requested: widget.NewLabel(""),
+		observed:  captionLabel(""),
+		requested: captionLabel(""),
 		slow:      wrappedLabel(slowMessage),
 		early:     wrappedLabel(earlyRunningMessage),
 		result:    wrappedLabel(""),
 		icon:      widget.NewIcon(nil),
 	}
-	panel.outcome = container.NewBorder(nil, nil, container.NewCenter(panel.icon), nil, panel.result)
 	panel.slow.Importance = widget.WarningImportance
+	panel.slow.SizeName = theme.SizeNameCaptionText
+	panel.early.SizeName = theme.SizeNameCaptionText
 	panel.details = widget.NewButton("Show details", nil)
 	panel.details.OnTapped = func() { onDetails(panel.operation, panel.details) }
-	panel.content = container.NewVBox(
-		panel.progress, container.NewHBox(panel.observed, panel.requested), panel.early, panel.slow,
-		panel.outcome, container.NewHBox(panel.details),
-		widget.NewSeparator(),
+	panel.outcome = container.NewBorder(nil, nil,
+		container.NewCenter(panel.icon), container.NewCenter(panel.details), panel.result)
+	panel.content = tightBox(
+		container.NewHBox(panel.progress, panel.observed, panel.requested), panel.early, panel.slow, panel.outcome,
 	)
 	panel.content.Hide()
 	return panel

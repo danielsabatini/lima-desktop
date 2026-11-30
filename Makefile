@@ -20,7 +20,7 @@ GO_DIRS := $(wildcard cmd internal)
 PORTABLE_DIRS := $(wildcard $(addprefix internal/,lima environment inventory platform applog singleinstance))
 PORTABLE_PKGS := $(addprefix ./,$(addsuffix /...,$(PORTABLE_DIRS)))
 
-.PHONY: check fmt-check vet vet-portable lint test test-integration vuln sonar sonar-reports verify
+.PHONY: install-icon uninstall-icon check fmt-check vet vet-portable lint test test-integration vuln sonar sonar-reports verify
 
 check: fmt-check vet vet-portable lint test test-integration vuln
 
@@ -75,3 +75,11 @@ sonar: sonar-reports
 verify:
 	$(MAKE) check
 	$(MAKE) sonar
+
+# Optional: show the icon of the application in the window and the task bar, for
+# the current user only (specs/002-visual-identity/contracts/desktop-integration.md).
+install-icon:
+	@sh scripts/desktop-integration.sh install
+
+uninstall-icon:
+	@sh scripts/desktop-integration.sh uninstall

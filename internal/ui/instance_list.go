@@ -1,10 +1,12 @@
 package ui
 
 import (
+	"image/color"
 	"slices"
 	"strings"
 
 	"fyne.io/fyne/v2"
+	"fyne.io/fyne/v2/canvas"
 	"fyne.io/fyne/v2/container"
 	"fyne.io/fyne/v2/layout"
 	"fyne.io/fyne/v2/theme"
@@ -21,6 +23,20 @@ type selectableList struct {
 	// mouse passing over a row.
 	byKeyboard bool
 	selected   bool
+	// onFocus is told when the list gains or loses the keyboard focus.
+	onFocus func(focused bool)
+}
+
+// FocusGained is called when the list receives the keyboard focus.
+func (l *selectableList) FocusGained() {
+	l.onFocus(true)
+	l.List.FocusGained()
+}
+
+// FocusLost is called when the keyboard focus leaves the list.
+func (l *selectableList) FocusLost() {
+	l.onFocus(false)
+	l.List.FocusLost()
 }
 
 // TypedKey handles a key while the list has the focus.
@@ -37,7 +53,9 @@ func (l *selectableList) TypedKey(event *fyne.KeyEvent) {
 
 // instanceList shows the instances and keeps the selection by name.
 type instanceList struct {
-	widget    *selectableList
+	widget *selectableList
+	// focused reports that the list has the keyboard focus.
+	focused   bool
 	instances []lima.Instance
 	selected  string
 	index     int
@@ -55,6 +73,10 @@ func newInstanceList(
 	onAction actionHandler,
 ) *instanceList {
 	list := &instanceList{widget: &selectableList{}, onSelect: onSelect, describe: describe, onAction: onAction}
+	list.widget.onFocus = func(focused bool) {
+		list.focused = focused
+		list.widget.Refresh()
+	}
 	list.widget.Length = func() int { return len(list.instances) }
 	list.widget.CreateItem = func() fyne.CanvasObject { return newInstanceRow() }
 	list.widget.UpdateItem = func(id widget.ListItemID, item fyne.CanvasObject) {
@@ -63,12 +85,17 @@ func newInstanceList(
 			row.show(instance, list.describe(instance), func(action lima.Action, opener fyne.Focusable) {
 				list.onAction(action, instance.Name, opener)
 			})
+			row.markFocus(list.focused && list.marks(id))
 		}
 	}
 	list.widget.OnSelected = func(id widget.ListItemID) {
 		list.widget.selected = true
 		list.selected, list.index = list.instances[id].Name, id
 		list.onSelect(&list.instances[id])
+		if list.focused {
+			// The bar leaves the previous row.
+			list.widget.Refresh()
+		}
 	}
 	list.widget.OnHighlighted = func(id widget.ListItemID) {
 		if list.widget.byKeyboard {
@@ -77,6 +104,15 @@ func newInstanceList(
 	}
 	list.widget.ExtendBaseWidget(list.widget)
 	return list
+}
+
+// marks reports whether a row carries the focus bar: the selected one or,
+// before a selection, the first, which an arrow key would select.
+func (l *instanceList) marks(id int) bool {
+	if l.selected == "" {
+		return id == 0
+	}
+	return l.instances[id].Name == l.selected
 }
 
 // show replaces the instances, keeping the selected one selected and visible.
@@ -122,6 +158,8 @@ type instanceRow struct {
 	machine   *widget.Label
 	resources *widget.Label
 	alert     *widget.Icon
+	// focusBar marks the row while the list has the keyboard focus.
+	focusBar *canvas.Rectangle
 	// actions are the quick buttons, in the order of lifecycleActions.
 	actions []*widget.Button
 	// buttons, end and title are laid out again when the buttons change.
@@ -137,6 +175,12 @@ func newInstanceRow() *instanceRow {
 		resources: widget.NewLabel(""),
 		alert:     widget.NewIcon(theme.NewWarningThemedResource(theme.WarningIcon())),
 	}
+	// Smaller details make the name and the state stand out.
+	row.machine.SizeName = theme.SizeNameCaptionText
+	row.resources.SizeName = theme.SizeNameCaptionText
+	// The space of the bar is always reserved, so that nothing moves.
+	row.focusBar = canvas.NewRectangle(color.Transparent)
+	row.focusBar.SetMinSize(fyne.NewSize(focusBarWidth, 0))
 	row.name.Truncation = fyne.TextTruncateEllipsis
 	row.machine.Truncation = fyne.TextTruncateEllipsis
 	row.resources.Truncation = fyne.TextTruncateEllipsis
@@ -161,7 +205,23 @@ func (r *instanceRow) CreateRenderer() fyne.WidgetRenderer {
 		r.title, r.machine, r.resources)
 	content := container.NewBorder(nil, nil, container.NewCenter(r.icon), nil, text)
 	// The padding keeps the buttons away from the divider.
-	return widget.NewSimpleRenderer(container.NewPadded(content))
+	return widget.NewSimpleRenderer(container.NewBorder(nil, nil, r.focusBar, nil, container.NewPadded(content)))
+}
+
+const focusBarWidth = 4
+
+// markFocus shows or hides the focus bar.
+func (r *instanceRow) markFocus(marked bool) {
+	r.focusBar.FillColor = color.Transparent
+	if marked {
+		// Read when shown, so that it follows the light or dark variant.
+		r.focusBar.FillColor = theme.Color(theme.ColorNamePrimary)
+	}
+	r.focusBar.Refresh()
+}
+
+func (r *instanceRow) focusMarked() bool {
+	return r.focusBar.FillColor != color.Transparent
 }
 
 func (r *instanceRow) show(
@@ -204,7 +264,8 @@ func offeredInRow(action lima.Action, state lima.State) bool {
 	return state == lima.StateRunning
 }
 
-// fieldSeparator divides the values written on one line of a row.
+// fieldSeparator divides the values written on one line, in the rows and in
+// the environment bar.
 const fieldSeparator = " | "
 
 // describeMachine and describeResources name what is not available.

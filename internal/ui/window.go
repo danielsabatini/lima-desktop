@@ -106,6 +106,8 @@ func newWindow(app fyne.App, services Services, dispatch dispatcher) *Window {
 	if logger == nil {
 		logger = slog.New(slog.DiscardHandler)
 	}
+	themeSelector := applyTheme(app)
+	app.SetIcon(appIcon())
 	w := &Window{
 		window:   app.NewWindow(windowTitle),
 		services: services,
@@ -120,15 +122,13 @@ func newWindow(app fyne.App, services Services, dispatch dispatcher) *Window {
 	}
 	w.ctx, w.cancel = context.WithCancel(context.Background())
 	w.tracker = inventory.NewTracker(w.store, dispatch.now, nil, w.operationChanged)
-	w.bar = newEnvironmentBar(w.refresh, w.openTroubleshoot)
+	w.bar = newEnvironmentBar(themeSelector, w.refresh, w.openTroubleshoot)
 	w.setup = newSetupView(w.discover)
-	w.actions = newActionsPanel(w.request)
+	w.actions = newActionsPanel(w.request, w.showCommands)
 	w.feedback = newFeedbackPanel(func(operation inventory.Operation, opener fyne.Focusable) {
 		w.showTroubleshoot(&operation, opener)
 	})
-	// The operation comes first, so that it is seen without scrolling.
-	w.details = newDetailsView(w.feedback.content, w.actions.content)
-	w.actions.onResize = w.details.relayout
+	w.details = newDetailsView(w.actions.content, w.feedback.content, w.actions.commands)
 	w.listing = newInstanceList(w.showSelection, w.rowState, w.request)
 	w.failure = newProblemView("", w.refresh)
 	w.banner = newProblemView("Outdated", w.refresh)

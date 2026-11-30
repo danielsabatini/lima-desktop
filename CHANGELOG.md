@@ -24,7 +24,11 @@ O formato segue [Keep a Changelog 1.1](https://keepachangelog.com/en/1.1.0/), e 
 - Exclusão de instâncias desligadas e não protegidas, confirmada pela digitação do nome. A
   aplicação nunca força a exclusão.
 - Indicação de proteção contra exclusão e dos problemas reportados pelo Lima nos detalhes.
-- Comando equivalente da CLI do Lima para cada ação, pronto para copiar.
+- Comandos equivalentes da CLI do Lima para cada ação, prontos para copiar.
+- Identidade visual própria: paleta com contraste verificado e ícone original.
+- Escolha entre o tema do sistema, claro ou escuro, mantida ao reabrir.
+- Painel de detalhes com recursos em destaque, sem necessidade de rolagem.
+- Instalação opcional do ícone da janela para o usuário (`make install-icon`).
 - Área de solução de problemas, com o local do log e o diagnóstico da última falha.
 - Aviso ao fechar a janela com operações em andamento, que continuam sendo executadas pelo Lima.
 - Uma única cópia da aplicação por usuário: abrir de novo traz a janela existente para frente.
