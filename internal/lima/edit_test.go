@@ -1,0 +1,108 @@
+package lima
+
+import (
+	"context"
+	"errors"
+	"slices"
+	"strings"
+	"testing"
+)
+
+func intPtr(v int) *int    { return &v }
+func boolPtr(v bool) *bool { return &v }
+
+func TestClientEditArguments(t *testing.T) {
+	for name, test := range map[string]struct {
+		request EditRequest
+		want    []string
+		command string
+	}{
+		"resources only": {
+			EditRequest{Name: "dev", CPUs: intPtr(4), MemoryGiB: intPtr(8), DiskGiB: intPtr(40)},
+			[]string{"edit", "--cpus=4", "--memory=8", "--disk=40", "--", "dev"},
+			"limactl edit --cpus=4 --memory=8 --disk=40 dev",
+		},
+		"enable home sharing": {
+			EditRequest{Name: "dev", ShareHome: boolPtr(true), Home: "/home/ana"},
+			[]string{"edit", "--mount-only=/home/ana", "--", "dev"},
+			"limactl edit --mount-only=/home/ana dev",
+		},
+		"disable sharing": {
+			EditRequest{Name: "dev", CPUs: intPtr(2), ShareHome: boolPtr(false)},
+			[]string{"edit", "--cpus=2", "--mount-none", "--", "dev"},
+			"limactl edit --cpus=2 --mount-none dev",
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			runner := &fakeRunner{}
+			if _, err := (Client{Runner: runner}).Edit(context.Background(), test.request, nil); err != nil {
+				t.Fatalf("Edit() = %v", err)
+			}
+			command := runner.commands[0]
+			if !slices.Equal(command.Args, test.want) || !command.Detached || runner.deadline != 0 {
+				t.Errorf("command = %+v, deadline = %v", command, runner.deadline)
+			}
+			if got, ok := EditCommand(test.request); !ok || got != test.command {
+				t.Errorf("EditCommand() = (%q, %t), want %q", got, ok, test.command)
+			}
+		})
+	}
+}
+
+func TestEditCommandQuotesHome(t *testing.T) {
+	request := EditRequest{Name: "dev", ShareHome: boolPtr(true), Home: "/home/o'neil dir"}
+	got, ok := EditCommand(request)
+	if !ok || !strings.Contains(got, `--mount-only='/home/o'\''neil dir'`) {
+		t.Errorf("EditCommand() = (%q, %t)", got, ok)
+	}
+}
+
+func TestClientEditRefusesUnsafeOrEmptyInput(t *testing.T) {
+	cases := map[string]EditRequest{
+		"empty":         {Name: "dev"},
+		"flag name":     {Name: "--force", CPUs: intPtr(2)},
+		"zero cpu":      {Name: "dev", CPUs: intPtr(0)},
+		"zero mem":      {Name: "dev", MemoryGiB: intPtr(0)},
+		"small disk":    {Name: "dev", DiskGiB: intPtr(MinimumDiskGiB - 1)},
+		"huge disk":     {Name: "dev", DiskGiB: intPtr(MaximumDiskGiB + 1)},
+		"bad home":      {Name: "dev", ShareHome: boolPtr(true), Home: "/home/ana:w"},
+		"relative home": {Name: "dev", ShareHome: boolPtr(true), Home: "ana"},
+	}
+	for name, request := range cases {
+		t.Run(name, func(t *testing.T) {
+			runner := &fakeRunner{}
+			_, err := Client{Runner: runner}.Edit(context.Background(), request, nil)
+
+			var structured *Error
+			if !errors.As(err, &structured) || structured.Retryable || len(runner.commands) != 0 {
+				t.Errorf("Edit() = %v, commands = %v", err, runner.commands)
+			}
+			if cmd, ok := EditCommand(request); ok {
+				t.Errorf("EditCommand() = %q, want none", cmd)
+			}
+		})
+	}
+}
+
+func TestClientEditFailure(t *testing.T) {
+	runner := &fakeRunner{
+		result: Result{ExitCode: 1, Stderr: []byte(`{"level":"fatal","msg":"cannot edit /home/ana/x"}`)},
+		err:    &ExitError{Code: 1},
+	}
+	client := Client{Runner: runner, Redactor: NewRedactor("/home/ana", "")}
+
+	diagnostic, err := client.Edit(context.Background(), EditRequest{Name: "dev", CPUs: intPtr(2)}, nil)
+
+	var structured *Error
+	if !errors.As(err, &structured) || structured.Context != "edit instance dev" ||
+		structured.Cause != "cannot edit ~/x" || !structured.Retryable || diagnostic.ExitCode != 1 {
+		t.Errorf("err = %+v, diagnostic = %+v", err, diagnostic)
+	}
+}
+
+func TestEditIsNotAnActionOnDo(t *testing.T) {
+	runner := &fakeRunner{}
+	if _, err := (Client{Runner: runner}).Do(context.Background(), ActionEdit, "dev", nil); err == nil {
+		t.Error("Do() accepted ActionEdit")
+	}
+}

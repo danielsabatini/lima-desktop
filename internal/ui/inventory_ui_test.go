@@ -61,6 +61,8 @@ type fakeServices struct {
 	home          string
 	created       []lima.CreateRequest
 	createErr     error
+	edited        []lima.EditRequest
+	editErr       error
 	// steps are reported by each command, and duringSteps runs after them.
 	steps       []lima.Step
 	duringSteps func()
@@ -110,6 +112,7 @@ func (f *fakeServices) services() Services {
 		},
 		NewTemplates: func(environment.Environment) TemplatesFunc { return f.listTemplates },
 		NewCreator:   func(environment.Environment) CreateFunc { return f.create },
+		NewEditor:    func(environment.Environment) EditFunc { return f.edit },
 		HostResources: func(environment.Environment) inventory.HostResources {
 			return f.host
 		},
@@ -135,6 +138,42 @@ func (f *fakeServices) create(
 	}
 	f.instances = append(f.instances, sampleInstance(request.Name, lima.StateStopped))
 	return f.diagnostic, nil
+}
+
+// edit simulates editing an instance.
+func (f *fakeServices) edit(_ context.Context, request lima.EditRequest, progress lima.ProgressFunc) (lima.Diagnostic, error) {
+	f.edited = append(f.edited, request)
+	f.report(progress)
+	if f.editErr != nil {
+		return f.diagnostic, f.editErr
+	}
+	for i := range f.instances {
+		if f.instances[i].Name == request.Name {
+			applyFakeEdit(&f.instances[i], request)
+			break
+		}
+	}
+	return f.diagnostic, nil
+}
+
+func applyFakeEdit(instance *lima.Instance, request lima.EditRequest) {
+	if request.CPUs != nil {
+		instance.Resources.CPUs = pointer(*request.CPUs)
+	}
+	if request.MemoryGiB != nil {
+		instance.Resources.Memory = pointer(int64(*request.MemoryGiB) << 30)
+	}
+	if request.DiskGiB != nil {
+		instance.Resources.Disk = pointer(int64(*request.DiskGiB) << 30)
+	}
+	if request.ShareHome == nil {
+		return
+	}
+	instance.MountsKnown = true
+	instance.Mounts = nil
+	if *request.ShareHome {
+		instance.Mounts = []lima.Mount{{Location: "~"}}
+	}
 }
 
 // act simulates the effect of a command on the instances.

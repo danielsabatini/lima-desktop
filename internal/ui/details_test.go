@@ -42,7 +42,7 @@ func TestUnavailableReasonsAreGrouped(t *testing.T) {
 	window := openWindow(t, runningAndStopped())
 
 	selectInstance(t, window, "web")
-	assertShows(t, window, "Start and Delete: Not available while the instance is Running")
+	assertShows(t, window, "Start, Delete and Edit: Not available while the instance is Running")
 
 	selectInstance(t, window, "db")
 	assertShows(t, window, "Stop and Restart: Not available while the instance is Stopped")
@@ -76,7 +76,7 @@ func TestCommandsOfEveryActionInOneDialog(t *testing.T) {
 	fake := runningAndStopped()
 	window := openWindow(t, fake)
 	selectInstance(t, window, "web")
-	assertHides(t, window, "limactl start")
+	assertHides(t, window, "limactl")
 	height := window.details.body.MinSize().Height
 
 	test.Tap(window.actions.commands)

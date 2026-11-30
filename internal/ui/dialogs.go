@@ -53,6 +53,13 @@ func showDialog(
 	window fyne.Window, shown dialog.Dialog, height float32, opener fyne.Focusable, onEnter func(),
 	onClose ...func(),
 ) {
+	showSizedDialog(window, shown, fyne.NewSize(dialogWidth, height), opener, onEnter, onClose...)
+}
+
+func showSizedDialog(
+	window fyne.Window, shown dialog.Dialog, size fyne.Size, opener fyne.Focusable, onEnter func(),
+	onClose ...func(),
+) {
 	canvas := window.Canvas()
 	previousKeys := canvas.OnTypedKey()
 	// The canvas receives keys only while no widget has the focus.
@@ -67,11 +74,11 @@ func showDialog(
 			closed()
 		}
 	})
-	if height == 0 {
-		height = shown.MinSize().Height
+	if size.Height == 0 {
+		size.Height = shown.MinSize().Height
 	}
 	// Sized before it is shown, so that it is centred with its final size.
-	shown.Resize(fyne.NewSize(dialogWidth, height))
+	shown.Resize(size)
 	shown.Show()
 	canvas.SetOnTypedKey(func(event *fyne.KeyEvent) {
 		switch event.Name {

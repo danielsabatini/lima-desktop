@@ -69,7 +69,7 @@ type detailsView struct {
 
 // newDetailsView builds the panel around the actions, the control that shows the
 // commands and the reasons of the unavailable actions.
-func newDetailsView(actions, commands, reasons fyne.CanvasObject) *detailsView {
+func newDetailsView(actions, edit, commands, reasons fyne.CanvasObject) *detailsView {
 	view := &detailsView{values: map[string]*widget.Label{}, state: widget.NewIcon(nil)}
 	for _, field := range detailFields {
 		value := widget.NewLabel("")
@@ -94,7 +94,8 @@ func newDetailsView(actions, commands, reasons fyne.CanvasObject) *detailsView {
 	view.others = newFrame(compactBox(
 		container.NewGridWithColumns(2, view.field("Guest OS"), view.field("Architecture")),
 		container.NewGridWithColumns(2, view.field("Virtualization driver"), view.field("Deletion protection")),
-		container.NewBorder(nil, nil, nil, container.NewCenter(commands), view.field("Directory")),
+		container.NewBorder(nil, nil, nil, container.NewCenter(container.NewGridWithColumns(2, edit, commands)),
+			view.field("Directory")),
 	))
 
 	view.problem = wrappedLabel("")

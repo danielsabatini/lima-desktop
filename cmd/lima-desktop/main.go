@@ -89,6 +89,9 @@ func main() {
 		NewCreator: func(env environment.Environment) ui.CreateFunc {
 			return client(env).Create
 		},
+		NewEditor: func(env environment.Environment) ui.EditFunc {
+			return client(env).Edit
+		},
 		HostResources: hostResources,
 		Home:          home,
 

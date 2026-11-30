@@ -15,8 +15,9 @@ import (
 )
 
 const (
-	commandsLabel = "CLI commands"
-	allActions    = "All actions"
+	commandsLabel       = "CLI"
+	commandsDialogTitle = "CLI commands"
+	allActions          = "All actions"
 )
 
 // lifecycleActions are offered in this order everywhere (FR-052).
@@ -28,6 +29,10 @@ var panelActions = append(append([]lima.Action{}, lifecycleActions...), lima.Act
 
 // commandActions are those whose command can be copied.
 var commandActions = append(append([]lima.Action{}, panelActions...), protectionActions...)
+
+// availabilityActions includes Edit, whose button sits in the details frame
+// next to CLI commands.
+var availabilityActions = append(append([]lima.Action{}, commandActions...), lima.ActionEdit)
 
 // actionHandler receives the action chosen by the user, the instance and the
 // control that was used.
@@ -41,11 +46,15 @@ type actionsPanel struct {
 	instance string
 	content  *fyne.Container
 	row      *fyne.Container
-	// commands shows the equivalent commands of the Lima command line (FR-058).
+	// edit opens the edit dialog; commands shows the equivalent CLI commands.
+	edit     *widget.Button
 	commands *widget.Button
 }
 
-func newActionsPanel(onAction actionHandler, onCommands func(name string, opener fyne.Focusable)) *actionsPanel {
+func newActionsPanel(
+	onAction actionHandler,
+	onEdit, onCommands func(name string, opener fyne.Focusable),
+) *actionsPanel {
 	panel := &actionsPanel{buttons: map[lima.Action]*widget.Button{}, reasons: captionLabel("")}
 	panel.reasons.Wrapping = fyne.TextWrapWord
 	row := container.NewHBox()
@@ -67,6 +76,9 @@ func newActionsPanel(onAction actionHandler, onCommands func(name string, opener
 		add(action)
 	}
 	add(lima.ActionDelete).Importance = widget.DangerImportance
+	panel.edit = widget.NewButtonWithIcon(editLabel, theme.DocumentCreateIcon(), nil)
+	panel.edit.OnTapped = func() { onEdit(panel.instance, panel.edit) }
+	panel.buttons[lima.ActionEdit] = panel.edit
 	panel.commands = widget.NewButtonWithIcon(commandsLabel, theme.ComputerIcon(), nil)
 	panel.commands.OnTapped = func() { onCommands(panel.instance, panel.commands) }
 	row.Layout = newActionsRow(panel.buttons)
@@ -105,7 +117,7 @@ func (p *actionsPanel) show(instance *lima.Instance, check func(lima.Action) inv
 		setVisible(p.buttons[action], applies(action, *instance))
 	}
 	offered := 0
-	for _, action := range commandActions {
+	for _, action := range availabilityActions {
 		if !applies(action, *instance) {
 			continue
 		}
@@ -164,7 +176,7 @@ func (w *Window) showCommands(name string, opener fyne.Focusable) {
 			content.Add(commandRow(command))
 		}
 	}
-	area := dialog.NewCustom(commandsLabel+" for "+name, "Close", container.NewVScroll(content), w.window)
+	area := dialog.NewCustom(commandsDialogTitle+" for "+name, "Close", container.NewVScroll(content), w.window)
 	showDialog(w.window, area, troubleshootHeight, opener, nil)
 }
 

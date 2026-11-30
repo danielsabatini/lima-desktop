@@ -1,0 +1,97 @@
+package lima
+
+import (
+	"context"
+	"errors"
+	"strconv"
+	"strings"
+)
+
+// EditRequest describes changes to the configuration of a stopped instance.
+// Nil fields are left untouched by Lima.
+type EditRequest struct {
+	Name      string
+	CPUs      *int
+	MemoryGiB *int
+	DiskGiB   *int
+	// ShareHome, when non-nil, sets the mounts to Home read-only (true) or
+	// removes all mounts (false).
+	ShareHome *bool
+	Home      string
+}
+
+func (r EditRequest) validate() error {
+	switch {
+	case ValidateName(r.Name) != nil:
+		return errors.New("the instance name is not valid")
+	case r.CPUs == nil && r.MemoryGiB == nil && r.DiskGiB == nil && r.ShareHome == nil:
+		return errors.New("no changes were requested")
+	case r.CPUs != nil && *r.CPUs < 1:
+		return errors.New("an instance needs at least 1 CPU")
+	case r.MemoryGiB != nil && *r.MemoryGiB < 1:
+		return errors.New("an instance needs at least 1 GiB of memory")
+	case r.DiskGiB != nil && (*r.DiskGiB < MinimumDiskGiB || *r.DiskGiB > MaximumDiskGiB):
+		return errors.New("the disk size is not valid")
+	case r.ShareHome != nil && *r.ShareHome && !Shareable(r.Home):
+		return errors.New("the home folder cannot be shared")
+	default:
+		return nil
+	}
+}
+
+func (r EditRequest) flags(quoteHome bool) []string {
+	var flags []string
+	if r.CPUs != nil {
+		flags = append(flags, "--cpus="+strconv.Itoa(*r.CPUs))
+	}
+	if r.MemoryGiB != nil {
+		flags = append(flags, "--memory="+strconv.Itoa(*r.MemoryGiB))
+	}
+	if r.DiskGiB != nil {
+		flags = append(flags, "--disk="+strconv.Itoa(*r.DiskGiB))
+	}
+	if r.ShareHome != nil {
+		if *r.ShareHome {
+			home := r.Home
+			if quoteHome {
+				home = shellQuote(home)
+			}
+			flags = append(flags, "--mount-only="+home)
+		} else {
+			flags = append(flags, "--mount-none")
+		}
+	}
+	return flags
+}
+
+// EditCommand returns the CLI command for the requested changes, or false if the
+// request is empty or unsafe.
+func EditCommand(request EditRequest) (string, bool) {
+	if request.validate() != nil {
+		return "", false
+	}
+	words := append([]string{"limactl", "edit"}, request.flags(true)...)
+	return strings.Join(append(words, request.Name), " "), true
+}
+
+// Edit changes the settings of a stopped instance and waits for limactl to
+// finish.
+func (c Client) Edit(ctx context.Context, request EditRequest, progress ProgressFunc) (Diagnostic, error) {
+	what := "edit instance " + request.Name
+	if err := request.validate(); err != nil {
+		return Diagnostic{}, &Error{Context: what, Cause: err.Error(), Err: err}
+	}
+
+	// "--" ends the flags so the name can never be read as one.
+	args := append([]string{"edit"}, request.flags(false)...)
+	args = append(args, "--", request.Name)
+	result, err := c.Runner.Run(ctx, c.lifecycle(args, progress))
+	diagnostic := NewDiagnostic(result, c.Redactor)
+	if err == nil || (result.ExitCode == 0 && errors.Is(err, ErrOutputTooLarge)) {
+		return diagnostic, nil
+	}
+	return diagnostic, &Error{
+		Context: what, Cause: c.cause(result, err), Retryable: true,
+		SuggestedAction: "Check the diagnostic details and try again", Err: err,
+	}
+}
