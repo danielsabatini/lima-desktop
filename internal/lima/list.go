@@ -20,6 +20,13 @@ type Resources struct {
 	Disk   *int64
 }
 
+// Mount is a folder of the host that an instance can reach.
+type Mount struct {
+	// Location is redacted: the home folder is written as "~".
+	Location string
+	Writable bool
+}
+
 // Instance is a virtual machine reported by Lima.
 type Instance struct {
 	// Name identifies the instance. It is external input: validate it with
@@ -36,6 +43,10 @@ type Instance struct {
 	Protected bool
 	// MinimumLimaVersion is the oldest Lima able to manage the instance, or "".
 	MinimumLimaVersion string
+	// Mounts are the folders of the host it can reach. MountsKnown tells an
+	// instance without any from one whose configuration was not reported.
+	Mounts      []Mount
+	MountsKnown bool
 	// Message and Errors are already redacted.
 	Message string
 	Errors  []string
@@ -69,6 +80,10 @@ type listEntry struct {
 	Config    struct {
 		MinimumLimaVersion string `json:"minimumLimaVersion"`
 		OS                 string `json:"os"`
+		Mounts             []struct {
+			Location string `json:"location"`
+			Writable bool   `json:"writable"`
+		} `json:"mounts"`
 	} `json:"config"`
 }
 
@@ -116,6 +131,12 @@ func (c Client) parseInstance(line []byte) (Instance, error) {
 		Protected:          entry.Protected,
 		MinimumLimaVersion: entry.Config.MinimumLimaVersion,
 		Message:            c.Redactor.Redact(entry.Message),
+	}
+	// A configuration always names the system; without it nothing is known.
+	instance.MountsKnown = entry.Config.OS != ""
+	for _, mount := range entry.Config.Mounts {
+		instance.Mounts = append(instance.Mounts,
+			Mount{Location: c.Redactor.Redact(mount.Location), Writable: mount.Writable})
 	}
 	if len(entry.Errors) > 0 {
 		instance.Errors = c.Redactor.Lines(entry.Errors)
