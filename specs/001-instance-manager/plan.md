@@ -82,6 +82,7 @@ Constituição v1.6.0. Classificação por obrigação: **Conforme**, **N/A** (c
 | VI | Tokens de análise não versionados | Conforme | R19 (`SONAR_TOKEN` só no ambiente) |
 | VII | Clareza, feedback, acessibilidade | Conforme | [contracts/ui.md](contracts/ui.md); teclado completo; limitação de leitor de tela registrada (R17) |
 | VII | Linux, macOS e Windows na arquitetura; SO isolado | Conforme | `internal/platform` (R12, R13, R14, R16) |
+| I, IV | Consulta ao convidado: comando fixo somente de leitura por interface documentada, sem iniciar instâncias, resposta tratada como entrada externa | Conforme | R25, R22, R24 (FR-059–FR-061) |
 | VII | Identidade própria; referências só consultadas; nada de terceiros reproduzido | Conforme | R20, FR-058 |
 | VIII | Spec, plano, tarefas; fontes oficiais; divergências justificadas; rastreabilidade | Conforme | [research.md](research.md) |
 | IX | Títulos em inglês, conteúdo em pt-BR; documentação reflete o implementado; nota de aprendizado | Conforme | Artefatos desta pasta; `docs/learning/` previsto |

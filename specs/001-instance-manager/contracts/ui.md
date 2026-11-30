@@ -25,11 +25,11 @@ Desktop).
 │                  [warnings]              [Troubleshoot] [Refresh] │
 ├──────────────────────────────┬────────────────────────────────────┤
 │ Instance list                │ Instance details                   │
-│  ● Running  name  vmType     │  name, status, allocated CPU/memory│
-│    arch · CPU/mem/disk       │  /disk, arch, vmType, directory    │
-│              [Stop][Restart] │  [Start] [Stop] [Restart] [Delete] │
-│  ○ Stopped  name  ...        │  operation progress / result       │
-│                      [Start] │                                    │
+│    name   Running [Stop][Re] │  operation progress / result       │
+│  ● OS | vmType | arch        │  name, status, guest OS, allocated │
+│    CPU | memory | disk       │  CPU/memory/disk, arch, vmType,    │
+│    name   Stopped    [Start] │  directory                         │
+│  ○ ...                       │  [Start] [Stop] [Restart] [Delete] │
 └──────────────────────────────┴────────────────────────────────────┘
 ```
 
@@ -55,8 +55,9 @@ Instância com `errors` não vazio mostra também o ícone de alerta ao lado do 
 
 - Ordem alfabética por nome, sem diferenciar maiúsculas de minúsculas.
 - A seleção é preservada pelo nome entre atualizações do inventário.
-- Cada linha tem o indicador de estado e três linhas de texto: nome e estado; driver e
-  arquitetura; CPU, memória e disco alocados.
+- Cada linha tem o indicador de estado e três linhas de texto: nome, estado e ações rápidas;
+  sistema operacional convidado, driver e arquitetura; CPU, memória e disco alocados. Os valores de
+  uma mesma linha são separados por "|".
 - Nomes longos são truncados com reticências na lista; o nome completo aparece nos detalhes (o
   Fyne não oferece tooltips, R17).
 - A lista rola verticalmente, e a instância selecionada permanece visível após atualizações.
@@ -66,6 +67,8 @@ Instância com `errors` não vazio mostra também o ícone de alerta ao lado do 
 ## Details Panel
 
 - Sem instância selecionada: "Select an instance to see its details".
+- Campo "Guest OS": a distribuição informada pelo convidado quando conhecida; senão, o tipo
+  reportado pelo Lima (FR-059, FR-060).
 - Ordem, de cima para baixo: progresso ou resultado da operação (visível sem rolagem), campos da
   instância e ações. Um motivo de indisponibilidade comum a ações consecutivas aparece uma vez.
 - **Requested vs observed** (identidade, R20): durante uma operação, o painel exibe lado a lado

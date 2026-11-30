@@ -23,6 +23,7 @@ mudança neste contrato exige atualização do `research.md` e dos testes de con
 | Iniciar | `limactl --tty=false --log-format=json start -- <name>` | Do Lima (padrão 10 min) | Código 0 e estado `Running` confirmado |
 | Desligar | `limactl --tty=false --log-format=json stop -- <name>` | Nenhum | Código 0 e estado `Stopped` confirmado |
 | Reiniciar | `limactl --tty=false --log-format=json restart -- <name>` | Do Lima | Código 0 e estado `Running` confirmado |
+| Sistema convidado | `limactl --tty=false --log-format=json shell --start=false --workdir=/ <name> cat /etc/os-release` | 15 s | Código 0; nunca inicia a instância (R25) |
 | Excluir | `limactl --tty=false --log-format=json delete -- <name>` | Nenhum | Código 0 e instância ausente da listagem |
 
 Flags **proibidas** nesta funcionalidade: `--force`/`-f` (desligamento e exclusão forçados estão
@@ -73,6 +74,7 @@ Campos explicitamente **ignorados**: `identityFile`, `templates`, `defaultTempla
 | `message` | string, opcional | Diagnóstico |
 | `errors` | array de strings, opcional | Diagnóstico e estado anômalo |
 | `config.minimumLimaVersion` | string, opcional | Compatibilidade da instância |
+| `config.os` | string, opcional, ex.: `Linux` | Tipo do sistema convidado |
 
 **Parsing rules**:
 

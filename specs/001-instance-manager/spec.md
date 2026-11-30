@@ -32,6 +32,12 @@ interoperabilidade com a CLI do Lima e experiência desktop em Linux AMD64."
 - Q: Qual é a versão mínima suportada do Lima e contra quais versões a aplicação é testada? → A:
   Mínima 2.0.0; os testes MUST sempre cobrir a mínima (2.0.0) e a mais recente validada (2.3.0).
 
+### Session 2026-11-30
+
+- Q: Como a aplicação deve informar o sistema operacional de cada instância? → A: O tipo reportado
+  pelo Lima (por exemplo, `Linux`) sempre; para instâncias Linux em execução, a distribuição e a
+  versão informadas pelo próprio sistema convidado, sem iniciar nenhuma instância para obtê-las.
+
 ## User Scenarios & Testing *(mandatory)*
 
 ### User Story 1 - Environment Discovery and Instance Inventory (Priority: P1)
@@ -159,6 +165,10 @@ exclusão só ocorre após a confirmação e que o cancelamento a preserva.
    exclui.
 7. **Given** uma instância em execução, **When** o usuário visualiza as ações disponíveis,
    **Then** a exclusão não está disponível até que a instância seja desligada.
+8. **Given** uma instância Linux desligada, **When** o usuário a visualiza, **Then** a aplicação
+   informa o tipo do sistema operacional convidado, sem iniciar a instância.
+9. **Given** uma instância Linux em execução e pronta, **When** o usuário a visualiza, **Then** a
+   aplicação informa a distribuição e a versão reportadas pelo próprio sistema convidado.
 
 ---
 
@@ -409,6 +419,14 @@ o estado exibido após reabrir.
 - **FR-058**: Para cada ação de ciclo de vida (iniciar, desligar, reiniciar e excluir), a aplicação
   MUST permitir visualizar e copiar o comando equivalente da CLI do Lima para a instância
   selecionada, de modo que o usuário possa executar a mesma operação fora da aplicação.
+- **FR-059**: A aplicação MUST exibir, no inventário e nos detalhes, o tipo de sistema operacional
+  convidado reportado pelo Lima, quando disponível.
+- **FR-060**: Para instâncias Linux em execução, a aplicação MUST exibir a distribuição e a versão
+  informadas pelo próprio sistema convidado. A aplicação MUST NOT iniciar uma instância para obter
+  essa informação; enquanto ela não estiver disponível, MUST exibir o tipo do sistema.
+- **FR-061**: Para obter a informação do convidado, a aplicação MUST executar apenas um comando fixo
+  de leitura, sem entradas do usuário além do nome validado da instância, MUST NOT alterar o
+  convidado e MUST tratar a resposta como entrada externa.
 
 ### Key Entities *(include if feature involves data)*
 
@@ -467,6 +485,9 @@ o estado exibido após reabrir.
 - **SC-010**: Em nenhum caso de teste os detalhes, os diagnósticos ou o log exibem scripts de
   provisionamento, parâmetros de template, variáveis de ambiente, chaves ou caminhos de
   credenciais.
+- **SC-011**: Em 100% das instâncias Linux de teste em execução e prontas, a distribuição e a versão
+  exibidas correspondem às do sistema convidado e aparecem em até 15 segundos, em condições normais
+  de carga; nenhuma instância é iniciada para obtê-las.
 
 ## Assumptions
 

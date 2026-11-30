@@ -187,6 +187,21 @@ do código (`*_test.go`), conforme a convenção do Go; fixtures em `internal/li
 
 ---
 
+## Phase 5b: User Story 3 - Guest Operating System (Priority: P3)
+
+**Goal**: Informar o sistema operacional de cada instância (spec FR-059–FR-061, SC-011)
+
+**Independent Test**: Instâncias desligadas mostram o tipo; instâncias em execução mostram a distribuição do próprio convidado, sem que nenhuma seja iniciada pela consulta
+
+- [X] T101 [P] [US3] Escrever testes de `config.os`, da consulta ao convidado (argumentos, `--start=false`, limites, sanitização) em `internal/lima/guest_test.go` e `internal/lima/list_test.go` para `data-model.md` `Instance.OS` e `GuestOS.Name` (research.md R25)
+- [X] T102 [P] [US3] Escrever testes das regras de consulta e descarte em `internal/inventory/guests_test.go` para `data-model.md` `GuestOS.InstanceName` e `GuestOS.NextAttempt`
+- [X] T103 [US3] Implementar `Instance.OS` em `internal/lima/list.go` e a consulta em `internal/lima/guest.go` conforme `data-model.md` `Instance.OS` e `GuestOS.Name` (spec FR-059, FR-061)
+- [X] T104 [US3] Implementar o cache em memória em `internal/inventory/guests.go` conforme `data-model.md` `GuestOS.InstanceName`, `GuestOS.Name` e `GuestOS.NextAttempt` (spec FR-060)
+- [X] T105 [US3] Exibir o sistema na lista e nos detalhes e ligar a consulta à atualização automática em `internal/ui/instance_list.go`, `internal/ui/details_view.go`, `internal/ui/window.go` e `cmd/lima-desktop/main.go` (spec FR-059, FR-060)
+- [X] T106 [US3] Escrever testes de integração nas duas versões do Lima: consulta em instância desligada não a inicia, em `internal/lima/integration_test.go`; e, com `LIMA_DESKTOP_IT_LIFECYCLE=1`, consulta em instância em execução em `internal/lima/lifecycle_integration_test.go` (constituição VI; research.md R18, R25)
+
+---
+
 ## Phase 6: User Story 4 - External Changes and Failure Recovery (Priority: P4)
 
 **Goal**: Refletir alterações externas em até 5 segundos, recuperar estado após reabertura e garantir uma única cópia

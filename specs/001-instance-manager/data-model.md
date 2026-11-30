@@ -89,6 +89,7 @@ Uma máquina virtual reportada por `limactl list --json` (contrato em
 | `Dir` | Diretório da instância | Opcional |
 | `VMType` | Driver de virtualização | Opcional |
 | `Arch` | Arquitetura do sistema convidado | Opcional |
+| `OS` | Tipo do sistema operacional convidado (`config.os`) | Opcional |
 | `Resources` | `AllocatedResources` | Opcional por campo |
 | `Protected` | Protegida contra exclusão | Sempre presente desde o Lima 2.0.0 |
 | `MinimumLimaVersion` | Versão mínima exigida pela instância | Opcional (`config.minimumLimaVersion`) |
@@ -103,6 +104,21 @@ Uma máquina virtual reportada por `limactl list --json` (contrato em
   inválido também torna a instância incompatível (R4).
 - `Errors` não vazio gera alerta na instância, sem alterar a disponibilidade de ações.
 - Nenhum outro campo da saída do Lima é decodificado (R5, FR-037).
+
+## GuestOS
+
+Distribuição e versão informadas pelo sistema convidado (R25). É informação em memória, nunca
+persistida.
+
+| Field | Description |
+|---|---|
+| `InstanceName` | Instância |
+| `Name` | Texto sanitizado, até 80 caracteres |
+| `NextAttempt` | Momento a partir do qual uma consulta que falhou pode ser repetida |
+
+**Rules**: consultar apenas instâncias `Running`, com `OS = Linux`, nome válido, compatíveis e sem
+operação ativa; descartar quando a instância deixa `Running`, desaparece ou recebe uma operação;
+repetir após falha somente depois de 10 s.
 
 ## ObservedState
 

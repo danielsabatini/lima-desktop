@@ -339,6 +339,8 @@ essas teclas no canvas enquanto o diálogo está aberto e devolve o foco ao cont
     `limactl` por acaso. O teste de ciclo de vida completo, que baixa uma imagem, só roda com
     `LIMA_DESKTOP_IT_LIFECYCLE=1`. Quando uma nova versão do Lima for validada, ela substitui a
     2.3.0 em `LIMA_TEST_VERSIONS` e no script.
+  - **Teste de ciclo de vida**: declara a própria imagem (Alpine 3.24, endereço e checksum fixos),
+    porque a distribuição 2.0.0 do Lima não traz os modelos de imagem (`templates/_images` vazio).
   - **Diferença observada entre versões**: as mensagens de erro citam nomes com `"nome"` na 2.0.0
     e com crases na 2.3.0; comparações usam apenas o trecho estável.
   - **Race detector**: `go test -race ./...` no Linux AMD64.
@@ -463,6 +465,25 @@ O que distingue o Lima Desktop e orienta suas decisões próprias:
   decidido na spec de empacotamento e distribuição.
 - **Alternatives considered**: Inventar um ID agora (seria uma decisão sem requisito concreto).
 
+## R25. Guest operating system
+
+- **Decision**: Exibir `config.os` de `list --json` (tipo, por exemplo `Linux`) e, para instâncias
+  Linux em execução, o `PRETTY_NAME` (ou `NAME` e `VERSION_ID`) do arquivo os-release, obtido com
+  `limactl --tty=false --log-format=json shell --start=false --workdir=/ <name> cat /etc/os-release`,
+  com timeout de 15 s e limite de 64 KiB.
+- **Rules**: consultar somente instâncias `Running`, Linux, com nome válido, compatíveis e sem
+  operação ativa; uma consulta por vez; resultado mantido em memória enquanto a instância continuar
+  em execução e descartado quando ela deixa esse estado ou recebe uma operação; após falha (por
+  exemplo, convidado ainda iniciando), nova tentativa depois de 10 s.
+- **Security**: comando fixo e somente de leitura; `--start=false` impede iniciar a instância;
+  `--workdir=/` evita depender do diretório do host; a resposta tem caracteres de controle removidos
+  e é limitada a 80 caracteres (FR-061).
+- **Rationale**: o Lima não informa a distribuição na listagem; o arquivo os-release (padrão
+  freedesktop.org) é a fonte do próprio sistema. `limactl shell` é interface documentada
+  (princípio IV).
+- **Alternatives considered**: deduzir pelo nome do arquivo de imagem (não é contrato e pode estar
+  desatualizado; rejeitado); somente o tipo `Linux` (não atende à necessidade).
+
 ## R22. External input validation
 
 | Input | Validation | On failure |
@@ -475,6 +496,7 @@ O que distingue o Lima Desktop e orienta suas decisões próprias:
 | `/etc/os-release` | Somente `ID` e `ID_LIKE`, comparados a uma lista fixa (R16) | Somente o link oficial é exibido |
 | stderr do `limactl` | JSON por linha; redação (R11); limite de tamanho (R5) | Tratado como texto, também com redação |
 | Mensagem do canal de instância única | Igual a `focus\n`, até 16 bytes, prazo de 1 s (R13) | Conexão fechada e evento registrado |
+| os-release do convidado | Somente `PRETTY_NAME`, `NAME` e `VERSION_ID`; sem caracteres de controle; até 80 caracteres; até 64 KiB lidos (R25) | Exibido apenas o tipo do sistema |
 | Nome digitado na exclusão | Igualdade exata com o nome validado (FR-032) | Confirmação desabilitada |
 
 ## R23. Dependency evaluation
@@ -515,5 +537,7 @@ pelo `govulncheck`.
   - Exclusão ou criação acidental de instâncias: mitigado por confirmação por nome, revalidação e
     ausência de flags forçadas (R8, FR-032).
   - Vulnerabilidades em dependências: mitigado por `govulncheck` e SonarQube (R19, R23).
+  - Convidado comprometido respondendo conteúdo manipulado: mitigado por limite de tamanho,
+    remoção de caracteres de controle e uso apenas como texto exibido (R25).
 - **Out of scope**: um atacante com os mesmos privilégios do usuário (pode executar o próprio
   `limactl`), comprometimento do sistema operacional e da instalação do Lima.
