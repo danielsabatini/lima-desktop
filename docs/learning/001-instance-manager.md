@@ -121,3 +121,16 @@ com o local no código e a documentação oficial.
 | Goroutine lifecycle | `WaitGroup` e `context` garantem que o trabalho termina ao fechar | `internal/ui/window.go` | [Go Concurrency Patterns: Context](https://go.dev/blog/context) |
 | Containers and layouts | `Border`, `VBox`, `Stack` e `HSplit` posicionam os componentes | `internal/ui/` | [Containers and Layout](https://docs.fyne.io/explore/layouts/) |
 
+## Operations and Polling
+
+| Concept | Explanation | Where | Reference |
+|---|---|---|---|
+| State machine | Uma operação passa por estados definidos: `Requested`, `Running`, `Confirming` e um estado final | `internal/inventory/operations.go` | [Go constants](https://go.dev/ref/spec#Constant_declarations) |
+| Pure function | `Check` só depende dos argumentos e não faz entrada ou saída, por isso é fácil de testar | `internal/inventory/availability.go` | [Effective Go: Functions](https://go.dev/doc/effective_go#functions) |
+| Channels | Um canal entrega os "ticks" do relógio de uma goroutine para outra | `internal/inventory/poller.go` | [Channels](https://go.dev/doc/effective_go#channels) |
+| `select` | Espera o primeiro de vários canais; com `default`, não bloqueia | `Poll` | [A Tour of Go: Select](https://go.dev/tour/concurrency/5) |
+| `time.Ticker` | Emite um valor em intervalos regulares e deve ser parado com `Stop` | `internal/ui/app.go` | [time.Ticker](https://pkg.go.dev/time#Ticker) |
+| `sync.Mutex.TryLock` | Tenta obter o bloqueio sem esperar; usado para pular um ciclo | `internal/ui/window.go` | [Mutex.TryLock](https://pkg.go.dev/sync#Mutex.TryLock) |
+| `atomic.Pointer` | Troca um valor entre goroutines com segurança, sem mutex | `Window.polled` | [sync/atomic](https://pkg.go.dev/sync/atomic#Pointer) |
+| Lock before callbacks | O mutex é liberado antes de chamar `onChange`, para evitar travamento | `Tracker.update` | [Share by communicating](https://go.dev/doc/effective_go#sharing) |
+
