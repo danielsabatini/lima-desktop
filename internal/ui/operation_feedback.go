@@ -25,6 +25,8 @@ func progressLabel(action lima.Action) string {
 		return "Creating…"
 	case lima.ActionEdit:
 		return "Editing…"
+	case lima.ActionShell:
+		return "Launching terminal…"
 	case lima.ActionProtect:
 		return "Protecting…"
 	case lima.ActionUnprotect:
@@ -91,6 +93,8 @@ func pastTense(action lima.Action) string {
 		return "Created"
 	case lima.ActionEdit:
 		return "Edited"
+	case lima.ActionShell:
+		return inventory.TerminalLaunched
 	case lima.ActionProtect:
 		return "Protected"
 	case lima.ActionUnprotect:

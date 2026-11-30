@@ -34,6 +34,8 @@ O formato segue [Keep a Changelog 1.1](https://keepachangelog.com/en/1.1.0/), e 
   aumentar) e o compartilhamento da pasta pessoal somente leitura, com comando equivalente da CLI e
   acompanhamento na **Activity**.
 - Botão **CLI commands** renomeado para **CLI**, com a mesma largura de **Edit**.
+- Ação **Shell** abre o terminal externo em uma instância em execução e oferece o comando em
+  **CLI**; a **Activity** indica se o pedido de abertura foi entregue ao lançador.
 - Proteção contra exclusão, na criação ou pelos botões **Protect** e **Unprotect**.
 - Área **Instance information** com os motivos das ações indisponíveis, os problemas da instância e
   avisos sobre as pastas alcançadas, os recursos, a recuperação e os convidados Windows e FreeBSD,

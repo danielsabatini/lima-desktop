@@ -137,6 +137,27 @@ func TestTrackerSucceeds(t *testing.T) {
 	}
 }
 
+func TestTrackerShell(t *testing.T) {
+	for _, state := range []lima.State{lima.StateStopped, lima.StateRunning} {
+		t.Run(string(state), func(t *testing.T) {
+			h, fake := newHarness(), newFakeLima(state)
+			operation := h.perform(t, h.request(fake, lima.ActionShell))
+
+			if state == lima.StateStopped {
+				if operation.State != StateDiscarded || len(fake.ran) != 0 {
+					t.Errorf("stopped shell: %+v, ran %v", operation, fake.ran)
+				}
+				return
+			}
+			if !slices.Equal(fake.ran, []string{"Shell dev"}) || operation.State != StateSucceeded ||
+				operation.Result == nil || operation.Result.Message != "Terminal launched" ||
+				!slices.Equal(h.states, []State{StateRunning, StateSucceeded}) {
+				t.Errorf("shell: %+v, ran %v, states %v", operation, fake.ran, h.states)
+			}
+		})
+	}
+}
+
 func TestTrackerWaitsForTheObservedState(t *testing.T) {
 	h, fake := newHarness(), newFakeLima(lima.StateStopped)
 	fake.effect = func(*lima.Instance, lima.Action) {}

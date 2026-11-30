@@ -20,7 +20,7 @@ func eligibleStates(action lima.Action) []lima.State {
 	case lima.ActionStart:
 		// "limactl start" also recovers instances left broken by a crash.
 		return []lima.State{lima.StateStopped, lima.StateBroken}
-	case lima.ActionStop, lima.ActionRestart:
+	case lima.ActionStop, lima.ActionRestart, lima.ActionShell:
 		return []lima.State{lima.StateRunning}
 	case lima.ActionDelete, lima.ActionEdit:
 		// Editing or removing another state would interrupt or force it.

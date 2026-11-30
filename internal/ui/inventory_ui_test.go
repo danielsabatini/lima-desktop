@@ -63,6 +63,7 @@ type fakeServices struct {
 	createErr     error
 	edited        []lima.EditRequest
 	editErr       error
+	openShell     func(context.Context, environment.Environment, string) error
 	// steps are reported by each command, and duringSteps runs after them.
 	steps       []lima.Step
 	duringSteps func()
@@ -113,6 +114,7 @@ func (f *fakeServices) services() Services {
 		NewTemplates: func(environment.Environment) TemplatesFunc { return f.listTemplates },
 		NewCreator:   func(environment.Environment) CreateFunc { return f.create },
 		NewEditor:    func(environment.Environment) EditFunc { return f.edit },
+		OpenShell:    f.openShell,
 		HostResources: func(environment.Environment) inventory.HostResources {
 			return f.host
 		},

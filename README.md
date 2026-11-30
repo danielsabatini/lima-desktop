@@ -37,6 +37,8 @@ instâncias estão implementados.
   computador que ela alcança e avisos sobre recursos, recuperação e convidados Windows e FreeBSD. O
   que foi feito fica na **Activity**.
 - Comandos equivalentes da CLI do Lima, prontos para copiar, no botão **CLI**.
+- Abrir uma sessão interativa numa instância em execução com **Shell**. A sessão fica em uma
+  janela externa e pode continuar depois que o Lima Desktop é fechado.
 - Identidade visual própria, com tema claro, escuro ou o do sistema, escolhido na barra superior.
 - Uma única cópia da aplicação por usuário. Fechá-la nunca interrompe uma máquina virtual.
 
@@ -97,6 +99,8 @@ novamente. O log fica apenas no computador, em `$XDG_STATE_HOME/lima-desktop/` o
 - Com o pacote oficial do Lima 2.0.0, que vem incompleto, não é possível criar instâncias; atualize
   para o 2.0.1 ou posterior.
 - Os modelos de FreeBSD e Windows são oferecidos, mas não são validados neste projeto.
+- A abertura automática de **Shell** no Linux depende de `xdg-terminal-exec` com terminal
+  configurado, GNOME Terminal ou Konsole. Sem um deles, copie o comando em **CLI**.
 - O sistema operacional detalhado aparece somente enquanto a instância está em execução.
 - Encerrar o processo por um sinal, como `Ctrl+C` no terminal, não pede confirmação. As operações
   em andamento continuam no Lima.
