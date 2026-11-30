@@ -79,6 +79,10 @@ type Window struct {
 	actions   *actionsPanel
 	feedback  *feedbackPanel
 	notice    *notice
+
+	rediscovery inventory.Rediscovery
+	// quitting reports that the confirmation to quit is open.
+	quitting bool
 }
 
 // lister is what the background work needs from a ready environment.
@@ -150,6 +154,7 @@ func newWindow(app fyne.App, services Services, dispatch dispatcher) *Window {
 	w.window.Canvas().AddShortcut(
 		&desktop.CustomShortcut{KeyName: fyne.KeyR, Modifier: fyne.KeyModifierShortcutDefault},
 		w.refreshShortcut)
+	w.window.SetCloseIntercept(w.requestClose)
 	w.showView(w.loading.content)
 	return w
 }
@@ -201,6 +206,7 @@ func (w *Window) refresh() {
 			w.setBusy(false)
 			w.showInventory()
 			w.askGuests()
+			w.rediscoverIfLost()
 		}
 	})
 }
@@ -289,8 +295,17 @@ func (w *Window) pollCycle(ctx context.Context) {
 			if w.ready.Visible() {
 				w.render()
 				w.askGuests()
+				w.rediscoverIfLost()
 			}
 		})
+	}
+}
+
+// rediscoverIfLost repeats the discovery when limactl can no longer be run.
+func (w *Window) rediscoverIfLost() {
+	if !w.busy && w.rediscovery.Needed(w.store.Snapshot().Err) {
+		w.logger.Info("limactl cannot be run, checking the environment again")
+		w.discover()
 	}
 }
 
@@ -355,6 +370,7 @@ func (w *Window) render() {
 	}
 	w.bar.showOperations(w.tracker.ActiveCount())
 
+	selected := w.listing.selected
 	w.listing.show(snapshot.Instances)
 	setVisible(w.listing.widget, snapshot.Loaded && len(snapshot.Instances) > 0)
 	setVisible(w.empty, snapshot.Loaded && len(snapshot.Instances) == 0 && !snapshot.Outdated)
@@ -367,6 +383,33 @@ func (w *Window) render() {
 		w.banner.message.SetText(message)
 	}
 	w.listArea.Refresh()
+	if selected != "" && w.listing.selected == "" && snapshot.Err == nil {
+		w.selectionLost(selected)
+	}
+}
+
+// selectionLost handles a selected instance that no longer exists. Unless the
+// application is deleting it, the user is told (FR-045).
+func (w *Window) selectionLost(name string) {
+	operation, found := w.tracker.Operation(name)
+	deletedHere := found && operation.Action == lima.ActionDelete &&
+		(operation.Active() || operation.State == inventory.StateSucceeded)
+	if !deletedHere {
+		w.notice.show(warningIcon(), "Instance "+name+" no longer exists")
+	}
+	w.focusList()
+}
+
+// focusList moves the focus to the list, without taking it from a dialog.
+func (w *Window) focusList() {
+	canvas := w.window.Canvas()
+	switch {
+	case canvas.Overlays().Top() != nil:
+	case len(w.listing.instances) == 0:
+		canvas.Unfocus()
+	default:
+		canvas.Focus(w.listing.widget)
+	}
 }
 
 // showSelection fills the details panel; instance is nil without a selection.
@@ -452,15 +495,14 @@ func (w *Window) operationChanged(operation inventory.Operation) {
 // showOperation displays a change of an operation. A deleted instance leaves the
 // list, so its success is announced above the content (FR-040).
 func (w *Window) showOperation(operation inventory.Operation) {
-	if operation.Action == lima.ActionDelete && operation.State == inventory.StateSucceeded {
-		w.tracker.Forget(operation.InstanceName)
-		w.notice.show("Instance " + operation.InstanceName + " was deleted")
+	deleted := operation.Action == lima.ActionDelete && operation.State == inventory.StateSucceeded
+	if deleted {
+		w.notice.show(successIcon(), "Instance "+operation.InstanceName+" was deleted")
 	}
 	w.render()
-	// The focus of an instance that no longer exists goes to the list.
-	deleted := operation.Action == lima.ActionDelete && operation.State == inventory.StateSucceeded
-	if deleted && w.listing.selected == "" && w.window.Canvas().Overlays().Top() == nil {
-		w.window.Canvas().Focus(w.listing.widget)
+	// Only after rendering, which needs to know who deleted the instance.
+	if deleted {
+		w.tracker.Forget(operation.InstanceName)
 	}
 }
 

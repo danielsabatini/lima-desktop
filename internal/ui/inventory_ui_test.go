@@ -42,6 +42,8 @@ type fakeServices struct {
 	// clock is the time seen by the window, and pendingTick its next refresh.
 	clock       time.Time
 	pendingTick func()
+	// delay is the wait asked for pendingTick.
+	delay time.Duration
 	// poll runs one automatic listing, once polling has started.
 	poll  func(context.Context)
 	polls int
@@ -126,8 +128,8 @@ func (f *fakeServices) dispatcher() dispatcher {
 			f.polls++
 			f.poll = cycle
 		},
-		schedule: func(_ time.Duration, tick func()) func() bool {
-			f.pendingTick = tick
+		schedule: func(delay time.Duration, tick func()) func() bool {
+			f.pendingTick, f.delay = tick, delay
 			return func() bool { return true }
 		},
 	}
