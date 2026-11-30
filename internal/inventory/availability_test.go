@@ -130,3 +130,25 @@ func TestCheckProtectedInstanceMayStart(t *testing.T) {
 		t.Errorf("Check() = %+v", got)
 	}
 }
+
+func TestStopIsAllowedWhileStarting(t *testing.T) {
+	running := lima.Instance{Name: "dev", State: lima.StateRunning}
+	stopped := lima.Instance{Name: "dev", State: lima.StateStopped}
+
+	if got := CheckAction(readyEnv(), running, lima.ActionStart, lima.ActionStop); !got.Allowed {
+		t.Errorf("Stop while starting: %+v", got)
+	}
+	for _, action := range []lima.Action{lima.ActionStart, lima.ActionRestart, lima.ActionDelete, lima.ActionProtect} {
+		if got := CheckAction(readyEnv(), running, lima.ActionStart, action); got.Allowed {
+			t.Errorf("%s was allowed while starting", action)
+		}
+	}
+	// Before Lima reports Running, Stop is still unavailable.
+	if got := CheckAction(readyEnv(), stopped, lima.ActionStart, lima.ActionStop); got.Allowed {
+		t.Errorf("Stop while Stopped: %+v", got)
+	}
+	// During another action, Stop is blocked as before.
+	if got := CheckAction(readyEnv(), running, lima.ActionRestart, lima.ActionStop); got.Allowed {
+		t.Errorf("Stop during Restart: %+v", got)
+	}
+}

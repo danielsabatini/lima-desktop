@@ -72,6 +72,7 @@ type harness struct {
 	tracker *Tracker
 	store   *Store
 	clock   *fakeClock
+	mu      sync.Mutex
 	states  []State
 	// onWait runs at each pause between confirmation listings.
 	onWait func()
@@ -87,7 +88,11 @@ func newHarness() *harness {
 		}
 		return true
 	}
-	h.tracker = NewTracker(h.store, h.clock.Now, wait, func(op Operation) { h.states = append(h.states, op.State) })
+	h.tracker = NewTracker(h.store, h.clock.Now, wait, func(op Operation) {
+		h.mu.Lock()
+		h.states = append(h.states, op.State)
+		h.mu.Unlock()
+	})
 	return h
 }
 
@@ -347,5 +352,104 @@ func TestSleepContext(t *testing.T) {
 	}
 	if NewTracker(NewStore(nil), nil, nil, nil) == nil {
 		t.Error("NewTracker() = nil")
+	}
+}
+
+func TestOperationsKeepTheirOwnStateByID(t *testing.T) {
+	h, fake := newHarness(), newFakeLima(lima.StateStopped)
+	first, err := h.tracker.Start(h.request(fake, lima.ActionStart))
+	if err != nil {
+		t.Fatal(err)
+	}
+	first(context.Background())
+	fake.runErr = errDown
+	second, err := h.tracker.Start(h.request(fake, lima.ActionStop))
+	if err != nil {
+		t.Fatal(err)
+	}
+	second(context.Background())
+
+	history := h.tracker.History()
+	if len(history) != 2 || history[0].ID <= history[1].ID {
+		t.Fatalf("history = %+v", history)
+	}
+	if history[1].State != StateSucceeded || history[0].State != StateFailed {
+		t.Errorf("states = %s, %s", history[1].State, history[0].State)
+	}
+}
+
+func TestForcedShutdownEndsAsForced(t *testing.T) {
+	h, fake := newHarness(), newFakeLima(lima.StateRunning)
+	request := h.request(fake, lima.ActionStop)
+	request.Run = func(
+		ctx context.Context, action lima.Action, name string, progress lima.ProgressFunc,
+	) (lima.Diagnostic, error) {
+		progress(lima.Step{Key: "powerdown", Text: "Asking the guest to shut down"})
+		progress(lima.Step{Key: "force", Text: "Forcing", Warning: true})
+		return fake.run(ctx, action, name, nil)
+	}
+
+	got := h.perform(t, request)
+
+	if got.State != StateForced || !strings.Contains(got.Result.Message, "forced") {
+		t.Errorf("operation = %+v %+v", got, got.Result)
+	}
+}
+
+func TestStopWhileStartingInterruptsTheStart(t *testing.T) {
+	h, fake := newHarness(), newFakeLima(lima.StateStopped)
+	startDone := make(chan struct{})
+	startReq := h.request(fake, lima.ActionStart)
+	startReq.Run = func(
+		_ context.Context, _ lima.Action, _ string, _ lima.ProgressFunc,
+	) (lima.Diagnostic, error) {
+		fake.mu.Lock()
+		fake.instances[0].State = lima.StateRunning
+		fake.mu.Unlock()
+		<-startDone
+		fake.mu.Lock()
+		fake.instances[0].State = lima.StateStopped
+		fake.mu.Unlock()
+		return lima.Diagnostic{ExitCode: 1}, &lima.Error{Context: "start instance dev", Cause: "exiting"}
+	}
+	execStart, err := h.tracker.Start(startReq)
+	if err != nil {
+		t.Fatal(err)
+	}
+	go execStart(context.Background())
+
+	// Wait until the start is running and Lima reports Running.
+	for {
+		op, _ := h.tracker.Operation("dev")
+		instances, _ := fake.list(context.Background())
+		if op.State == StateRunning && instances[0].State == lima.StateRunning {
+			break
+		}
+		time.Sleep(time.Millisecond)
+	}
+
+	// Only Stop may run alongside an active Start.
+	if _, err := h.tracker.Start(h.request(fake, lima.ActionRestart)); err == nil {
+		t.Error("Restart was allowed while starting")
+	}
+	execStop, err := h.tracker.Start(h.request(fake, lima.ActionStop))
+	if err != nil {
+		t.Fatalf("Stop during Start: %v", err)
+	}
+	// A second Stop is refused while the first runs.
+	if _, err := h.tracker.Start(h.request(fake, lima.ActionStop)); err == nil {
+		t.Error("second Stop was allowed")
+	}
+
+	close(startDone)
+	execStop(context.Background())
+	for h.tracker.Active("dev") {
+		time.Sleep(time.Millisecond)
+	}
+
+	history := h.tracker.History()
+	if len(history) != 2 || history[0].Action != lima.ActionStop || history[0].State != StateSucceeded ||
+		history[1].Action != lima.ActionStart || history[1].State != StateInterrupted {
+		t.Errorf("history = %+v", history)
 	}
 }
