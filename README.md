@@ -24,9 +24,11 @@ implementados.
 - Iniciar, desligar, reiniciar e excluir instâncias. A exclusão é confirmada pela digitação do nome
   e nunca é forçada.
 - Área **Activity**, no rodapé, com as operações em andamento e as 50 mais recentes da sessão. A
-  divisória ajusta a altura, também pelas setas quando tem o foco. Na criação, no início e no
-  reinício, mostra cada etapa informada pelo Lima, como o download da imagem e as fases do boot, com
-  a sua duração; após o sucesso, **Show steps** as exibe de novo.
+  divisória ajusta a altura, também pelas setas quando tem o foco. Na criação, no início, no
+  reinício e no desligamento, mostra cada etapa informada pelo Lima, como o download da imagem, as
+  fases do boot e o desligamento forçado, com a sua duração; após o sucesso, **Show steps** as
+  exibe de novo. A partir do Lima 2.1.0, também reconhece inícios e desligamentos em andamento ao
+  abrir ou iniciados pelo terminal, e permite desligar uma instância que ainda está iniciando.
 - Área **Instance information**, abaixo dos detalhes, com o que pode causar dúvidas sobre a
   instância selecionada: motivos das ações indisponíveis, problemas informados para ela, pastas do
   computador que ela alcança e avisos sobre recursos, recuperação e convidados Windows e FreeBSD. O
