@@ -64,6 +64,9 @@ type Window struct {
 	// listings keeps the polling and the manual listing from overlapping.
 	listings *sync.Mutex
 	guests   *inventory.Guests
+	phases   *inventory.Phases
+	// watchCancel stops the watch of the previous environment.
+	watchCancel context.CancelFunc
 	// asking prevents two rounds of questions to the guests at the same time.
 	asking atomic.Bool
 
@@ -131,6 +134,7 @@ func newWindow(app fyne.App, services Services, dispatch dispatcher) *Window {
 		openURL:  app.OpenURL,
 		listings: &sync.Mutex{},
 		guests:   inventory.NewGuests(dispatch.now),
+		phases:   inventory.NewPhases(),
 		loading:  newLoadingView(),
 		empty:    newEmptyView(),
 
@@ -225,6 +229,7 @@ func (w *Window) refresh() {
 		listings.Unlock()
 		return func() {
 			w.setBusy(false)
+			w.reconcile()
 			w.showInventory()
 			w.askGuests()
 			w.rediscoverIfLost()
@@ -291,6 +296,7 @@ func (w *Window) showEnvironment(
 	w.setBusy(false)
 	w.bar.show(env, w.services.Warnings)
 	if list == nil {
+		w.stopWatch()
 		w.polled.Store(nil)
 		w.setup.show(env)
 		w.showView(w.setup.content)
@@ -301,6 +307,7 @@ func (w *Window) showEnvironment(
 	w.refresh()
 	// Read ahead, so that the dialog of a new instance opens filled.
 	w.readTemplates()
+	w.startWatch(env)
 	if !w.polling {
 		w.polling = true
 		w.dispatch.poll(w.ctx, w.pollCycle)
@@ -330,11 +337,50 @@ func (w *Window) pollCycle(ctx context.Context) {
 	w.dispatch.onUI(func() {
 		// While Lima is being checked, another view is on screen.
 		if w.ready.Visible() {
+			w.reconcile()
 			w.render()
 			w.askGuests()
 			w.rediscoverIfLost()
 		}
 	})
+}
+
+// startWatch follows the events of Lima 2.1.0 or later for the current
+// environment. Older versions have no watch command.
+func (w *Window) startWatch(env environment.Environment) {
+	w.stopWatch()
+	if w.services.NewWatcher == nil {
+		return
+	}
+	if ok, err := lima.AtLeast(env.LimaVersion, lima.WatchMinimumVersion); err != nil || !ok {
+		return
+	}
+	watch := w.services.NewWatcher(env)
+	if watch == nil {
+		return
+	}
+	ctx, cancel := context.WithCancel(w.ctx)
+	w.watchCancel = cancel
+	phases := w.phases
+	w.dispatch.background(func() {
+		if err := watch(ctx, phases.Apply); err != nil {
+			w.logger.Warn("watch ended", "error", err)
+		}
+	})
+}
+
+func (w *Window) stopWatch() {
+	if w.watchCancel != nil {
+		w.watchCancel()
+		w.watchCancel = nil
+	}
+	w.phases.Reset()
+}
+
+// reconcile aligns the recognized operations with what Lima reports.
+func (w *Window) reconcile() {
+	snapshot := w.store.Snapshot()
+	w.tracker.Reconcile(w.phases, snapshot.Instances, snapshot.Loaded && snapshot.Err == nil)
 }
 
 // rediscoverIfLost repeats the discovery when limactl can no longer be run.
@@ -479,7 +525,7 @@ func (w *Window) showSelection(instance *lima.Instance) {
 }
 
 func (w *Window) check(instance lima.Instance, action lima.Action) inventory.Availability {
-	return inventory.Check(w.env, instance, w.tracker.Active(instance.Name), action)
+	return inventory.CheckAction(w.env, instance, w.tracker.ActiveAction(instance.Name), action)
 }
 
 func (w *Window) rowState(instance lima.Instance) rowState {
@@ -503,7 +549,8 @@ func (w *Window) request(action lima.Action, name string, opener fyne.Focusable)
 	case lima.ActionDelete:
 		confirmDelete(w.window, name, opener, perform)
 	default:
-		confirmAction(w.window, action, name, opener, perform)
+		starting := w.tracker.ActiveAction(name) == lima.ActionStart
+		confirmAction(w.window, action, name, starting, opener, perform)
 	}
 }
 
@@ -541,7 +588,10 @@ func (w *Window) operationChanged(operation inventory.Operation) {
 			"instance", operation.InstanceName, "state", string(operation.State), "result", result.Message)
 	}
 	if w.ctx.Err() == nil {
-		w.dispatch.onUI(func() { w.showOperation(operation) })
+		w.dispatch.onUI(func() {
+			w.showOperation(operation)
+			w.scheduleTick()
+		})
 	}
 }
 

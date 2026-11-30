@@ -80,6 +80,9 @@ func main() {
 		NewGuestOS: func(env environment.Environment) inventory.GuestFunc {
 			return client(env).GuestOS
 		},
+		NewWatcher: func(env environment.Environment) ui.WatchFunc {
+			return client(env).Watch
+		},
 		NewTemplates: func(env environment.Environment) ui.TemplatesFunc {
 			return client(env).Templates
 		},

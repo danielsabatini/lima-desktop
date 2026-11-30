@@ -23,6 +23,8 @@ type Services struct {
 	NewActions func(environment.Environment) inventory.RunFunc
 	// NewGuestOS returns how to ask a guest for its system.
 	NewGuestOS func(environment.Environment) inventory.GuestFunc
+	// NewWatcher returns how to observe instance events.
+	NewWatcher func(environment.Environment) WatchFunc
 	// NewTemplates returns how to list the templates the computer can run.
 	NewTemplates func(environment.Environment) TemplatesFunc
 	// NewCreator returns how to create an instance.
@@ -41,6 +43,9 @@ type Services struct {
 
 // TemplatesFunc lists templates, normally lima.Client.Templates.
 type TemplatesFunc func(ctx context.Context) ([]string, error)
+
+// WatchFunc follows instance events, normally lima.Client.Watch.
+type WatchFunc func(ctx context.Context, onEvent func(lima.Event)) error
 
 // CreateFunc creates an instance, normally lima.Client.Create.
 type CreateFunc func(

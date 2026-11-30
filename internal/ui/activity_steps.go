@@ -22,6 +22,7 @@ type stepMark int
 const (
 	stepDone stepMark = iota + 1
 	stepCurrent
+	stepWarning
 	stepFailed
 )
 
@@ -29,6 +30,8 @@ func (m stepMark) icon() fyne.Resource {
 	switch m {
 	case stepCurrent:
 		return theme.NewPrimaryThemedResource(theme.NavigateNextIcon())
+	case stepWarning:
+		return resultIcon(inventory.StateUnconfirmed)
 	case stepFailed:
 		return resultIcon(inventory.StateFailed)
 	default:
@@ -64,6 +67,8 @@ func (r *activityRow) stepRows(now time.Time) []fyne.CanvasObject {
 		switch last := i == len(steps)-1; {
 		case last && r.operation.Active():
 			mark = stepCurrent
+		case step.Warning:
+			mark = stepWarning
 		case last && r.operation.State == inventory.StateFailed:
 			mark = stepFailed
 		}
