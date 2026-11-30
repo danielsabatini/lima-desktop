@@ -3,7 +3,9 @@ package ui
 import (
 	"context"
 	"io/fs"
+	"log/slog"
 	"slices"
+	"strings"
 	"syscall"
 	"testing"
 	"time"
@@ -249,4 +251,30 @@ func TestRediscoveryDoesNotLoop(t *testing.T) {
 		t.Errorf("discoveries = %d, want one repetition", fake.discoveries)
 	}
 	assertShows(t, window, "Outdated")
+}
+
+// Closing the window interrupts a listing, which is not a failure to record.
+func TestListingInterruptedByClosingIsNotLogged(t *testing.T) {
+	var log strings.Builder
+	fake := runningAndStopped()
+	fake.logger = slog.New(slog.NewTextHandler(&log, nil))
+	window := openWindow(t, fake)
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	fake.err = &lima.Error{Context: "list instances", Err: context.Canceled}
+
+	fake.poll(ctx)
+
+	if strings.Contains(log.String(), "listing failed") {
+		t.Errorf("log = %s", log.String())
+	}
+	// A real failure is still recorded.
+	fake.poll(window.ctx)
+	fake.err = nil
+	fake.poll(window.ctx)
+	fake.err = &lima.Error{Context: "list instances", Cause: "boom"}
+	fake.poll(window.ctx)
+	if !strings.Contains(log.String(), "boom") {
+		t.Errorf("log = %s", log.String())
+	}
 }

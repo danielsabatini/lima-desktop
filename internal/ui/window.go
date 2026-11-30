@@ -284,21 +284,23 @@ func (w *Window) pollCycle(ctx context.Context) {
 	failed := w.store.Snapshot().Err != nil
 	inventory.Refresh(ctx, w.store, backend.list)
 	w.listings.Unlock()
+	// The window is closing, which interrupted the listing.
+	if ctx.Err() != nil {
+		return
+	}
 
 	// A failure is logged once, not at every cycle.
 	if err := w.store.Snapshot().Err; err != nil && !failed {
 		w.logger.Warn("listing failed", "error", err)
 	}
-	if ctx.Err() == nil {
-		w.dispatch.onUI(func() {
-			// While Lima is being checked, another view is on screen.
-			if w.ready.Visible() {
-				w.render()
-				w.askGuests()
-				w.rediscoverIfLost()
-			}
-		})
-	}
+	w.dispatch.onUI(func() {
+		// While Lima is being checked, another view is on screen.
+		if w.ready.Visible() {
+			w.render()
+			w.askGuests()
+			w.rediscoverIfLost()
+		}
+	})
 }
 
 // rediscoverIfLost repeats the discovery when limactl can no longer be run.

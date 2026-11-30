@@ -3,6 +3,7 @@ package ui
 import (
 	"context"
 	"errors"
+	"log/slog"
 	"slices"
 	"strings"
 	"testing"
@@ -35,6 +36,7 @@ type fakeServices struct {
 	diagnostic     lima.Diagnostic
 	ran            []string
 	logFile        string
+	logger         *slog.Logger
 	// guests answers the questions to the guest systems.
 	guests       map[string]string
 	guestErr     error
@@ -75,6 +77,7 @@ func (f *fakeServices) services() Services {
 		NewActions: func(environment.Environment) inventory.RunFunc { return f.act },
 		NewGuestOS: func(environment.Environment) inventory.GuestFunc { return f.askGuest },
 		LogFile:    f.logFile,
+		Logger:     f.logger,
 	}
 }
 
