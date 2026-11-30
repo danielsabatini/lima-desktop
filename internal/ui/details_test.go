@@ -2,7 +2,6 @@ package ui
 
 import (
 	"testing"
-	"time"
 
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/test"
@@ -22,7 +21,7 @@ func TestDetailsOrder(t *testing.T) {
 
 	driver := fyne.CurrentApp().Driver()
 	parts := []fyne.CanvasObject{
-		window.details.header, window.actions.content, window.feedback.content,
+		window.details.header, window.actions.content,
 		window.details.resources, window.details.others,
 	}
 	for i := 1; i < len(parts); i++ {
@@ -131,25 +130,9 @@ func TestDetailsFitTheSmallestWindow(t *testing.T) {
 
 	test.Tap(window.actions.button(lima.ActionStart))
 	assertNoScroll(t, window, "starting")
-	// The longest progress: late and already reported as running.
-	fake.instances[0].State = lima.StateRunning
-	fake.clock = fake.clock.Add(10 * time.Minute)
-	window.refresh()
-	assertShows(t, window, earlyRunningMessage, slowMessage)
-	assertNoScroll(t, window, "slow start")
-
 	fake.instances[0].State = lima.StateStopped
 	held[0]()
 	assertNoScroll(t, window, "succeeded")
-
-	fake.runErr = &lima.Error{Context: "stop instance web", Cause: "limactl exited with code 1",
-		SuggestedAction: "Check the diagnostic details and try again"}
-	selectInstance(t, window, "web")
-	test.Tap(window.actions.button(lima.ActionStop))
-	pressKey(window, fyne.KeyReturn)
-	held[1]()
-	assertShows(t, window, "Show details")
-	assertNoScroll(t, window, "failed")
 }
 
 // The frames are equally apart, side by side and one under the other.

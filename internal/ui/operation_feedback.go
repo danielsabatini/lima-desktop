@@ -4,18 +4,18 @@ import (
 	"time"
 
 	"fyne.io/fyne/v2"
-	"fyne.io/fyne/v2/container"
 	"fyne.io/fyne/v2/theme"
-	"fyne.io/fyne/v2/widget"
 
 	"lima-desktop/internal/inventory"
 	"lima-desktop/internal/lima"
 )
 
+// slowMessage explains the warning of an operation that takes long.
+const slowMessage = "This is taking longer than usual. Lima is still working."
+
 const (
-	slowMessage = "This is taking longer than usual. Lima is still working."
-	// Lima reports Running as soon as the virtual machine process exists.
-	earlyRunningMessage = "Lima reports Running before the guest is ready."
+	errorStatus   = "Error"
+	warningStatus = "Warning"
 )
 
 // progressLabel describes an action while it runs.
@@ -50,81 +50,52 @@ func resultText(operation inventory.Operation) string {
 	return prefix + FormatError("Could not "+result.Context, result.Cause, result.SuggestedAction)
 }
 
-// resultIcon tells success from the other endings by shape and colour.
+// statusText is the word that tells how an operation is going or how it ended.
+// The explanation is in its details.
+func statusText(operation inventory.Operation, now time.Time) string {
+	switch {
+	case operation.Slow(now):
+		return warningStatus
+	case operation.Active():
+		return progressLabel(operation.Action)
+	case operation.State == inventory.StateSucceeded:
+		return pastTense(operation.Action)
+	case operation.State == inventory.StateFailed:
+		return errorStatus
+	default:
+		// Not confirmed by Lima, or not performed.
+		return warningStatus
+	}
+}
+
+// pastTense names an action that succeeded.
+func pastTense(action lima.Action) string {
+	switch action {
+	case lima.ActionStart:
+		return "Started"
+	case lima.ActionStop:
+		return "Stopped"
+	case lima.ActionDelete:
+		return "Deleted"
+	default:
+		return "Restarted"
+	}
+}
+
+// needsAttention reports a status that offers details.
+func needsAttention(status string) bool {
+	return status == errorStatus || status == warningStatus
+}
+
+// resultIcon tells the endings apart by shape and colour. Anything that is not
+// success or failure is a warning.
 func resultIcon(state inventory.State) fyne.Resource {
-	if state == inventory.StateSucceeded {
+	switch state {
+	case inventory.StateSucceeded:
 		return theme.NewSuccessThemedResource(theme.ConfirmIcon())
+	case inventory.StateFailed:
+		return theme.NewErrorThemedResource(theme.ErrorIcon())
+	default:
+		return theme.NewWarningThemedResource(theme.WarningIcon())
 	}
-	return theme.NewWarningThemedResource(theme.WarningIcon())
-}
-
-// feedbackPanel shows the operation of the selected instance. What the user
-// requested is shown apart from what Lima reports.
-type feedbackPanel struct {
-	progress  *widget.Label
-	observed  *widget.Label
-	requested *widget.Label
-	slow      *widget.Label
-	early     *widget.Label
-	result    *widget.Label
-	icon      *widget.Icon
-	outcome   *fyne.Container
-	details   *widget.Button
-	operation inventory.Operation
-	content   *fyne.Container
-}
-
-func newFeedbackPanel(onDetails func(inventory.Operation, fyne.Focusable)) *feedbackPanel {
-	panel := &feedbackPanel{
-		progress:  widget.NewLabelWithStyle("", fyne.TextAlignLeading, fyne.TextStyle{Bold: true}),
-		observed:  captionLabel(""),
-		requested: captionLabel(""),
-		slow:      wrappedLabel(slowMessage),
-		early:     wrappedLabel(earlyRunningMessage),
-		result:    wrappedLabel(""),
-		icon:      widget.NewIcon(nil),
-	}
-	panel.slow.Importance = widget.WarningImportance
-	panel.slow.SizeName = theme.SizeNameCaptionText
-	panel.early.SizeName = theme.SizeNameCaptionText
-	panel.details = widget.NewButton("Show details", nil)
-	panel.details.OnTapped = func() { onDetails(panel.operation, panel.details) }
-	panel.outcome = container.NewBorder(nil, nil,
-		container.NewCenter(panel.icon), container.NewCenter(panel.details), panel.result)
-	panel.content = tightBox(
-		container.NewHBox(panel.progress, panel.observed, panel.requested), panel.early, panel.slow, panel.outcome,
-	)
-	panel.content.Hide()
-	return panel
-}
-
-// show describes the latest operation of an instance; found is false if there is
-// none.
-func (p *feedbackPanel) show(
-	instance *lima.Instance, operation inventory.Operation, found bool, now time.Time,
-) {
-	if instance == nil || !found {
-		p.content.Hide()
-		return
-	}
-	p.operation = operation
-	active := operation.Active()
-	for _, object := range []fyne.CanvasObject{p.progress, p.observed, p.requested} {
-		setVisible(object, active)
-	}
-	setVisible(p.slow, operation.Slow(now))
-	setVisible(p.outcome, !active)
-	setVisible(p.early, active && operation.Action == lima.ActionStart && instance.State == lima.StateRunning)
-	setVisible(p.details, !active && operation.State != inventory.StateSucceeded)
-
-	if active {
-		p.progress.SetText(progressText(operation, now))
-		p.observed.SetText("Lima reports: " + string(instance.State))
-		p.requested.SetText("Requested: " + string(operation.Action))
-	} else if operation.Result != nil {
-		p.result.SetText(resultText(operation))
-		p.icon.SetResource(resultIcon(operation.State))
-	}
-	p.content.Show()
-	p.content.Refresh()
 }

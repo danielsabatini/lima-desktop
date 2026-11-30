@@ -78,7 +78,7 @@ func TestStartRunsWithoutConfirmation(t *testing.T) {
 	if dialogIsOpen(window) || !slices.Equal(fake.ran, []string{"Start db"}) {
 		t.Fatalf("dialog = %t, ran = %v", dialogIsOpen(window), fake.ran)
 	}
-	assertShows(t, window, "Succeeded")
+	assertShows(t, window, "db Started")
 	if got := window.details.value("Status"); got != "Running" {
 		t.Errorf("status = %q, want the observed Running", got)
 	}
@@ -119,7 +119,7 @@ func TestStopAndRestartAskForConfirmation(t *testing.T) {
 			if dialogIsOpen(window) || !slices.Equal(fake.ran, []string{string(tt.action) + " web"}) {
 				t.Fatalf("enter: dialog = %t, ran = %v", dialogIsOpen(window), fake.ran)
 			}
-			assertShows(t, window, "Succeeded")
+			assertShows(t, window, "web "+pastTense(tt.action))
 		})
 	}
 }
@@ -155,8 +155,9 @@ func TestOperationInProgress(t *testing.T) {
 	test.Tap(window.actions.button(lima.ActionStop))
 	pressKey(window, fyne.KeyReturn)
 
+	openActivity(window)
 	assertShows(t, window,
-		"Stopping… 00:00", "Lima reports: Running", "Requested: Stop", "1 operation in progress",
+		"Stopping… 00:00", "Stopping…", "1 operation in progress",
 		"Another operation is in progress for this instance")
 	for _, action := range []lima.Action{lima.ActionStart, lima.ActionStop, lima.ActionRestart} {
 		if !window.actions.button(action).Disabled() {
@@ -165,14 +166,13 @@ func TestOperationInProgress(t *testing.T) {
 	}
 
 	// Elapsed time and the slow warning advance with the clock.
-	assertHides(t, window, "longer than usual")
+	assertHides(t, window, "Warning")
 	fake.clock = fake.clock.Add(61 * time.Second)
 	fake.tick(t)
-	assertShows(t, window, "Stopping… 01:01", "This is taking longer than usual. Lima is still working.")
+	assertShows(t, window, "Stopping… 01:01", "01:01", "Warning", "Show details")
 
 	// Another instance can be selected, started and refreshed meanwhile.
 	selectInstance(t, window, "db")
-	assertHides(t, window, "Requested: Stop")
 	test.Tap(findButton(t, window, "Refresh"))
 	test.Tap(window.actions.button(lima.ActionStart))
 	assertShows(t, window, "2 operations in progress", "Starting… 00:00")
@@ -181,8 +181,8 @@ func TestOperationInProgress(t *testing.T) {
 		work()
 	}
 	selectInstance(t, window, "web")
-	assertShows(t, window, "Succeeded")
-	assertHides(t, window, "operation in progress", "operations in progress", "Requested:")
+	assertShows(t, window, "Stopped", "Started")
+	assertHides(t, window, "operation in progress", "operations in progress", "Stopping…", "Warning")
 	// The clock stops being refreshed once nothing is running.
 	fake.tick(t)
 	if fake.pendingTick != nil {
@@ -201,10 +201,15 @@ func TestOperationFailureShowsDetails(t *testing.T) {
 
 	test.Tap(window.actions.button(lima.ActionStart))
 
-	assertShows(t, window,
-		"Failed: Could not start instance db: boom. Check the diagnostic details and try again.")
+	assertShows(t, window, "db Error")
 	test.Tap(findButton(t, window, "Show details"))
-	assertShows(t, window, "Troubleshoot", "Exit code: 1", "qemu failed")
+	assertShows(t, window, "Start db",
+		"Failed: Could not start instance db: boom. Check the diagnostic details and try again.",
+		"Exit code: 1", "qemu failed")
+	pressKey(window, fyne.KeyEscape)
+	// The troubleshoot area still shows the latest failure.
+	test.Tap(findButton(t, window, "Troubleshoot"))
+	assertShows(t, window, "Last failure", "qemu failed")
 }
 
 func TestOperationNotPerformedAfterAnExternalChange(t *testing.T) {
@@ -220,6 +225,8 @@ func TestOperationNotPerformedAfterAnExternalChange(t *testing.T) {
 	if len(fake.ran) != 0 {
 		t.Fatalf("ran = %v", fake.ran)
 	}
+	assertShows(t, window, "web Warning")
+	test.Tap(findButton(t, window, "Show details"))
 	assertShows(t, window,
 		"Not performed: Could not stop instance web: Not available while the instance is Stopped.")
 }
