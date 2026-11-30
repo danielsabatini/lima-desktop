@@ -34,6 +34,9 @@ As referências são os critérios de contraste das
 - Q: Como o ícone deve aparecer na barra de tarefas em sessões Wayland? → A: Um comando opcional,
   executado pelo usuário, instala o ícone e um atalho de aplicativo oculto no menu, somente para o
   usuário corrente e sem privilégios de administrador.
+- Q: Qual paleta e qual ícone foram aprovados, pelas imagens apresentadas (FR-011, FR-012)? → A: A
+  paleta A (neutros esverdeados) e o ícone b (letra "L" com um ponto de estado), registrados em
+  [contracts/visual.md](contracts/visual.md) e [contracts/icon.svg](contracts/icon.svg).
 
 ## User Scenarios & Testing *(mandatory)*
 
