@@ -107,6 +107,7 @@ func newWindow(app fyne.App, services Services, dispatch dispatcher) *Window {
 		logger = slog.New(slog.DiscardHandler)
 	}
 	themeSelector := applyTheme(app)
+	app.SetIcon(appIcon())
 	w := &Window{
 		window:   app.NewWindow(windowTitle),
 		services: services,

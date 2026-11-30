@@ -28,7 +28,7 @@ type loadingView struct {
 func newLoadingView() *loadingView {
 	view := &loadingView{message: widget.NewLabel(""), activity: widget.NewActivity()}
 	view.message.Alignment = fyne.TextAlignCenter
-	view.content = container.NewCenter(container.NewVBox(view.activity, view.message))
+	view.content = container.NewCenter(container.NewVBox(iconImage(), view.activity, view.message))
 	return view
 }
 
@@ -36,6 +36,7 @@ func newLoadingView() *loadingView {
 func newEmptyView() fyne.CanvasObject {
 	title := widget.NewLabelWithStyle("No Lima instances found", fyne.TextAlignLeading, fyne.TextStyle{Bold: true})
 	return container.NewVScroll(container.NewVBox(
+		iconImage(),
 		title,
 		wrappedLabel("Instances created with the Lima command line appear here. For example:"),
 		commandRow(exampleCommand),
