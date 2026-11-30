@@ -22,10 +22,10 @@ import (
 const (
 	windowTitle  = "Lima Desktop"
 	windowWidth  = 1024
-	windowHeight = 640
+	windowHeight = 768
 	// Below the minimum size texts and buttons would be cut off.
 	minimumWidth  = 800
-	minimumHeight = 500
+	minimumHeight = 600
 	// listShare is the initial share of the width taken by the instance list.
 	listShare = 0.45
 )
@@ -77,7 +77,7 @@ type Window struct {
 	listArea  *fyne.Container
 	details   *detailsView
 	actions   *actionsPanel
-	feedback  *feedbackPanel
+	activity  *activityPanel
 	notice    *notice
 
 	rediscovery inventory.Rediscovery
@@ -125,10 +125,10 @@ func newWindow(app fyne.App, services Services, dispatch dispatcher) *Window {
 	w.bar = newEnvironmentBar(themeSelector, w.refresh, w.openTroubleshoot)
 	w.setup = newSetupView(w.discover)
 	w.actions = newActionsPanel(w.request, w.showCommands)
-	w.feedback = newFeedbackPanel(func(operation inventory.Operation, opener fyne.Focusable) {
-		w.showTroubleshoot(&operation, opener)
+	w.activity = newActivityPanel(app.Preferences(), func(operation inventory.Operation, opener fyne.Focusable) {
+		w.showOperationDetails(operation, opener)
 	})
-	w.details = newDetailsView(w.actions.content, w.feedback.content, w.actions.commands)
+	w.details = newDetailsView(w.actions.content, w.actions.commands)
 	w.listing = newInstanceList(w.showSelection, w.rowState, w.request)
 	w.failure = newProblemView("", w.refresh)
 	w.banner = newProblemView("Outdated", w.refresh)
@@ -147,7 +147,9 @@ func newWindow(app fyne.App, services Services, dispatch dispatcher) *Window {
 	var content *fyne.Container
 	w.notice = newNotice(func() { content.Refresh() })
 	top := container.NewVBox(w.bar.content, w.notice.content)
-	content = container.NewBorder(top, nil, nil, nil, views)
+	area := container.New(activityLayout{panel: w.activity}, views, w.activity.content)
+	w.activity.onResize = area.Refresh
+	content = container.NewBorder(top, nil, nil, nil, area)
 	w.window.SetContent(container.NewStack(minimum, content))
 	w.window.Resize(fyne.NewSize(windowWidth, windowHeight))
 	// Ctrl+R, or Command+R on macOS.
@@ -370,7 +372,7 @@ func (w *Window) render() {
 	if snapshot.Err == nil {
 		w.guests.Observe(snapshot.Instances)
 	}
-	w.bar.showOperations(w.tracker.ActiveCount())
+	w.activity.show(w.tracker.History(), w.dispatch.now())
 
 	selected := w.listing.selected
 	w.listing.show(snapshot.Instances)
@@ -414,12 +416,23 @@ func (w *Window) focusList() {
 	}
 }
 
+// observedState looks up what Lima reports about an instance.
+func observedState(instances []lima.Instance) func(name string) (lima.State, bool) {
+	return func(name string) (lima.State, bool) {
+		for _, instance := range instances {
+			if instance.Name == name {
+				return instance.State, true
+			}
+		}
+		return "", false
+	}
+}
+
 // showSelection fills the details panel; instance is nil without a selection.
 func (w *Window) showSelection(instance *lima.Instance) {
 	if instance == nil {
 		w.details.show(nil)
 		w.actions.show(nil, nil)
-		w.feedback.show(nil, inventory.Operation{}, false, w.dispatch.now())
 		return
 	}
 	shown := *instance
@@ -428,8 +441,6 @@ func (w *Window) showSelection(instance *lima.Instance) {
 	w.actions.show(instance, func(action lima.Action) inventory.Availability {
 		return w.check(*instance, action)
 	})
-	operation, found := w.tracker.Operation(instance.Name)
-	w.feedback.show(instance, operation, found, w.dispatch.now())
 	w.details.relayout()
 }
 
@@ -502,6 +513,10 @@ func (w *Window) showOperation(operation inventory.Operation) {
 		w.notice.show(successIcon(), "Instance "+operation.InstanceName+" was deleted")
 	}
 	w.render()
+	// Anything but success deserves attention (FR-015).
+	if operation.Result != nil && operation.State != inventory.StateSucceeded {
+		w.activity.reveal()
+	}
 	// Only after rendering, which needs to know who deleted the instance.
 	if deleted {
 		w.tracker.Forget(operation.InstanceName)

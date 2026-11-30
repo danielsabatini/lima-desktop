@@ -7,6 +7,9 @@ Todo o restante daquele contrato continua válido.
 
 ## Details Panel
 
+A faixa "Operation" e os tamanhos de janela foram substituídos pela funcionalidade
+[003-activity-panel](../../003-activity-panel/contracts/ui.md).
+
 De cima para baixo:
 
 | Part | Content |

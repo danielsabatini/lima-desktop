@@ -58,6 +58,8 @@ type OperationResult struct {
 
 // Operation is an action requested by the user on an instance.
 type Operation struct {
+	// ID tells the operations of a session apart.
+	ID           uint64
 	Action       lima.Action
 	InstanceName string
 	StartedAt    time.Time
@@ -115,9 +117,12 @@ type Tracker struct {
 	wait     func(ctx context.Context, delay time.Duration) bool
 	onChange func(Operation)
 
-	// mu protects operations.
+	// mu protects operations, history and lastID.
 	mu         sync.Mutex
 	operations map[string]Operation
+	// history holds the recent operations, oldest first.
+	history []Operation
+	lastID  uint64
 }
 
 // NewTracker returns a tracker that records listings in store. onChange is
@@ -162,12 +167,16 @@ func (t *Tracker) Start(request Request) (execute func(context.Context), err err
 	if t.operations[request.Name].Active() {
 		return nil, ErrOperationInProgress
 	}
-	t.operations[request.Name] = Operation{
+	t.lastID++
+	operation := Operation{
+		ID:           t.lastID,
 		Action:       request.Action,
 		InstanceName: request.Name,
 		StartedAt:    t.now(),
 		State:        StateRequested,
 	}
+	t.operations[request.Name] = operation
+	t.record(operation)
 	return func(ctx context.Context) { t.execute(ctx, request) }, nil
 }
 
@@ -303,6 +312,7 @@ func (t *Tracker) update(name string, change func(*Operation)) {
 	operation := t.operations[name]
 	change(&operation)
 	t.operations[name] = operation
+	t.revise(operation)
 	t.mu.Unlock()
 
 	// Called without the lock, so that it may use the tracker.

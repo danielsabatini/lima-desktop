@@ -24,6 +24,9 @@ O formato segue [Keep a Changelog 1.1](https://keepachangelog.com/en/1.1.0/), e 
 - Exclusão de instâncias desligadas e não protegidas, confirmada pela digitação do nome. A
   aplicação nunca força a exclusão.
 - Indicação de proteção contra exclusão e dos problemas reportados pelo Lima nos detalhes.
+- Área **Activity** recolhível e ajustável, com as operações em andamento, o histórico da sessão e o
+  diagnóstico das que falharam, no lugar da faixa do painel de detalhes.
+- Janela inicial de 1024 × 768, com mínimo de 800 × 600.
 - Comandos equivalentes da CLI do Lima para cada ação, prontos para copiar.
 - Identidade visual própria: paleta com contraste verificado e ícone original.
 - Escolha entre o tema do sistema, claro ou escuro, mantida ao reabrir.

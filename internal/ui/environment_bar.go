@@ -1,7 +1,6 @@
 package ui
 
 import (
-	"strconv"
 	"strings"
 
 	"fyne.io/fyne/v2"
@@ -18,7 +17,6 @@ type environmentBar struct {
 	warnings     *widget.Label
 	refresh      *widget.Button
 	troubleshoot *widget.Button
-	operations   *widget.Label
 	theme        *widget.Select
 	content      fyne.CanvasObject
 }
@@ -31,16 +29,14 @@ func newEnvironmentBar(themeSelector *widget.Select, onRefresh, onTroubleshoot f
 		refresh:  widget.NewButtonWithIcon("Refresh", theme.ViewRefreshIcon(), onRefresh),
 
 		troubleshoot: widget.NewButtonWithIcon("Troubleshoot", theme.HelpIcon(), onTroubleshoot),
-		operations:   widget.NewLabel(""),
 	}
-	bar.operations.Hide()
 	bar.summary.Truncation = fyne.TextTruncateEllipsis
 	bar.warnings.Wrapping = fyne.TextWrapWord
 	bar.warnings.Importance = widget.WarningImportance
 	bar.warnings.Hide()
 	bar.content = container.NewVBox(
 		container.NewBorder(nil, nil, nil,
-			container.NewHBox(bar.operations, bar.theme, bar.troubleshoot, bar.refresh), bar.summary),
+			container.NewHBox(bar.theme, bar.troubleshoot, bar.refresh), bar.summary),
 		bar.warnings,
 		widget.NewSeparator(),
 	)
@@ -63,15 +59,4 @@ func (b *environmentBar) show(env environment.Environment, applicationWarnings [
 	} else {
 		b.warnings.Show()
 	}
-}
-
-// showOperations tells how many operations are in progress.
-func (b *environmentBar) showOperations(count int) {
-	text := strconv.Itoa(count) + " operations in progress"
-	if count == 1 {
-		text = "1 operation in progress"
-	}
-	b.operations.SetText(text)
-	setVisible(b.operations, count > 0)
-	b.content.Refresh()
 }

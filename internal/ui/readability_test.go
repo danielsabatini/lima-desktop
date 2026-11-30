@@ -48,35 +48,13 @@ func TestInterruptingDialogsWarnAboutProcesses(t *testing.T) {
 	}
 }
 
-func TestStartExplainsAnEarlyRunningState(t *testing.T) {
-	const note = "Lima reports Running before the guest is ready."
-	var held []func()
-	fake := runningAndStopped()
-	fake.heldOperations = &held
-	window := openWindow(t, fake)
-	selectInstance(t, window, "db")
-	test.Tap(window.actions.button(lima.ActionStart))
-	assertHides(t, window, note)
-
-	// Lima reports Running while limactl is still working.
-	fake.instances[0].State = lima.StateRunning
-	fake.poll(t.Context())
-
-	assertShows(t, window, "Lima reports: Running", note)
-
-	selectInstance(t, window, "web")
-	test.Tap(window.actions.button(lima.ActionStop))
-	pressKey(window, fyne.KeyReturn)
-	assertHides(t, window, note)
-}
-
 func TestResultNamesTheAction(t *testing.T) {
 	window := openWindow(t, runningAndStopped())
 	selectInstance(t, window, "db")
 
 	test.Tap(window.actions.button(lima.ActionStart))
 
-	assertShows(t, window, "Start: Succeeded")
+	assertShows(t, window, "db Started")
 }
 
 // A path broken in the middle of a word is hard to read, so it scrolls instead.

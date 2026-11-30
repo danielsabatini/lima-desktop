@@ -153,10 +153,13 @@ func TestDeletionProgressAndFailure(t *testing.T) {
 	entry.SetText("db")
 	test.Tap(findButton(t, window, "Delete"))
 
-	assertShows(t, window, "Deleting… 00:00", "Requested: Delete")
+	openActivity(window)
+	assertShows(t, window, "Deleting… 00:00", "Deleting…")
 
 	held[0]()
-	assertShows(t, window, "Failed: Could not delete instance db: boom.", "Show details")
+	assertShows(t, window, "db Error", "Show details")
+	test.Tap(findButton(t, window, "Show details"))
+	assertShows(t, window, "Failed: Could not delete instance db: boom.")
 	assertHides(t, window, "was deleted")
 }
 

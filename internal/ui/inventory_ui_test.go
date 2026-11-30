@@ -263,8 +263,8 @@ func TestWindowShowsTheInventory(t *testing.T) {
 	if got := window.window.Title(); got != "Lima Desktop" {
 		t.Errorf("title = %q", got)
 	}
-	if size := window.window.Canvas().Size(); size != fyne.NewSize(1024, 640) {
-		t.Errorf("size = %v, want 1024x640", size)
+	if size := window.window.Canvas().Size(); size != fyne.NewSize(windowWidth, windowHeight) {
+		t.Errorf("size = %v, want %dx%d", size, windowWidth, windowHeight)
 	}
 	assertShows(t, window,
 		"Lima v2.3.0 | linux/x86_64 | /home/user/.lima",
@@ -596,10 +596,9 @@ func TestNothingOverlapsAfterPartsAppear(t *testing.T) {
 		}
 	}
 	below("the actions", window.details.header, window.actions.content)
-	below("the operation", window.actions.content, window.feedback.content)
+	below("the resources", window.actions.content, window.details.resources)
 	below("the list", window.banner.content, window.listStack)
 	stacked("the details", window.details.body)
-	stacked("the operation panel", window.feedback.content)
 
 	// A reason shared by consecutive actions is written once.
 	if count := strings.Count(visibleText(window), "Another operation is in progress"); count != 1 {

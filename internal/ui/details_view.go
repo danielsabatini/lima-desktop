@@ -62,9 +62,9 @@ type detailsView struct {
 	content fyne.CanvasObject
 }
 
-// newDetailsView builds the panel around the actions, the operation and the
-// control that shows the commands.
-func newDetailsView(actions, operation, commands fyne.CanvasObject) *detailsView {
+// newDetailsView builds the panel around the actions and the control that shows
+// the commands.
+func newDetailsView(actions, commands fyne.CanvasObject) *detailsView {
 	view := &detailsView{values: map[string]*widget.Label{}, state: widget.NewIcon(nil)}
 	for _, field := range detailFields {
 		value := widget.NewLabel("")
@@ -99,7 +99,7 @@ func newDetailsView(actions, operation, commands fyne.CanvasObject) *detailsView
 	gap := canvas.NewRectangle(color.Transparent)
 	gap.SetMinSize(fyne.NewSize(0, frameGap()))
 	view.body = container.New(layout.NewCustomPaddedVBoxLayout(0),
-		view.header, actions, operation, view.resources, gap, view.others, view.problem)
+		view.header, actions, view.resources, gap, view.others, view.problem)
 	view.empty = container.NewCenter(widget.NewLabel(noSelectionMessage))
 	// The scroll is only needed for what Lima may add, such as long problems. The
 	// padding keeps the content away from the divider.
