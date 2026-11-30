@@ -27,6 +27,10 @@ implementados.
   divisória ajusta a altura, também pelas setas quando tem o foco. Na criação, no início e no
   reinício, mostra cada etapa informada pelo Lima, como o download da imagem e as fases do boot, com
   a sua duração; após o sucesso, **Show steps** as exibe de novo.
+- Área **Instance information**, abaixo dos detalhes, com o que pode causar dúvidas sobre a
+  instância selecionada: motivos das ações indisponíveis, problemas informados para ela, pastas do
+  computador que ela alcança e avisos sobre recursos, recuperação e convidados Windows e FreeBSD. O
+  que foi feito fica na **Activity**.
 - Comandos equivalentes da CLI do Lima, prontos para copiar, no botão **CLI commands**.
 - Identidade visual própria, com tema claro, escuro ou o do sistema, escolhido na barra superior.
 - Uma única cópia da aplicação por usuário. Fechá-la nunca interrompe uma máquina virtual.

@@ -25,6 +25,9 @@ O formato segue [Keep a Changelog 1.1](https://keepachangelog.com/en/1.1.0/), e 
 - Etapas das operações na área **Activity**: download ou uso em cache dos arquivos, preparação do
   disco e fases do boot, com a duração de cada uma e a atual no resumo.
 - Proteção contra exclusão, na criação ou pelos botões **Protect** e **Unprotect**.
+- Área **Instance information** com os motivos das ações indisponíveis, os problemas da instância e
+  avisos sobre as pastas alcançadas, os recursos, a recuperação e os convidados Windows e FreeBSD,
+  sem mover o restante do painel.
 - Explicação no aviso de lista desatualizada quando o Lima não responde.
 - Iniciar, desligar e reiniciar instâncias, com confirmação para desligar e reiniciar, tempo
   decorrido, aviso de demora e resultado confirmado pelo Lima.

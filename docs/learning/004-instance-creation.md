@@ -48,3 +48,11 @@ documentação oficial.
 | Embedded files | `//go:embed` coloca o desenho dentro do programa | `internal/ui/protection.go` | [embed](https://pkg.go.dev/embed) |
 | Themed resource | O ícone assume a cor do tema claro ou escuro | `protectionIcon` | [theme](https://pkg.go.dev/fyne.io/fyne/v2/theme#NewThemedResource) |
 | Responsive layout | Um layout próprio decide entre texto e ícone conforme a largura | `actionsRow` | [Custom layout](https://docs.fyne.io/extend/custom-layout/) |
+
+## Instance Information
+
+| Concept | Explanation | Where | Reference |
+|---|---|---|---|
+| Border layout | O topo ocupa só o que precisa, e o centro fica com o resto, sem empurrar o que está acima | `newDetailsView` | [Border](https://docs.fyne.io/container/border/) |
+| Zero value and flag | `MountsKnown` distingue uma lista vazia de uma informação ausente | `Instance.MountsKnown` | [Zero value](https://go.dev/ref/spec#The_zero_value) |
+| Anonymous struct slice | Os campos de cada pasta são decodificados sem criar um tipo à parte | `listEntry.Config.Mounts` | [encoding/json](https://pkg.go.dev/encoding/json) |
