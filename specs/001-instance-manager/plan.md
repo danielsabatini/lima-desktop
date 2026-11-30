@@ -46,7 +46,7 @@ servidores, bancos ou daemons próprios; Lima ≥ 2.0.0 (R4)
 
 *GATE: Must pass before Phase 0 research. Re-check after Phase 1 design.*
 
-Constituição v1.4.0. Classificação por obrigação: **Conforme**, **N/A** (com justificativa) ou
+Constituição v1.6.0. Classificação por obrigação: **Conforme**, **N/A** (com justificativa) ou
 **Não conforme**. Avaliação pré-design e pós-design com o mesmo resultado.
 
 | Principle | Obligation | Status | Evidence |
@@ -78,6 +78,7 @@ Constituição v1.4.0. Classificação por obrigação: **Conforme**, **N/A** (c
 | VI | `.golangci.yml` versionado com `gosec`; supressões justificadas (`nolintlint`) | Conforme | R19 |
 | VI | Quality gate do SonarQube antes da integração; cobertura ≥ 80% no código novo | Conforme | R19 (`make sonar`, Sonar way) |
 | VI | Testes de contrato para toda interface do Lima consumida | Conforme | R18; [contracts/limactl.md](contracts/limactl.md) §Contract Tests |
+| VI | Testes na versão mínima do Lima e na mais recente validada | Conforme | R18 (2.0.0 e 2.3.0, `make test-integration`) |
 | VI | Tokens de análise não versionados | Conforme | R19 (`SONAR_TOKEN` só no ambiente) |
 | VII | Clareza, feedback, acessibilidade | Conforme | [contracts/ui.md](contracts/ui.md); teclado completo; limitação de leitor de tela registrada (R17) |
 | VII | Linux, macOS e Windows na arquitetura; SO isolado | Conforme | `internal/platform` (R12, R13, R14, R16) |
