@@ -32,16 +32,16 @@ do código (`*_test.go`), conforme a convenção do Go; fixtures em `internal/li
 
 **Purpose**: Inicialização do projeto, ferramentas de qualidade e documentação mínima
 
-- [ ] T001 Verificar os pré-requisitos de desenvolvimento listados em `specs/001-instance-manager/quickstart.md` (Go 1.27, compilador C e headers do Fyne, golangci-lint, govulncheck, Docker); toda instalação global ou com `sudo` exige confirmação prévia do responsável (AGENTS.md 4.5)
-- [ ] T002 Inicializar o módulo Go com o caminho `lima-desktop` (provisório até a publicação do repositório; a troca futura afeta apenas imports internos) e Go 1.27 em `go.mod`
-- [ ] T003 Adicionar as dependências `fyne.io/fyne/v2@v2.8.3` e `golang.org/x/mod` (research.md R1, R15, R23) em `go.mod` e `go.sum`
-- [ ] T004 [P] Acrescentar ao `.gitignore` os relatórios gerados `coverage.out`, `govet-report.out`, `golangci-lint-report.xml` e o diretório `.scannerwork/`
-- [ ] T005 [P] Criar `.golangci.yml` no formato `version: "2"` com o conjunto `standard` mais `gosec`, `errorlint`, `revive`, `misspell` e `nolintlint`, e formatadores `gofmt` e `goimports` (research.md R19)
-- [ ] T006 [P] Criar `sonar-project.properties` com a chave `lima-desktop`, fontes, testes, exclusão de `**/testdata/**` e caminhos dos relatórios de cobertura, `go vet` e `golangci-lint` (research.md R19), sem nenhuma credencial
-- [ ] T007 Criar `Makefile` com os alvos `check` (gofmt, go vet, go vet com `GOOS=darwin` e `GOOS=windows` nos pacotes sem Fyne, golangci-lint, go test -race com cobertura, govulncheck), `sonar` (relatórios e scanner oficial `sonarsource/sonar-scanner-cli` com `SONAR_HOST_URL` e `SONAR_TOKEN` do ambiente, aguardando o quality gate) e `verify` (`check` seguido de `sonar`, o pipeline de qualidade do princípio VI) (research.md R19)
-- [ ] T008 [P] Criar `.github/workflows/ci.yml` que instala as dependências do Fyne da documentação oficial e executa `make check` em `ubuntu-latest`
-- [ ] T009 [P] Criar `README.md` (títulos em inglês, conteúdo em pt-BR) com propósito do produto, estado atual e indicação da constituição em `.specify/memory/constitution.md` e de `docs/architecture.md` (Governance)
-- [ ] T010 [P] Criar `CHANGELOG.md` no formato Keep a Changelog 1.1 com a seção `Unreleased`
+- [X] T001 Verificar os pré-requisitos de desenvolvimento listados em `specs/001-instance-manager/quickstart.md` (Go 1.27, compilador C e headers do Fyne, golangci-lint, govulncheck, Docker); toda instalação global ou com `sudo` exige confirmação prévia do responsável (AGENTS.md 4.5)
+- [X] T002 Inicializar o módulo Go com o caminho `lima-desktop` (provisório até a publicação do repositório; a troca futura afeta apenas imports internos) e Go 1.27 em `go.mod`
+- [X] T003 Adicionar as dependências `fyne.io/fyne/v2@v2.8.3` e `golang.org/x/mod` (research.md R1, R15, R23) em `go.mod` e `go.sum`
+- [X] T004 [P] Acrescentar ao `.gitignore` os relatórios gerados `coverage.out`, `govet-report.out`, `golangci-lint-report.xml` e o diretório `.scannerwork/`
+- [X] T005 [P] Criar `.golangci.yml` no formato `version: "2"` com o conjunto `standard` mais `gosec`, `errorlint`, `revive`, `misspell` e `nolintlint`, e formatadores `gofmt` e `goimports` (research.md R19)
+- [X] T006 [P] Criar `sonar-project.properties` com a chave `lima-desktop`, fontes, testes, exclusão de `**/testdata/**` e caminhos dos relatórios de cobertura, `go vet` e `golangci-lint` (research.md R19), sem nenhuma credencial
+- [X] T007 Criar `Makefile` com os alvos `check` (gofmt, go vet, go vet com `GOOS=darwin` e `GOOS=windows` nos pacotes sem Fyne, golangci-lint, go test -race com cobertura, govulncheck), `sonar` (relatórios e scanner oficial `sonarsource/sonar-scanner-cli` com `SONAR_HOST_URL` e `SONAR_TOKEN` do ambiente, aguardando o quality gate) e `verify` (`check` seguido de `sonar`, o pipeline de qualidade do princípio VI) (research.md R19)
+- [X] T008 [P] Criar `.github/workflows/ci.yml` que instala as dependências do Fyne da documentação oficial e executa `make check` em `ubuntu-latest`
+- [X] T009 [P] Criar `README.md` (títulos em inglês, conteúdo em pt-BR) com propósito do produto, estado atual e indicação da constituição em `.specify/memory/constitution.md` e de `docs/architecture.md` (Governance)
+- [X] T010 [P] Criar `CHANGELOG.md` no formato Keep a Changelog 1.1 com a seção `Unreleased`
 - [ ] T011 Preparar o SonarQube do projeto conforme `specs/001-instance-manager/quickstart.md`: criar o projeto `lima-desktop`, atribuir o quality profile de Go "Sonar way comprehensive" e gerar um Project Analysis Token mantido só no ambiente; requer confirmação prévia do responsável por alterar a instância (AGENTS.md 4.5)
 
 ---
@@ -54,43 +54,43 @@ do código (`*_test.go`), conforme a convenção do Go; fixtures em `internal/li
 
 ### Platform
 
-- [ ] T012 [P] Escrever testes table-driven das verificações de diretório seguro (dono, permissões de grupo e outros, link simbólico) em `internal/platform/safedir_unix_test.go` (research.md R13, R14)
-- [ ] T013 [P] Implementar a criação e a validação de diretório privado `0700` em `internal/platform/safedir_unix.go` e a variante Windows sem alteração de ACL em `internal/platform/safedir_windows.go` (research.md R13)
-- [ ] T014 [P] Implementar os caminhos de log e de socket por sistema em `internal/platform/paths_linux.go`, `internal/platform/paths_darwin.go` e `internal/platform/paths_windows.go` (research.md R13, R14)
-- [ ] T015 [P] Implementar o grupo de processos próprio para processos filhos em `internal/platform/procattr_unix.go` (`Setpgid`) e `internal/platform/procattr_windows.go` (`CREATE_NEW_PROCESS_GROUP`) (research.md R12)
-- [ ] T016 [P] Implementar o nome do binário do driver padrão e a leitura de `QEMU_SYSTEM_<ARCH>` (primeiro token) em `internal/platform/driver.go`, com testes em `internal/platform/driver_test.go` (research.md R16, R22)
+- [X] T012 [P] Escrever testes table-driven das verificações de diretório seguro (dono, permissões de grupo e outros, link simbólico) em `internal/platform/safedir_unix_test.go` (research.md R13, R14)
+- [X] T013 [P] Implementar a criação e a validação de diretório privado `0700` em `internal/platform/safedir_unix.go` e a variante Windows sem alteração de ACL em `internal/platform/safedir_windows.go` (research.md R13)
+- [X] T014 [P] Implementar os caminhos de log e de socket por sistema em `internal/platform/paths_linux.go`, `internal/platform/paths_darwin.go` e `internal/platform/paths_windows.go` (research.md R13, R14)
+- [X] T015 [P] Implementar o grupo de processos próprio para processos filhos em `internal/platform/procattr_unix.go` (`Setpgid`) e `internal/platform/procattr_windows.go` (`CREATE_NEW_PROCESS_GROUP`) (research.md R12)
+- [X] T016 [P] Implementar o nome do binário do driver padrão e a leitura de `QEMU_SYSTEM_<ARCH>` (primeiro token) em `internal/platform/driver.go`, com testes em `internal/platform/driver_test.go` (research.md R16, R22)
 
 ### Lima execution core
 
-- [ ] T017 [P] Escrever testes da regra de nomes (válidos, inválidos, 76 caracteres, separadores) em `internal/lima/names_test.go` para `data-model.md` `Instance.Name` (research.md R9)
-- [ ] T018 [P] Implementar a validação de nomes de instância em `internal/lima/names.go` conforme `data-model.md` `Instance.Name`, registrando a origem da regra em comentário (AGENTS.md 3.5)
-- [ ] T019 [P] Escrever testes de comparação de versões (pré-release, build de desenvolvimento, versão inválida, mínimo 2.0.0) em `internal/lima/version_test.go` para `data-model.md` `Environment.LimaVersion` e `Instance.MinimumLimaVersion` (research.md R4)
-- [ ] T020 [P] Implementar a comparação SemVer com `golang.org/x/mod/semver` e a constante da versão mínima 2.0.0 em `internal/lima/version.go` (research.md R4, R15; spec FR-004)
-- [ ] T021 [P] Implementar o tipo de erro estruturado com contexto, causa, possibilidade de nova tentativa e ação sugerida em `internal/lima/errors.go`, conforme `data-model.md` `OperationResult.Context`, `OperationResult.Cause`, `OperationResult.Retryable` e `OperationResult.SuggestedAction` (princípio V)
-- [ ] T022 [P] Escrever testes de redação (caminhos de `_config`, chave de identidade, diretório home → `~`, limite de 50 linhas) em `internal/lima/redact_test.go` para `data-model.md` `Diagnostic.Messages` (research.md R11)
-- [ ] T023 [P] Implementar a redação de textos vindos do `limactl` em `internal/lima/redact.go` (research.md R11)
-- [ ] T024 [P] Escrever testes do parser de stderr JSON (`level`, `msg`, linhas não JSON, filtro warning/error/fatal) em `internal/lima/stderr_test.go` (contracts/limactl.md, Output: stderr)
-- [ ] T025 [P] Implementar o parser de stderr em `internal/lima/stderr.go`
-- [ ] T026 Escrever testes do `Runner` com processo falso: argumentos separados, flags globais `--tty=false` e `--log-format=json`, separador `--`, limites de leitura e timeout, em `internal/lima/runner_test.go` (research.md R3, R5, R9)
-- [ ] T027 Implementar a interface `Runner` e a implementação baseada em `os/exec`, sem shell, com limites de leitura (16 MiB, 1 MiB) e timeout por contexto em `internal/lima/runner.go` (research.md R3, R5)
-- [ ] T028 Implementar a resolução do executável (`LIMACTL` absoluto e executável, senão `exec.LookPath`) em `internal/lima/locate.go`, com testes em `internal/lima/locate_test.go` (research.md R10)
+- [X] T017 [P] Escrever testes da regra de nomes (válidos, inválidos, 76 caracteres, separadores) em `internal/lima/names_test.go` para `data-model.md` `Instance.Name` (research.md R9)
+- [X] T018 [P] Implementar a validação de nomes de instância em `internal/lima/names.go` conforme `data-model.md` `Instance.Name`, registrando a origem da regra em comentário (AGENTS.md 3.5)
+- [X] T019 [P] Escrever testes de comparação de versões (pré-release, build de desenvolvimento, versão inválida, mínimo 2.0.0) em `internal/lima/version_test.go` para `data-model.md` `Environment.LimaVersion` e `Instance.MinimumLimaVersion` (research.md R4)
+- [X] T020 [P] Implementar a comparação SemVer com `golang.org/x/mod/semver` e a constante da versão mínima 2.0.0 em `internal/lima/version.go` (research.md R4, R15; spec FR-004)
+- [X] T021 [P] Implementar o tipo de erro estruturado com contexto, causa, possibilidade de nova tentativa e ação sugerida em `internal/lima/errors.go`, conforme `data-model.md` `OperationResult.Context`, `OperationResult.Cause`, `OperationResult.Retryable` e `OperationResult.SuggestedAction` (princípio V)
+- [X] T022 [P] Escrever testes de redação (caminhos de `_config`, chave de identidade, diretório home → `~`, limite de 50 linhas) em `internal/lima/redact_test.go` para `data-model.md` `Diagnostic.Messages` (research.md R11)
+- [X] T023 [P] Implementar a redação de textos vindos do `limactl` em `internal/lima/redact.go` (research.md R11)
+- [X] T024 [P] Escrever testes do parser de stderr JSON (`level`, `msg`, linhas não JSON, filtro warning/error/fatal) em `internal/lima/stderr_test.go` (contracts/limactl.md, Output: stderr)
+- [X] T025 [P] Implementar o parser de stderr em `internal/lima/stderr.go`
+- [X] T026 Escrever testes do `Runner` com processo falso: argumentos separados, flags globais `--tty=false` e `--log-format=json`, separador `--`, limites de leitura e timeout, em `internal/lima/runner_test.go` (research.md R3, R5, R9)
+- [X] T027 Implementar a interface `Runner` e a implementação baseada em `os/exec`, sem shell, com limites de leitura (16 MiB, 1 MiB) e timeout por contexto em `internal/lima/runner.go` (research.md R3, R5)
+- [X] T028 Implementar a resolução do executável (`LIMACTL` absoluto e executável, senão `exec.LookPath`) em `internal/lima/locate.go`, com testes em `internal/lima/locate_test.go` (research.md R10)
 
 ### Contract fixtures
 
-- [ ] T029 Capturar a saída real de `limactl info` e `limactl list --json` do Lima 2.3.0, anonimizar nomes de usuário e caminhos pessoais e salvar em `internal/lima/testdata/v2.3.0/info.json` e `internal/lima/testdata/v2.3.0/list.jsonl` (research.md R18)
+- [X] T029 Capturar a saída real de `limactl info` e `limactl list --json` do Lima 2.3.0, anonimizar nomes de usuário e caminhos pessoais e salvar em `internal/lima/testdata/v2.3.0/info.json` e `internal/lima/testdata/v2.3.0/list.jsonl` (research.md R18)
 - [ ] T030 Capturar a saída real de `info` e `list --json` do Lima 2.0.0 usando o binário oficial dos GitHub Releases, com checksum verificado, executado a partir de `.workspace/` com `LIMA_HOME` temporário, anonimizar e salvar em `internal/lima/testdata/v2.0.0/` (research.md R18; AGENTS.md 3.5, 4.11)
 
 ### Logging
 
-- [ ] T031 [P] Escrever testes do writer de rotação (1 MiB por arquivo, 2 anteriores, permissões `0600`) em `internal/applog/rotate_test.go` (research.md R14)
-- [ ] T032 [P] Implementar o writer de rotação e a configuração do `log/slog` com redação e fallback para stderr quando o arquivo não puder ser criado em `internal/applog/applog.go` e `internal/applog/rotate.go` (research.md R14; spec FR-043a, FR-043b)
+- [X] T031 [P] Escrever testes do writer de rotação (1 MiB por arquivo, 2 anteriores, permissões `0600`) em `internal/applog/rotate_test.go` (research.md R14)
+- [X] T032 [P] Implementar o writer de rotação e a configuração do `log/slog` com redação e fallback para stderr quando o arquivo não puder ser criado em `internal/applog/applog.go` e `internal/applog/rotate.go` (research.md R14; spec FR-043a, FR-043b)
 
 ### UI skeleton
 
-- [ ] T033 Criar o esqueleto da aplicação Fyne com `app.New()`, janela "Lima Desktop" de 1024 × 640, divisão redimensionável e tema seguindo o sistema em `internal/ui/app.go` (contracts/ui.md, Window e Theme; research.md R21; spec FR-050, FR-053, FR-056)
-- [ ] T034 Criar o `main` que monta logging, executor do Lima e interface, sem lógica de negócio, em `cmd/lima-desktop/main.go` (plan.md, Allowed package dependencies)
-- [ ] T035 [P] Implementar o botão de cópia com feedback "Copied" por 2 segundos em `internal/ui/copy_button.go` (contracts/ui.md, Copy Feedback)
-- [ ] T036 [P] Implementar o formatador de mensagens de erro "<what failed>: <cause>. <suggested action>." e de valores (GiB, CPUs, `mm:ss`, `h:mm:ss`, "Not available") em `internal/ui/format.go`, com testes em `internal/ui/format_test.go` para `data-model.md` `AllocatedResources.CPUs`, `AllocatedResources.Memory` e `AllocatedResources.Disk` (contracts/ui.md, Field Display Rules e Error Messages)
+- [X] T033 Criar o esqueleto da aplicação Fyne com `app.New()`, janela "Lima Desktop" de 1024 × 640, divisão redimensionável e tema seguindo o sistema em `internal/ui/app.go` (contracts/ui.md, Window e Theme; research.md R21; spec FR-050, FR-053, FR-056)
+- [X] T034 Criar o `main` que monta logging, executor do Lima e interface, sem lógica de negócio, em `cmd/lima-desktop/main.go` (plan.md, Allowed package dependencies)
+- [X] T035 [P] Implementar o botão de cópia com feedback "Copied" por 2 segundos em `internal/ui/copy_button.go` (contracts/ui.md, Copy Feedback)
+- [X] T036 [P] Implementar o formatador de mensagens de erro "<what failed>: <cause>. <suggested action>." e de valores (GiB, CPUs, `mm:ss`, `h:mm:ss`, "Not available") em `internal/ui/format.go`, com testes em `internal/ui/format_test.go` para `data-model.md` `AllocatedResources.CPUs`, `AllocatedResources.Memory` e `AllocatedResources.Disk` (contracts/ui.md, Field Display Rules e Error Messages)
 
 **Checkpoint**: Foundation ready - user story implementation can now begin
 

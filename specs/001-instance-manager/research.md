@@ -171,7 +171,9 @@ Fyne (<https://github.com/fyne-io/fyne/releases>), página oficial de download d
   campos `message` e `errors` de `list --json`. Antes da exibição e do registro em log, o texto
   passa por redação: caminhos sob `${LIMA_HOME}/_config` e o caminho da chave de identidade são
   substituídos por um marcador, o prefixo do diretório home do usuário é substituído por `~`, e o
-  diagnóstico é limitado a 50 linhas.
+  diagnóstico é limitado a 50 linhas. A redação cobre também credenciais embutidas em URLs
+  (`usuario:senha@`) e atribuições cujo nome contenha `token`, `password`, `secret` ou `api_key`
+  (FR-037).
 - **Rationale**: FR-042 (interfaces suportadas) e FR-037 (sem informações sensíveis). Os arquivos
   `ha.stderr.log` e `serial.log` são estrutura interna do Lima e não são lidos.
 - **Alternatives considered**: `limactl watch --verbose` (exige 2.1); leitura direta de logs
@@ -192,6 +194,11 @@ Fyne (<https://github.com/fyne-io/fyne/releases>), página oficial de download d
   - Processos `limactl` de ciclo de vida são iniciados sem cancelamento por contexto e em grupo de
     processos próprio (Unix: `Setpgid`; Windows: `CREATE_NEW_PROCESS_GROUP`), isolado em
     `internal/platform`. Assim, o encerramento da aplicação não envia sinais a eles (FR-047).
+- **Output of lifecycle processes**: A saída desses processos vai para arquivos temporários
+  privados, e não para pipes. Em Go, escrever em um pipe de stdout ou stderr cujo leitor encerrou
+  gera `SIGPIPE` e termina o processo (documentação do pacote `os/signal`), o que interromperia a
+  operação quando a aplicação fosse fechada (FR-047). Em Unix os arquivos são removidos logo após a
+  criação e permanecem utilizáveis enquanto abertos; no Windows são removidos ao final da operação.
 - **Rationale**: Princípio V (sucesso pelo resultado efetivo e pelo estado observado; recuperação
   a partir do Lima). O Go não encerra processos filhos ao sair, desde que nenhum contexto os
   cancele.
@@ -335,7 +342,8 @@ Fyne (<https://github.com/fyne-io/fyne/releases>), página oficial de download d
     `SONAR_HOST_URL` (padrão `http://localhost:9000`) e `SONAR_TOKEN` lidos do ambiente, nunca de
     arquivo versionado. O scanner aguarda o resultado do quality gate e falha se ele for reprovado.
   - **`sonar-project.properties`** declara: chave do projeto `lima-desktop`; fontes `.`; testes
-    `**/*_test.go`; exclusões `**/testdata/**`; `sonar.go.coverage.reportPaths=coverage.out`;
+    `**/*_test.go`; exclusões `**/testdata/**` e os diretórios que não são código do produto
+    (`.specify/`, `.opencode/`, `.workspace/`, `specs/`); `sonar.go.coverage.reportPaths=coverage.out`;
     `sonar.go.govet.reportPaths=govet-report.out`;
     `sonar.go.golangci-lint.reportPaths=golangci-lint-report.xml`. Os relatórios gerados ficam
     fora do controle de versão.
@@ -458,8 +466,15 @@ O que distingue o Lima Desktop e orienta suas decisões próprias:
 | `fyne.io/fyne/v2` v2.8.3 | Toolkit gráfico exigido pelo princípio III | Release de 2026-11-27; projeto ativo | BSD-3-Clause | Sem rede nesta funcionalidade; CGO para drivers gráficos; dependências transitivas verificadas pelo `govulncheck` e fixadas no `go.sum` |
 | `golang.org/x/mod` (`semver`) | Comparação SemVer correta (R15) | Mantido pelo projeto Go | BSD-3-Clause (The Go Authors) | Funções puras, sem I/O |
 
-Ambas as licenças são permissivas e compatíveis com qualquer licença que o responsável escolher
-para o projeto (AGENTS.md 4.15). Nenhum código dessas dependências é copiado para o repositório.
+Ambas as licenças são permissivas e compatíveis com a licença do projeto, Apache-2.0, escolhida
+pelo responsável em 2026-11-29 (AGENTS.md 4.15). Nenhum código dessas dependências é copiado para o repositório.
+
+**Transitive updates (2026-11-29)**: o `govulncheck` encontrou quatro vulnerabilidades alcançáveis
+em `golang.org/x/image` v0.24.0, exigido pelo Fyne. Conforme R19, o módulo foi atualizado para
+v0.48.0. O `golang.org/x/net` foi atualizado de v0.35.0 para v0.63.0, por conter vulnerabilidades
+não alcançáveis (pilar 1). `golang.org/x/sys` e `golang.org/x/text` subiram como consequência. Os
+quatro módulos são mantidos pelo projeto Go, sob BSD-3-Clause. Após a atualização, o `govulncheck`
+não relata vulnerabilidades.
 
 ## R24. Threat model
 
