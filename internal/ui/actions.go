@@ -33,8 +33,8 @@ var commandActions = append(append([]lima.Action{}, panelActions...), protection
 // control that was used.
 type actionHandler func(action lima.Action, name string, opener fyne.Focusable)
 
-// actionsPanel offers the actions on the selected instance in one row, with the
-// reasons of those that are unavailable.
+// actionsPanel offers the actions on the selected instance in one row. The
+// reasons of those that are unavailable are shown by the details panel.
 type actionsPanel struct {
 	buttons  map[lima.Action]*widget.Button
 	reasons  *widget.Label
@@ -70,7 +70,7 @@ func newActionsPanel(onAction actionHandler, onCommands func(name string, opener
 	panel.commands = widget.NewButtonWithIcon(commandsLabel, theme.ComputerIcon(), nil)
 	panel.commands.OnTapped = func() { onCommands(panel.instance, panel.commands) }
 	row.Layout = newActionsRow(panel.buttons)
-	panel.content = container.New(layout.NewCustomPaddedVBoxLayout(0), row, panel.reasons)
+	panel.content = container.NewVBox(row)
 	panel.content.Hide()
 	return panel
 }

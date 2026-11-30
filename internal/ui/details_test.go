@@ -1,11 +1,15 @@
 package ui
 
 import (
+	"slices"
+	"strings"
 	"testing"
+	"time"
 
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/test"
 	"fyne.io/fyne/v2/theme"
+	"fyne.io/fyne/v2/widget"
 
 	"lima-desktop/internal/lima"
 )
@@ -72,7 +76,7 @@ func TestCommandsOfEveryActionInOneDialog(t *testing.T) {
 	fake := runningAndStopped()
 	window := openWindow(t, fake)
 	selectInstance(t, window, "web")
-	assertHides(t, window, "limactl")
+	assertHides(t, window, "limactl start")
 	height := window.details.body.MinSize().Height
 
 	test.Tap(window.actions.commands)
@@ -104,16 +108,52 @@ func TestNoCommandsForAnUnsafeName(t *testing.T) {
 	}
 }
 
-// assertNoScroll checks that the whole panel is on screen.
-func assertNoScroll(t *testing.T, window *Window, state string) {
+// assertDetailsFit checks that everything above the information is on screen.
+func assertDetailsFit(t *testing.T, window *Window, state string) {
 	t.Helper()
 	window.details.relayout()
-	if need, have := window.details.instance.Content.MinSize().Height, window.details.instance.Size().Height; need > have {
-		t.Errorf("%s: the panel needs %v and has %v", state, need, have)
+	end := window.details.body.Position().Y + window.details.body.MinSize().Height
+	if have := window.details.instance.Size().Height; end > have {
+		t.Errorf("%s: the details end at %v and the panel has %v", state, end, have)
 	}
 }
 
-// Nothing needs scrolling in the smallest window (FR-019, SC-007).
+// The messages are below the details, so that nothing moves when their number
+// of lines changes.
+func TestMessagesDoNotMoveTheDetails(t *testing.T) {
+	fake := runningAndStopped()
+	fake.instances = append(fake.instances, sampleInstance("safe", lima.StateStopped))
+	fake.instances[0].Protected = true
+	fake.instances[0].Errors = []string{"the driver is not running"}
+	window := openWindow(t, fake)
+	driver := fyne.CurrentApp().Driver()
+	positions := func(name string) []fyne.Position {
+		selectInstance(t, window, name)
+		var all []fyne.Position
+		for _, object := range []fyne.CanvasObject{
+			window.actions.button(lima.ActionStart), window.details.resources, window.details.others,
+			window.details.information,
+		} {
+			all = append(all, driver.AbsolutePositionForObject(object))
+		}
+		return all
+	}
+
+	protected := positions("db")
+	assertShows(t, window, "Instance information", "Use Unprotect first", "the driver is not running")
+	if plain := positions("safe"); !slices.Equal(plain, protected) {
+		t.Errorf("positions = %v, with more messages %v", plain, protected)
+	}
+	assertHides(t, window, "Use Unprotect first", "the driver is not running")
+
+	reasons := driver.AbsolutePositionForObject(window.actions.reasons).Y
+	if end := driver.AbsolutePositionForObject(window.details.others).Y + window.details.others.Size().Height; reasons < end {
+		t.Errorf("the reasons start at %v, above the end of the details at %v", reasons, end)
+	}
+}
+
+// In the smallest window only the information may need scrolling (004,
+// FR-028).
 func TestDetailsFitTheSmallestWindow(t *testing.T) {
 	var held []func()
 	fake := runningAndStopped()
@@ -124,15 +164,15 @@ func TestDetailsFitTheSmallestWindow(t *testing.T) {
 	window.window.Resize(fyne.NewSize(minimumWidth, minimumHeight))
 
 	selectInstance(t, window, "web")
-	assertNoScroll(t, window, "running")
+	assertDetailsFit(t, window, "running")
 	selectInstance(t, window, "db")
-	assertNoScroll(t, window, "stopped")
+	assertDetailsFit(t, window, "stopped")
 
 	test.Tap(window.actions.button(lima.ActionStart))
-	assertNoScroll(t, window, "starting")
+	assertDetailsFit(t, window, "starting")
 	fake.instances[0].State = lima.StateStopped
 	held[0]()
-	assertNoScroll(t, window, "succeeded")
+	assertDetailsFit(t, window, "succeeded")
 }
 
 // The frames are equally apart, side by side and one under the other.
@@ -173,5 +213,39 @@ func TestSpaceBetweenFrames(t *testing.T) {
 	want := driver.AbsolutePositionForObject(lower).X + lower.Size().Width
 	if difference := end - want; difference < -0.01 || difference > 0.01 {
 		t.Errorf("the tiles end at %v and the frame at %v", end, want)
+	}
+}
+
+// The information is about the current state of the instance. What was done to
+// it, including failures, belongs to the activity area (FR-029).
+func TestInformationDoesNotRecordOperations(t *testing.T) {
+	var held []func()
+	fake := runningAndStopped()
+	fake.heldOperations = &held
+	fake.runErr = &lima.Error{Context: "start instance db", Cause: "no space left", SuggestedAction: "Free some space"}
+	window := openWindow(t, fake)
+	selectInstance(t, window, "db")
+	texts := func() string {
+		var all []string
+		walk(window.details.information, func(object fyne.CanvasObject) {
+			if label, ok := object.(*widget.Label); ok {
+				all = append(all, label.Text)
+			}
+		})
+		return strings.Join(all, "\n")
+	}
+
+	test.Tap(window.actions.button(lima.ActionStart))
+	fake.clock = fake.clock.Add(time.Hour)
+	window.render()
+	// While it runs, only the reason of the unavailable actions changes.
+	if got := texts(); !strings.Contains(got, "Another operation is in progress") ||
+		strings.Contains(got, slowMessage) {
+		t.Errorf("while running: %q", got)
+	}
+
+	held[0]()
+	if got := texts(); strings.Contains(got, "no space left") || strings.Contains(got, "Failed") {
+		t.Errorf("after a failure: %q", got)
 	}
 }

@@ -16,6 +16,7 @@ import (
 
 const (
 	noSelectionMessage = "Select an instance to see its details"
+	informationTitle   = "Instance information"
 	// tightOverlap is the share of the label padding removed between related
 	// lines.
 	tightOverlap = 1.5
@@ -54,17 +55,21 @@ type detailsView struct {
 	resources fyne.CanvasObject
 	others    fyne.CanvasObject
 	state     *widget.Icon
-	// body stacks every part.
-	body   *fyne.Container
-	values map[string]*widget.Label
+	// body stacks the parts that show the instance, above the information.
+	body        *fyne.Container
+	information fyne.CanvasObject
+	panel       *fyne.Container
+	values      map[string]*widget.Label
+	// notes answers what could be doubted about the instance.
+	notes *widget.Label
 	// problem shows what Lima reports about the instance, already redacted.
 	problem *widget.Label
 	content fyne.CanvasObject
 }
 
-// newDetailsView builds the panel around the actions and the control that shows
-// the commands.
-func newDetailsView(actions, commands fyne.CanvasObject) *detailsView {
+// newDetailsView builds the panel around the actions, the control that shows the
+// commands and the reasons of the unavailable actions.
+func newDetailsView(actions, commands, reasons fyne.CanvasObject) *detailsView {
 	view := &detailsView{values: map[string]*widget.Label{}, state: widget.NewIcon(nil)}
 	for _, field := range detailFields {
 		value := widget.NewLabel("")
@@ -95,18 +100,31 @@ func newDetailsView(actions, commands fyne.CanvasObject) *detailsView {
 	view.problem = wrappedLabel("")
 	view.problem.Hide()
 	// The labels already have inner padding, so no space is added between the
-	// parts, except between the two frames, which have only their borders.
-	gap := canvas.NewRectangle(color.Transparent)
-	gap.SetMinSize(fyne.NewSize(0, frameGap()))
+	// parts, except around the frames, which have only their borders.
 	view.body = container.New(layout.NewCustomPaddedVBoxLayout(0),
-		view.header, actions, view.resources, gap, view.others, view.problem)
+		view.header, actions, spacing(), view.resources, spacing(), view.others, spacing())
+	// The messages about the current state of the instance come last and take the
+	// rest of the panel, so that nothing moves when their number of lines
+	// changes. What was done to it belongs to the activity area.
+	view.notes = wrappedLabel("")
+	view.notes.SizeName = theme.SizeNameCaptionText
+	view.information = newFrame(container.NewVBox(
+		sectionTitle(informationTitle), reasons, view.problem, view.notes))
 	view.empty = container.NewCenter(widget.NewLabel(noSelectionMessage))
 	// The scroll is only needed for what Lima may add, such as long problems. The
 	// padding keeps the content away from the divider.
-	view.instance = container.NewVScroll(container.NewPadded(view.body))
+	view.panel = container.NewBorder(view.body, nil, nil, nil, view.information)
+	view.instance = container.NewVScroll(container.NewPadded(view.panel))
 	view.content = container.NewStack(view.empty, view.instance)
 	view.show(nil)
 	return view
+}
+
+// spacing is the room between the parts of the panel.
+func spacing() fyne.CanvasObject {
+	gap := canvas.NewRectangle(color.Transparent)
+	gap.SetMinSize(fyne.NewSize(0, frameGap()))
+	return gap
 }
 
 // tile highlights an allocated resource.
@@ -159,6 +177,7 @@ func (v *detailsView) show(instance *lima.Instance) {
 	}
 	v.state.SetResource(statusIcon(instance.State))
 	v.showProblems(*instance)
+	setText(v.notes, instanceNotes(*instance))
 	v.empty.Hide()
 	v.instance.Show()
 }
@@ -190,5 +209,6 @@ func (v *detailsView) value(label string) string {
 // relayout places the parts again after some of them appeared or disappeared.
 func (v *detailsView) relayout() {
 	v.body.Refresh()
+	v.panel.Refresh()
 	v.instance.Refresh()
 }
