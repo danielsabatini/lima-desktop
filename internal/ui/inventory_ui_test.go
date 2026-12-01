@@ -63,8 +63,12 @@ type fakeServices struct {
 	createErr     error
 	edited        []lima.EditRequest
 	editErr       error
-	openShell     func(context.Context, environment.Environment, string) error
-	openConsole   func(context.Context, environment.Environment, lima.Instance) error
+	cloned        []lima.CloneRequest
+	cloneErr      error
+	// sizes is what DirSize reports for a directory; a missing one is unknown.
+	sizes       map[string]uint64
+	openShell   func(context.Context, environment.Environment, string) error
+	openConsole func(context.Context, environment.Environment, lima.Instance) error
 	// steps are reported by each command, and duringSteps runs after them.
 	steps       []lima.Step
 	duringSteps func()
@@ -115,8 +119,13 @@ func (f *fakeServices) services() Services {
 		NewTemplates: func(environment.Environment) TemplatesFunc { return f.listTemplates },
 		NewCreator:   func(environment.Environment) CreateFunc { return f.create },
 		NewEditor:    func(environment.Environment) EditFunc { return f.edit },
-		OpenShell:    f.openShell,
-		OpenConsole:  f.openConsole,
+		NewCloner:    func(environment.Environment) CloneFunc { return f.clone },
+		DirSize: func(dir string) (uint64, bool) {
+			size, ok := f.sizes[dir]
+			return size, ok
+		},
+		OpenShell:   f.openShell,
+		OpenConsole: f.openConsole,
 		HostResources: func(environment.Environment) inventory.HostResources {
 			return f.host
 		},
@@ -154,6 +163,26 @@ func (f *fakeServices) edit(_ context.Context, request lima.EditRequest, progres
 	for i := range f.instances {
 		if f.instances[i].Name == request.Name {
 			applyFakeEdit(&f.instances[i], request)
+			break
+		}
+	}
+	return f.diagnostic, nil
+}
+
+// clone simulates a copy, which is stopped and unprotected.
+func (f *fakeServices) clone(
+	_ context.Context, request lima.CloneRequest, progress lima.ProgressFunc,
+) (lima.Diagnostic, error) {
+	f.cloned = append(f.cloned, request)
+	f.report(progress)
+	if f.cloneErr != nil {
+		return f.diagnostic, f.cloneErr
+	}
+	for _, instance := range f.instances {
+		if instance.Name == request.Name {
+			instance.Name, instance.Protected = request.NewName, false
+			instance.Dir = "/home/user/.lima/" + request.NewName
+			f.instances = append(f.instances, instance)
 			break
 		}
 	}

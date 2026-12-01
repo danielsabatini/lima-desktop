@@ -40,6 +40,9 @@ O formato segue [Keep a Changelog 1.1](https://keepachangelog.com/en/1.1.0/), e 
   combinada com alterações de recursos/compartilhamento, via `limactl rename`), exigindo
   **Unprotect** antes em instâncias protegidas para evitar perda silenciosa de proteção, com
   acompanhamento **Renaming…** / **Renamed** na **Activity** e seleção automática do novo nome.
+- Clonagem de instâncias desligadas pelo botão **Clone** (via `limactl clone`), com nome sugerido,
+  aviso sobre disco, snapshots, proteção e espaço livre, opção **Start after cloning**,
+  acompanhamento **Cloning…** / **Cloned** na **Activity** e seleção automática da cópia.
 - Barra superior redesenhada com o ícone e título **Lima Desktop** à esquerda e controles compactos
   somente ícone à direita (tema **System** / **Light** / **Dark** | **Refresh**, **Troubleshoot**
   com chave inglesa e **Help** com `?`); resumo do ambiente movido para o canto direito da barra da

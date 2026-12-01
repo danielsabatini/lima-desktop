@@ -19,11 +19,12 @@ const (
 	// and off.
 	ActionProtect   Action = "Protect"
 	ActionUnprotect Action = "Unprotect"
-	// ActionCreate, ActionEdit and ActionRename are run by Client.Create and
-	// Client.Edit, not by Client.Do.
+	// ActionCreate, ActionEdit, ActionRename and ActionClone are run by
+	// Client.Create, Client.Edit and Client.Clone, not by Client.Do.
 	ActionCreate  Action = "Create"
 	ActionEdit    Action = "Edit"
 	ActionRename  Action = "Rename"
+	ActionClone   Action = "Clone"
 	ActionShell   Action = "Shell"
 	ActionConsole Action = "Console"
 )

@@ -68,7 +68,8 @@ type Operation struct {
 	ID           uint64
 	Action       lima.Action
 	InstanceName string
-	// TargetName holds the new name of an ActionRename operation.
+	// TargetName holds the new name of an ActionRename operation, or the name
+	// of the copy of an ActionClone one.
 	TargetName string
 	StartedAt  time.Time
 	// FinishedAt is zero while the operation is active.
@@ -274,7 +275,11 @@ func (t *Tracker) execute(ctx context.Context, id uint64, request Request) {
 			})
 			return
 		}
-		t.finish(id, StateFailed, failure(what, err, diagnostic))
+		result := failure(what, err, diagnostic)
+		if request.Action == lima.ActionClone {
+			result = t.withCleanup(ctx, request, result)
+		}
+		t.finish(id, StateFailed, result)
 		return
 	}
 
@@ -293,8 +298,8 @@ func (request Request) check(instance lima.Instance, activeAction lima.Action, i
 	if check := CheckAction(request.Env, instance, activeAction, request.Action); !check.Allowed {
 		return errors.New(check.Reason)
 	}
-	if request.Action == lima.ActionRename {
-		if err := checkRenameTarget(request.Name, request.TargetName, instances); err != nil {
+	if request.Action == lima.ActionRename || request.Action == lima.ActionClone {
+		if err := checkTarget(request.Name, request.TargetName, instances); err != nil {
 			return err
 		}
 	}
@@ -304,7 +309,8 @@ func (request Request) check(instance lima.Instance, activeAction lima.Action, i
 	return nil
 }
 
-func checkRenameTarget(oldName, newName string, instances []lima.Instance) error {
+// checkTarget verifies that the second name of a rename or a clone is free.
+func checkTarget(oldName, newName string, instances []lima.Instance) error {
 	if newName == "" || newName == oldName || lima.ValidateName(newName) != nil {
 		return errors.New("the new instance name is not valid")
 	}
@@ -350,6 +356,17 @@ func (t *Tracker) create(ctx context.Context, id uint64, request Request, what s
 		result.SuggestedAction = cleanupSuggestion(latest, result.SuggestedAction)
 	}
 	t.finish(id, StateFailed, result)
+}
+
+// withCleanup suggests removing the copy that a failed clone left behind.
+func (t *Tracker) withCleanup(ctx context.Context, request Request, result OperationResult) OperationResult {
+	instances, err := t.observeAll(ctx, request)
+	copied, left := findInstance(instances, request.TargetName)
+	// An instance that already existed was not left by this clone.
+	if err == nil && left && !strings.Contains(result.Cause, "already exists") {
+		result.SuggestedAction = cleanupSuggestion(copied, result.SuggestedAction)
+	}
+	return result
 }
 
 // cleanupSuggestion tells how to remove what a failed creation left behind. The
@@ -405,6 +422,13 @@ func confirmObservation(request Request, instances []lima.Instance) (lima.Instan
 		return newInst, newFound, ok
 	}
 	instance, found := findInstance(instances, request.Name)
+	if request.Action == lima.ActionClone {
+		copied, copyFound := findInstance(instances, request.TargetName)
+		// The source must still be there, and the copy must match it.
+		ok := found && copyFound && sameResources(instance.Resources, copied.Resources) &&
+			(request.Confirm == nil || request.Confirm(copied, true))
+		return copied, copyFound, ok
+	}
 	confirmed := expectedState(request.Action, instance, found)
 	if request.Confirm != nil {
 		confirmed = request.Confirm(instance, found)
@@ -440,6 +464,8 @@ func unconfirmedMessage(action lima.Action, instance lima.Instance, found bool, 
 		return "Completed, but Lima does not report the instance"
 	case action == lima.ActionRename:
 		return "Completed, but Lima did not confirm the new name"
+	case action == lima.ActionClone:
+		return "Completed, but Lima did not confirm the copy"
 	case !found:
 		return "Completed, but Lima no longer reports the instance"
 	case action == lima.ActionProtect || action == lima.ActionUnprotect:
@@ -509,7 +535,7 @@ func (t *Tracker) finish(id uint64, state State, result OperationResult) {
 func (t *Tracker) settle(operation Operation) {
 	switch operation.Action {
 	case lima.ActionStart, lima.ActionStop, lima.ActionRestart,
-		lima.ActionCreate, lima.ActionDelete, lima.ActionRename:
+		lima.ActionCreate, lima.ActionDelete, lima.ActionRename, lima.ActionClone:
 	default:
 		return
 	}
@@ -590,7 +616,9 @@ func (t *Tracker) otherActiveAction(self uint64, name string) lima.Action {
 	defer t.mu.Unlock()
 	var found lima.Action
 	for id, operation := range t.operations {
-		if id != self && operation.InstanceName == name && operation.Active() {
+		// The second name of an operation is just as busy: a copy is listed
+		// before it is complete.
+		if id != self && operation.Active() && (operation.InstanceName == name || operation.TargetName == name) {
 			if found != "" {
 				return lima.ActionRestart
 			}

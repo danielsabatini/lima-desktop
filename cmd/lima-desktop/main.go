@@ -99,6 +99,9 @@ func main() {
 		NewEditor: func(env environment.Environment) ui.EditFunc {
 			return client(env).Edit
 		},
+		NewCloner: func(env environment.Environment) ui.CloneFunc {
+			return client(env).Clone
+		},
 		OpenShell: func(ctx context.Context, env environment.Environment, name string) error {
 			args, err := (lima.ShellRequest{Name: name, LimaPath: env.LimactlPath}).Args()
 			if err != nil {
@@ -126,6 +129,7 @@ func main() {
 			return nil
 		},
 		HostResources: hostResources,
+		DirSize:       platform.DirSize,
 		Home:          home,
 
 		LogFile:  log.Path,

@@ -342,7 +342,7 @@ func protectCommand(name string, named bool) string {
 	return "limactl protect " + namePlaceholder
 }
 
-// followUp is what the user asked to do after a creation.
+// followUp is what the user asked to do after a creation or a clone.
 type followUp struct {
 	protect bool
 	start   bool
@@ -367,13 +367,16 @@ func (w *Window) createInstance(request lima.CreateRequest, next followUp) {
 	})
 }
 
-// continueCreation runs the next action the user asked for when creating an
-// instance. Nothing follows a creation without success (FR-015); the start does
-// not depend on the protection.
+// continueCreation runs the next action the user asked for when creating or
+// cloning an instance. Nothing follows one without success (FR-015); the start
+// does not depend on the protection.
 func (w *Window) continueCreation(operation inventory.Operation) {
 	name := operation.InstanceName
+	if operation.Action == lima.ActionClone {
+		name = operation.TargetName
+	}
 	next, pending := w.followUps[name]
-	created := operation.Action == lima.ActionCreate
+	created := operation.Action == lima.ActionCreate || operation.Action == lima.ActionClone
 	if !pending || operation.Result == nil || (!created && operation.Action != lima.ActionProtect) {
 		return
 	}

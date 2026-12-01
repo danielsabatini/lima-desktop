@@ -30,9 +30,10 @@ var panelActions = append(append([]lima.Action{}, lifecycleActions...), lima.Act
 // commandActions are those whose command can be copied.
 var commandActions = append(append(append([]lima.Action{}, panelActions...), protectionActions...), lima.ActionShell)
 
-// availabilityActions includes Edit and Console, whose buttons sit in the
-// details frame alongside Shell and CLI.
-var availabilityActions = append(append([]lima.Action{}, commandActions...), lima.ActionEdit, lima.ActionConsole)
+// availabilityActions includes Edit, Clone and Console, which have buttons in
+// the details panel but no command to copy from CLI.
+var availabilityActions = append(append([]lima.Action{}, commandActions...),
+	lima.ActionEdit, lima.ActionClone, lima.ActionConsole)
 
 // The prompt symbol distinguishes the interactive terminal from the CLI reference.
 const shellGlyph = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path fill="#000" d="M4 4h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zm0 2v12h16V6zm2 3 1.4-1.4 4.4 4.4-4.4 4.4L6 15l3-3zm7 5h5v2h-5z"/></svg>`
@@ -52,15 +53,17 @@ type actionsPanel struct {
 	instance string
 	content  *fyne.Container
 	row      *fyne.Container
-	// edit opens the edit dialog; commands shows the equivalent CLI commands.
+	// edit and clone open their dialogs; commands shows the equivalent CLI
+	// commands.
 	edit           *widget.Button
+	clone          *widget.Button
 	commands       *widget.Button
 	restartSurface *restartSurface
 }
 
 func newActionsPanel(
 	onAction actionHandler,
-	onEdit, onCommands func(name string, opener fyne.Focusable),
+	onEdit, onClone, onCommands func(name string, opener fyne.Focusable),
 ) *actionsPanel {
 	panel := &actionsPanel{buttons: map[lima.Action]*widget.Button{}, reasons: captionLabel("")}
 	panel.reasons.Wrapping = fyne.TextWrapWord
@@ -89,6 +92,10 @@ func newActionsPanel(
 	panel.edit.OnTapped = func() { onEdit(panel.instance, panel.edit) }
 	panel.buttons[lima.ActionEdit] = panel.edit
 	row.Add(panel.edit)
+	panel.clone = widget.NewButtonWithIcon("", theme.ContentCopyIcon(), nil)
+	panel.clone.OnTapped = func() { onClone(panel.instance, panel.clone) }
+	panel.buttons[lima.ActionClone] = panel.clone
+	row.Add(panel.clone)
 	add(lima.ActionDelete).Importance = widget.DangerImportance
 	row.Add(layout.NewSpacer())
 	add(lima.ActionStart).Importance = widget.SuccessImportance

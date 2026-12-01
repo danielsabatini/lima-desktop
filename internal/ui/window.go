@@ -92,9 +92,10 @@ type Window struct {
 	readingTemplates bool
 	// environments counts the ones shown, to discard results of an older one.
 	environments uint64
-	// creating and editing hold the open dialogs, or nil.
+	// creating, editing and cloning hold the open dialogs, or nil.
 	creating *createDialog
 	editing  *editDialog
+	cloning  *cloneDialog
 	// followUps are the actions still to run on instances being created.
 	followUps map[string]followUp
 
@@ -145,7 +146,7 @@ func newWindow(app fyne.App, services Services, dispatch dispatcher) *Window {
 	w.tracker = inventory.NewTracker(w.store, dispatch.now, nil, w.operationChanged)
 	w.bar = newEnvironmentBar(themeSelector, w.refresh, w.openTroubleshoot, w.openHelp)
 	w.setup = newSetupView(w.discover)
-	w.actions = newActionsPanel(w.request, w.showEdit, w.showCommands)
+	w.actions = newActionsPanel(w.request, w.showEdit, w.showClone, w.showCommands)
 	w.activity = newActivityPanel(app.Preferences(), func(operation inventory.Operation, opener fyne.Focusable) {
 		w.showOperationDetails(operation, opener)
 	})
@@ -253,7 +254,7 @@ func (w *Window) discover() {
 	discover, newLister, newActions := w.services.Discover, w.services.NewLister, w.services.NewActions
 	newGuestOS := w.services.NewGuestOS
 	newTemplates, newCreator, newEditor := w.services.NewTemplates, w.services.NewCreator, w.services.NewEditor
-	host := w.services.HostResources
+	host, newCloner := w.services.HostResources, w.services.NewCloner
 	w.run(func(ctx context.Context) func() {
 		env := discover(ctx)
 		var list inventory.ListFunc
@@ -266,7 +267,11 @@ func (w *Window) discover() {
 			if newEditor != nil {
 				edit = newEditor(env)
 			}
-			creating = creator{templates: newTemplates(env), create: newCreator(env), edit: edit, host: host}
+			var clone CloneFunc
+			if newCloner != nil {
+				clone = newCloner(env)
+			}
+			creating = creator{templates: newTemplates(env), create: newCreator(env), edit: edit, clone: clone, host: host}
 			if newGuestOS != nil {
 				guest = newGuestOS(env)
 			}
@@ -300,6 +305,9 @@ func (w *Window) showEnvironment(
 	}
 	if w.editing != nil {
 		w.editing.close()
+	}
+	if w.cloning != nil {
+		w.cloning.close()
 	}
 	w.logger.Info("environment discovered", "readiness", string(env.Readiness), "lima", env.LimaVersion)
 	w.setBusy(false)
@@ -641,6 +649,10 @@ func (w *Window) launch(request inventory.Request) {
 		request.Action != lima.ActionShell && request.Action != lima.ActionConsole {
 		w.guests.Forget(name)
 	}
+	// So may the system kept for the name that the operation gives away.
+	if request.TargetName != "" {
+		w.guests.Forget(request.TargetName)
+	}
 	w.render()
 	w.scheduleTick()
 	ctx := w.ctx
@@ -677,7 +689,9 @@ func (w *Window) operationChanged(operation inventory.Operation) {
 func (w *Window) showOperation(operation inventory.Operation) {
 	deleted := operation.Action == lima.ActionDelete && operation.State == inventory.StateSucceeded
 	renamed := operation.Action == lima.ActionRename && operation.State == inventory.StateSucceeded
-	if renamed && operation.TargetName != "" &&
+	cloned := operation.Action == lima.ActionClone && operation.State == inventory.StateSucceeded
+	// The selection follows the instance to its new name, or to its copy.
+	if (renamed || cloned) && operation.TargetName != "" &&
 		(w.listing.selected == operation.InstanceName || w.listing.selected == "") {
 		w.listing.selected = operation.TargetName
 	}
@@ -690,10 +704,10 @@ func (w *Window) showOperation(operation inventory.Operation) {
 	if deleted || renamed {
 		w.tracker.Forget(operation.InstanceName)
 	}
-	// "limactl watch" stops following instances renamed while it runs, and its
-	// phases would describe the previous owners of the names: start it again,
-	// so that its history is read from the renamed directories.
-	if renamed {
+	// "limactl watch" does not follow instances renamed or copied while it
+	// runs, and its phases would describe the previous owners of the names:
+	// start it again, so that its history is read from the new directories.
+	if renamed || cloned {
 		w.startWatch(w.env)
 	}
 	w.continueCreation(operation)

@@ -31,12 +31,17 @@ type Services struct {
 	NewCreator func(environment.Environment) CreateFunc
 	// NewEditor returns how to edit an instance.
 	NewEditor func(environment.Environment) EditFunc
+	// NewCloner returns how to copy an instance.
+	NewCloner func(environment.Environment) CloneFunc
 	// OpenShell hands an interactive session to the host terminal.
 	OpenShell func(context.Context, environment.Environment, string) error
 	// OpenConsole hands a QEMU serial console session to the host terminal.
 	OpenConsole func(context.Context, environment.Environment, lima.Instance) error
 	// HostResources measures the computer; it may block.
 	HostResources func(environment.Environment) inventory.HostResources
+	// DirSize measures what a directory occupies; it may block. ok is false if
+	// it is unknown.
+	DirSize func(dir string) (size uint64, ok bool)
 	// Home is the home folder of the user, or "" if unknown.
 	Home string
 	// LogFile is the path of the log, or "" if it is unavailable.
@@ -63,11 +68,17 @@ type EditFunc func(
 	ctx context.Context, request lima.EditRequest, progress lima.ProgressFunc,
 ) (lima.Diagnostic, error)
 
-// creator is what a ready environment offers to create and edit instances.
+// CloneFunc copies a stopped instance, normally lima.Client.Clone.
+type CloneFunc func(
+	ctx context.Context, request lima.CloneRequest, progress lima.ProgressFunc,
+) (lima.Diagnostic, error)
+
+// creator is what a ready environment offers to create, edit and copy instances.
 type creator struct {
 	templates TemplatesFunc
 	create    CreateFunc
 	edit      EditFunc
+	clone     CloneFunc
 	host      func(environment.Environment) inventory.HostResources
 }
 

@@ -5,7 +5,7 @@ Aplicação desktop open source para administração de máquinas virtuais geren
 
 ## Status
 
-Em desenvolvimento inicial, sem versão publicada. O gerenciamento, a criação e a edição de
+Em desenvolvimento inicial, sem versão publicada. O gerenciamento, a criação, a edição e a clonagem de
 instâncias estão implementados.
 
 ## Features
@@ -25,6 +25,9 @@ instâncias estão implementados.
   instâncias desligadas pelo botão **Edit**, preservando pastas configuradas fora da aplicação
   quando o compartilhamento não é alterado. Para renomear uma instância protegida, desproteja-a
   antes.
+- Clonar instâncias desligadas pelo botão **Clone**, escolhendo o nome da cópia e, se desejar,
+  iniciando-a em seguida. A cópia leva o disco inteiro, com os snapshots, e nasce sem proteção
+  contra exclusão; a original não é alterada, e há aviso quando o espaço livre pode não bastar.
 - Proteger instâncias contra exclusão, na criação ou depois (**Protect** e **Unprotect**).
 - Iniciar, desligar, reiniciar e excluir instâncias. A exclusão é confirmada pela digitação do nome
   e nunca é forçada.

@@ -27,6 +27,8 @@ func progressLabel(action lima.Action) string {
 		return "Editing…"
 	case lima.ActionRename:
 		return "Renaming…"
+	case lima.ActionClone:
+		return "Cloning…"
 	case lima.ActionShell:
 		return "Launching terminal…"
 	case lima.ActionConsole:
@@ -99,6 +101,8 @@ func pastTense(action lima.Action) string {
 		return "Edited"
 	case lima.ActionRename:
 		return "Renamed"
+	case lima.ActionClone:
+		return "Cloned"
 	case lima.ActionShell, lima.ActionConsole:
 		return inventory.TerminalLaunched
 	case lima.ActionProtect:
