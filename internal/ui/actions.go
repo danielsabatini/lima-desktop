@@ -205,6 +205,10 @@ func (w *Window) showCommands(name string, opener fyne.Focusable) {
 				content.Add(sectionTitle(string(lima.ActionConsole)))
 				content.Add(commandRow(command))
 			}
+			if command, ok := lima.SSHCommand(instance); ok {
+				content.Add(sectionTitle("SSH"))
+				content.Add(commandRow(command))
+			}
 			break
 		}
 	}

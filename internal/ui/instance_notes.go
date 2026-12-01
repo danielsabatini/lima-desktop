@@ -18,6 +18,7 @@ const (
 	distributionNote = "The Linux distribution is only shown while the instance is running."
 	diskNote         = "The disk grows as it is used: the allocated size is its limit."
 	allocatedNote    = "CPUs, memory and disk show what is allocated, not what is in use."
+	consoleLoginNote = "Lima uses SSH keys by default. To log in through Console, set a password in Shell first."
 	forcedStopNote   = "Stopping may take a few minutes: Lima forces it if the guest does not respond."
 )
 
@@ -40,6 +41,9 @@ func instanceNotes(instance lima.Instance) string {
 		notes = append(notes, distributionNote)
 	}
 	notes = append(notes, diskNote, allocatedNote)
+	if instance.VMType == "qemu" {
+		notes = append(notes, consoleLoginNote)
+	}
 	for _, guest := range experimentalGuests {
 		if strings.HasPrefix(instance.OS, guest.system) {
 			notes = append(notes,

@@ -51,6 +51,8 @@ type Instance struct {
 	MountsKnown bool
 	// SerialConsole reports that a usable QEMU serial.sock is present.
 	SerialConsole bool
+	// Access holds the guest user and SSH metadata reported by Lima.
+	Access Access
 	// Message and Errors are already redacted.
 	Message string
 	Errors  []string
@@ -67,24 +69,34 @@ func (i Instance) RequiresNewerLima(installed string) bool {
 }
 
 // listEntry lists the only fields of "limactl list --json" that are decoded. The
-// rest of the output, including provisioning scripts, parameters and SSH data,
-// never enters the application (FR-037).
+// rest of the output, including IdentityFile, provisioning scripts and
+// arbitrary parameters, never enters the application (FR-037).
 type listEntry struct {
-	Name      string   `json:"name"`
-	Status    string   `json:"status"`
-	Dir       string   `json:"dir"`
-	VMType    string   `json:"vmType"`
-	Arch      string   `json:"arch"`
-	CPUs      *int     `json:"cpus"`
-	Memory    *int64   `json:"memory"`
-	Disk      *int64   `json:"disk"`
-	Protected bool     `json:"protected"`
-	Message   string   `json:"message"`
-	Errors    []string `json:"errors"`
-	Config    struct {
+	Name          string   `json:"name"`
+	Status        string   `json:"status"`
+	Dir           string   `json:"dir"`
+	VMType        string   `json:"vmType"`
+	Arch          string   `json:"arch"`
+	Hostname      string   `json:"hostname"`
+	SSHAddress    string   `json:"sshAddress"`
+	SSHLocalPort  int      `json:"sshLocalPort"`
+	SSHConfigFile string   `json:"sshConfigFile"`
+	CPUs          *int     `json:"cpus"`
+	Memory        *int64   `json:"memory"`
+	Disk          *int64   `json:"disk"`
+	Protected     bool     `json:"protected"`
+	Message       string   `json:"message"`
+	Errors        []string `json:"errors"`
+	Config        struct {
 		MinimumLimaVersion string `json:"minimumLimaVersion"`
 		OS                 string `json:"os"`
-		Mounts             []struct {
+		User               struct {
+			Name string `json:"name"`
+		} `json:"user"`
+		SSH struct {
+			LoadDotSSHPubKeys bool `json:"loadDotSSHPubKeys"`
+		} `json:"ssh"`
+		Mounts []struct {
 			Location string `json:"location"`
 			Writable bool   `json:"writable"`
 		} `json:"mounts"`
@@ -138,6 +150,19 @@ func (c Client) parseInstance(line []byte) (Instance, error) {
 	}
 	// A configuration always names the system; without it nothing is known.
 	instance.MountsKnown = entry.Config.OS != ""
+	port := entry.SSHLocalPort
+	if port < 0 || port > 65535 {
+		port = 0
+	}
+	instance.Access = Access{
+		User:              entry.Config.User.Name,
+		Hostname:          entry.Hostname,
+		SSHAddress:        entry.SSHAddress,
+		SSHLocalPort:      port,
+		SSHConfigFile:     entry.SSHConfigFile,
+		LoadDotSSHPubKeys: entry.Config.SSH.LoadDotSSHPubKeys,
+		Known:             entry.Config.OS != "" || entry.Config.User.Name != "",
+	}
 	if instance.VMType == "qemu" && instance.Dir != "" {
 		instance.SerialConsole = platform.HasSerialSocket(instance.Dir)
 	}
