@@ -79,12 +79,9 @@ func newActionsPanel(
 		row.Add(button)
 		return button
 	}
-	add(lima.ActionStart).Importance = widget.SuccessImportance
-	add(lima.ActionStop).Importance = widget.WarningImportance
-	add(lima.ActionRestart)
-	// The protection, edit and deletion stay away from the lifecycle actions,
-	// to avoid removing by accident.
-	row.Add(layout.NewSpacer())
+	// Management actions sit on the left below the instance name; lifecycle
+	// controls sit on the right below the status, away from Delete and matching
+	// the right-aligned quick controls of the instance list.
 	for _, action := range protectionActions {
 		add(action)
 	}
@@ -93,6 +90,10 @@ func newActionsPanel(
 	panel.buttons[lima.ActionEdit] = panel.edit
 	row.Add(panel.edit)
 	add(lima.ActionDelete).Importance = widget.DangerImportance
+	row.Add(layout.NewSpacer())
+	add(lima.ActionStart).Importance = widget.SuccessImportance
+	add(lima.ActionStop).Importance = widget.WarningImportance
+	add(lima.ActionRestart)
 
 	shell := widget.NewButtonWithIcon(string(lima.ActionShell),
 		theme.NewThemedResource(fyne.NewStaticResource("terminal.svg", []byte(shellGlyph))), nil)

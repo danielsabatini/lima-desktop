@@ -161,27 +161,27 @@ func assertButtonsPlaced(t *testing.T, row *instanceRow) {
 	driver := fyne.CurrentApp().Driver()
 	edge := driver.AbsolutePositionForObject(row).X + row.Size().Width
 	first := true
-	for _, button := range row.actions {
-		if !button.Visible() {
+	for i, item := range row.buttons.Objects {
+		if !item.Visible() {
 			continue
 		}
-		if first && button.Position().X != 0 {
-			t.Errorf("%s of %s starts at %v", button.Text, row.name.Text, button.Position().X)
+		if first && item.Position().X != 0 {
+			t.Errorf("button %d of %s starts at %v", i, row.name.Text, item.Position().X)
 		}
 		first = false
-		if right := driver.AbsolutePositionForObject(button).X + button.Size().Width; right > edge {
-			t.Errorf("%s of %s ends at %v, after the row at %v", button.Text, row.name.Text, right, edge)
+		if right := driver.AbsolutePositionForObject(item).X + item.Size().Width; right > edge {
+			t.Errorf("button %d of %s ends at %v, after the row at %v", i, row.name.Text, right, edge)
 		}
 	}
 }
 
-// The name and the state stand out from the other information (FR-004).
+// The name stands out from the secondary metadata lines (FR-004).
 func TestRowHierarchy(t *testing.T) {
 	test.NewTempApp(t)
 	row := newInstanceRow()
 
-	if !row.name.TextStyle.Bold || row.name.SizeName != "" || row.status.SizeName != "" {
-		t.Errorf("name = %+v %q, status size = %q", row.name.TextStyle, row.name.SizeName, row.status.SizeName)
+	if !row.name.TextStyle.Bold || row.name.SizeName != "" {
+		t.Errorf("name = %+v %q", row.name.TextStyle, row.name.SizeName)
 	}
 	for _, label := range []*widget.Label{row.machine, row.resources} {
 		if label.SizeName != theme.SizeNameCaptionText || label.Importance != widget.MediumImportance {

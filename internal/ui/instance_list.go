@@ -153,7 +153,6 @@ type rowState struct {
 type instanceRow struct {
 	widget.BaseWidget
 	icon      *widget.Icon
-	status    *widget.Label
 	name      *widget.Label
 	machine   *widget.Label
 	resources *widget.Label
@@ -161,21 +160,23 @@ type instanceRow struct {
 	// focusBar marks the row while the list has the keyboard focus.
 	focusBar *canvas.Rectangle
 	// actions are the quick buttons, in the order of lifecycleActions.
-	actions []*widget.Button
-	// buttons, end and title are laid out again when the buttons change.
+	actions        []*widget.Button
+	restartSurface *restartSurface
+	// buttons, end and title are laid out again when the row is updated.
 	buttons, end, title *fyne.Container
 }
+
+const rowButtonSize = 28
 
 func newInstanceRow() *instanceRow {
 	row := &instanceRow{
 		icon:      widget.NewIcon(nil),
-		status:    widget.NewLabel(string(lima.StateUninitialized)),
 		name:      widget.NewLabelWithStyle("", fyne.TextAlignLeading, fyne.TextStyle{Bold: true}),
 		machine:   widget.NewLabel(""),
 		resources: widget.NewLabel(""),
 		alert:     widget.NewIcon(theme.NewWarningThemedResource(theme.WarningIcon())),
 	}
-	// Smaller details make the name and the state stand out.
+	// Smaller details make the name stand out.
 	row.machine.SizeName = theme.SizeNameCaptionText
 	row.resources.SizeName = theme.SizeNameCaptionText
 	// The space of the bar is always reserved, so that nothing moves.
@@ -184,15 +185,26 @@ func newInstanceRow() *instanceRow {
 	row.name.Truncation = fyne.TextTruncateEllipsis
 	row.machine.Truncation = fyne.TextTruncateEllipsis
 	row.resources.Truncation = fyne.TextTruncateEllipsis
-	// Every button exists from the start, so that the list measures rows with them.
+
+	// Compact icon-only buttons match the colours and order of the details bar.
+	row.buttons = container.New(fixedRow{size: fyne.NewSize(rowButtonSize, rowButtonSize)})
 	for _, action := range lifecycleActions {
-		row.actions = append(row.actions, widget.NewButton(string(action), nil))
+		button := widget.NewButtonWithIcon("", actionIcon(action), nil)
+		row.actions = append(row.actions, button)
+		switch action {
+		case lima.ActionStart:
+			button.Importance = widget.SuccessImportance
+			row.buttons.Add(button)
+		case lima.ActionStop:
+			button.Importance = widget.WarningImportance
+			row.buttons.Add(button)
+		case lima.ActionRestart:
+			button.Importance = widget.LowImportance
+			row.restartSurface = newRestartSurface(button)
+			row.buttons.Add(row.restartSurface)
+		}
 	}
-	row.buttons = container.NewHBox()
-	for _, button := range row.actions {
-		row.buttons.Add(button)
-	}
-	row.end = container.NewHBox(row.alert, row.status, row.buttons)
+	row.end = container.NewHBox(row.alert, container.NewCenter(row.buttons))
 	row.title = container.NewBorder(nil, nil, nil, row.end, row.name)
 	row.ExtendBaseWidget(row)
 	return row
@@ -228,9 +240,8 @@ func (r *instanceRow) show(
 	instance lima.Instance, state rowState, onAction func(lima.Action, fyne.Focusable),
 ) {
 	r.icon.SetResource(statusIcon(instance.State))
-	r.status.SetText(string(instance.State))
 	r.name.SetText(instance.Name)
-	r.machine.SetText(describeMachine(state.system, instance))
+	r.machine.SetText(string(instance.State) + fieldSeparator + describeMachine(state.system, instance))
 	resources := describeResources(instance.Resources)
 	if state.progress != "" {
 		resources = state.progress
@@ -239,9 +250,9 @@ func (r *instanceRow) show(
 	for i, action := range lifecycleActions {
 		button := r.actions[i]
 		button.OnTapped = func() { onAction(action, button) }
-		setVisible(button, offeredInRow(action, instance.State))
 		setEnabled(button, state.allowed[action])
 	}
+	r.restartSurface.Refresh()
 	// The alert marks problems reported by Lima and names that cannot be managed.
 	if len(instance.Errors) > 0 || lima.ValidateName(instance.Name) != nil {
 		r.alert.Show()
@@ -255,13 +266,32 @@ func (r *instanceRow) show(
 	r.title.Refresh()
 }
 
-// offeredInRow reports the quick actions of a state: Start, or Stop and Restart.
-// Deletion is never offered in the list.
-func offeredInRow(action lima.Action, state lima.State) bool {
-	if action == lima.ActionStart {
-		return state == lima.StateStopped || state == lima.StateBroken
+// fixedRow places visible controls side by side with a fixed compact size.
+type fixedRow struct{ size fyne.Size }
+
+func (f fixedRow) Layout(objects []fyne.CanvasObject, _ fyne.Size) {
+	x := float32(0)
+	for _, object := range objects {
+		if !object.Visible() {
+			continue
+		}
+		object.Resize(f.size)
+		object.Move(fyne.NewPos(x, 0))
+		x += f.size.Width + theme.Padding()
 	}
-	return state == lima.StateRunning
+}
+
+func (f fixedRow) MinSize(objects []fyne.CanvasObject) fyne.Size {
+	count := 0
+	for _, object := range objects {
+		if object.Visible() {
+			count++
+		}
+	}
+	if count == 0 {
+		return fyne.Size{}
+	}
+	return fyne.NewSize(float32(count)*f.size.Width+float32(count-1)*theme.Padding(), f.size.Height)
 }
 
 // fieldSeparator divides the values written on one line, in the rows and in

@@ -36,6 +36,11 @@ O formato segue [Keep a Changelog 1.1](https://keepachangelog.com/en/1.1.0/), e 
 - Botão **CLI commands** renomeado para **CLI**, com a mesma largura de **Edit**.
 - Ação **Shell** abre o terminal externo em uma instância em execução e oferece o comando em
   **CLI**; a **Activity** indica se o pedido de abertura foi entregue ao lançador.
+- Lista de instâncias atualizada com botões compactos (`28 × 28`) somente ícone (`Start`, `Stop` e
+  `Restart`, mantendo apenas os aplicáveis habilitados), ícones de estado em formato de VM
+  (`Running` preenchido verde-azulado e `Stopped` vazado cinza) e estado exibido na 2ª linha; na
+  barra superior dos detalhes, os grupos foram invertidos (`Protect`/`Edit`/`Delete` à esquerda e
+  `Start`/`Stop`/`Restart` à direita).
 - Detalhes de acesso da instância: exibe **Guest user** e **SSH access** (chave gerenciada pelo
   Lima e endereço/porta quando em execução), acrescenta o comando `ssh -F` copiável em **CLI** e
   informa em **Instance information** que o login pelo **Console** exige senha definida via

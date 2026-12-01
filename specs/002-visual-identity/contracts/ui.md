@@ -49,5 +49,6 @@ De cima para baixo:
 > A [funcionalidade 006](../../006-instance-editing/contracts/ui.md) encurta o rótulo do botão
 > para "CLI", ao lado de "Edit", mantendo "CLI commands for <name>" no diálogo.
 > A [funcionalidade 008](../../008-instance-console/contracts/ui.md) usa somente ícones com cores
-> semânticas na barra superior de ações (incluindo "Edit" entre proteção e "Delete") e coloca
-> "Shell", "Console" e "CLI" em linha própria abaixo de "Directory".
+> semânticas na barra superior de ações (com proteção, "Edit" e "Delete" à esquerda e "Start",
+> "Stop" e "Restart" à direita), adota os mesmos ícones compactos (`28 × 28`) com o estado na 2ª
+> linha da lista e coloca "Shell", "Console" e "CLI" em linha própria abaixo de "Directory".

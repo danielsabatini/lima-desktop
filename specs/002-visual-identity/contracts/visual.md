@@ -52,7 +52,7 @@ combinada com `Focus`, como o toolkit a desenha.
 | `ForegroundOnRestart` | `Restart` | 4,5:1 |
 | `Hyperlink`, `Error`, `Warning` | `Background`, `OverlayBackground` | 4,5:1 |
 | `Disabled` | `Background`, `OverlayBackground` | 3:1 |
-| `Success`, `Warning` | `Selection` | 3:1 |
+| `Success`, `Warning`, `Disabled` | `Selection` | 3:1 |
 | `Primary`, `InputBorder` | `Background`, `OverlayBackground` | 3:1 |
 | `Button`, `Primary` e `Error` focados | `Background`, `OverlayBackground` | 3:1 |
 | `Background` focados (contorno de link; não há links em diálogos) | `Background` | 3:1 |
@@ -62,8 +62,16 @@ por pedido do responsável na validação da janela.
 
 ## Instance Row
 
-- Primeira linha: nome em negrito e estado, no tamanho de texto normal.
-- Segunda e terceira linhas: no tamanho de legenda do tema, na cor `Foreground`.
+- Ícones de estado distintos na forma e na cor: monitor de VM preenchido com símbolo de execução na
+  cor `Success` (`Running`), monitor vazado com barra na cor `Disabled` (`Stopped`), histórico
+  (`Installing`) e triângulo de alerta na cor `Warning` (`Broken`/outros).
+- Primeira linha: nome em negrito no tamanho de texto normal, com os três botões rápidos de ciclo
+  de vida (`Start`, `Stop`, `Restart`) somente ícone e compactos (`28 × 28`, mesmas cores semânticas
+  da barra de detalhes, apenas os aplicáveis habilitados) alinhados à direita.
+- Segunda linha: estado da instância seguido de sistema operacional, driver e arquitetura, no
+  tamanho de legenda do tema, na cor `Foreground`.
+- Terceira linha: recursos alocados (ou andamento da operação), no tamanho de legenda do tema, na
+  cor `Foreground`.
 - Lista com foco do teclado: barra de 4 unidades na cor `Primary`, à esquerda da linha selecionada
   ou, sem seleção, da primeira. O espaço da barra é sempre reservado.
 

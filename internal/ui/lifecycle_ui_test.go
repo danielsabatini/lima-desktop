@@ -44,29 +44,33 @@ func dialogIsOpen(window *Window) bool {
 func TestRowActionsFollowTheState(t *testing.T) {
 	window := openWindow(t, runningAndStopped())
 
-	row := func(name string) []string {
-		instanceRow := newInstanceRow()
-		for _, instance := range window.listing.instances {
-			if instance.Name == name {
-				instanceRow.show(instance, window.rowState(instance), func(lima.Action, fyne.Focusable) {})
-			}
-		}
-		var labels []string
-		for _, button := range instanceRow.actions {
-			if button.Visible() {
-				labels = append(labels, button.Text)
-			}
-		}
-		return labels
-	}
-
-	if got := row("db"); !slices.Equal(got, []string{"Start"}) {
+	if got := enabledRowActions(t, window, "db"); !slices.Equal(got, []string{"Start"}) {
 		t.Errorf("stopped row = %v", got)
 	}
-	if got := row("web"); !slices.Equal(got, []string{"Stop", "Restart"}) {
+	if got := enabledRowActions(t, window, "web"); !slices.Equal(got, []string{"Stop", "Restart"}) {
 		t.Errorf("running row = %v", got)
 	}
 	assertHides(t, window, "Delete")
+}
+
+func enabledRowActions(t *testing.T, window *Window, name string) []string {
+	t.Helper()
+	instanceRow := newInstanceRow()
+	for _, instance := range window.listing.instances {
+		if instance.Name == name {
+			instanceRow.show(instance, window.rowState(instance), func(lima.Action, fyne.Focusable) {})
+		}
+	}
+	var enabled []string
+	for i, button := range instanceRow.actions {
+		if !button.Visible() || button.Text != "" || button.Icon == nil {
+			t.Errorf("row button %s: visible=%t text=%q icon=%v", lifecycleActions[i], button.Visible(), button.Text, button.Icon)
+		}
+		if !button.Disabled() {
+			enabled = append(enabled, string(lifecycleActions[i]))
+		}
+	}
+	return enabled
 }
 
 func TestStartRunsWithoutConfirmation(t *testing.T) {

@@ -157,32 +157,42 @@ func TestStartFollowsAFailedProtection(t *testing.T) {
 // The top action bar uses icon-only buttons at every supported window size.
 func TestTopActionBarUsesIconsAndFits(t *testing.T) {
 	for _, protected := range []bool{false, true} {
-		fake := runningAndStopped()
-		fake.instances[0].Protected = protected
-		window := openWindow(t, fake)
-		selectInstance(t, window, "db")
-		action := lima.ActionProtect
-		if protected {
-			action = lima.ActionUnprotect
-		}
-		button := window.actions.button(action)
+		assertTopActionBarFits(t, protected)
+	}
+}
 
-		for _, width := range []float32{windowWidth, minimumWidth} {
-			window.window.Resize(fyne.NewSize(width, minimumHeight))
+func assertTopActionBarFits(t *testing.T, protected bool) {
+	t.Helper()
+	fake := runningAndStopped()
+	fake.instances[0].Protected = protected
+	window := openWindow(t, fake)
+	defer window.Close()
+	selectInstance(t, window, "db")
 
-			if button.Text != "" || button.Icon == nil {
-				t.Errorf("width %v: text = %q, icon = %v", width, button.Text, button.Icon)
-			}
-			if needed := window.window.Content().MinSize().Width; needed > width {
-				t.Errorf("width %v: the content needs %v", width, needed)
-			}
-			end := fyne.CurrentApp().Driver().AbsolutePositionForObject(window.actions.button(lima.ActionDelete)).X +
-				window.actions.button(lima.ActionDelete).Size().Width
-			if end > width {
-				t.Errorf("width %v: Delete ends at %v", width, end)
-			}
+	action := lima.ActionProtect
+	if protected {
+		action = lima.ActionUnprotect
+	}
+	button := window.actions.button(action)
+	driver := fyne.CurrentApp().Driver()
+	for _, width := range []float32{windowWidth, minimumWidth} {
+		window.window.Resize(fyne.NewSize(width, minimumHeight))
+		if button.Text != "" || button.Icon == nil {
+			t.Errorf("width %v: text = %q, icon = %v", width, button.Text, button.Icon)
 		}
-		window.Close()
+		if needed := window.window.Content().MinSize().Width; needed > width {
+			t.Errorf("width %v: the content needs %v", width, needed)
+		}
+		end := driver.AbsolutePositionForObject(window.actions.restartSurface).X +
+			window.actions.restartSurface.Size().Width
+		if end > width {
+			t.Errorf("width %v: Restart ends at %v", width, end)
+		}
+		deleteX := driver.AbsolutePositionForObject(window.actions.button(lima.ActionDelete)).X
+		startX := driver.AbsolutePositionForObject(window.actions.button(lima.ActionStart)).X
+		if deleteX >= startX {
+			t.Errorf("width %v: expected Delete (%v) left of Start (%v)", width, deleteX, startX)
+		}
 	}
 }
 

@@ -129,7 +129,7 @@ var contrastPairs = []pair{
 	{[]string{"ForegroundOnRestart"}, []string{"Restart"}, 4.5},
 	{[]string{"Hyperlink", "Error", "Warning"}, []string{"Background", "OverlayBackground"}, 4.5},
 	{[]string{"Disabled"}, []string{"Background", "OverlayBackground"}, 3},
-	{[]string{"Success", "Warning"}, []string{"Selection"}, 3},
+	{[]string{"Success", "Warning", "Disabled"}, []string{"Selection"}, 3},
 	{[]string{"Primary", "InputBorder"}, []string{"Background", "OverlayBackground"}, 3},
 	{[]string{"Button" + focused, "Primary" + focused, "Error" + focused}, []string{"Background", "OverlayBackground"}, 3},
 	// The outline of a link; dialogs have no links.

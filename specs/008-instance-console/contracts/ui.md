@@ -9,10 +9,11 @@ Complementa os contratos da [006](../../006-instance-editing/contracts/ui.md) e 
 
 Layout aprovado em 2026-11-30:
 
-- **Barra superior de ações** (acima dos cartões de recursos): somente ícones, na ordem
-  **Start**, **Stop**, **Restart** à esquerda e **Protect / Unprotect**, **Edit**, **Delete**
-  à direita. O cadeado de **Protect / Unprotect** mostra o estado atual (fechado quando protegida,
-  aberto quando desprotegida). Cores quando ativos (conforme
+- **Barra superior de ações** (acima dos cartões de recursos): somente ícones, com
+  **Protect / Unprotect**, **Edit** e **Delete** à esquerda (abaixo do nome da instância) e
+  **Start**, **Stop**, **Restart** à direita (abaixo do indicador de estado, padronizando com os
+  controles à direita na lista). O cadeado de **Protect / Unprotect** mostra o estado atual
+  (fechado quando protegida, aberto quando desprotegida). Cores quando ativos (conforme
   [contrato visual](../../002-visual-identity/contracts/visual.md)):
   - **Start**: verde-azulado (`Success`);
   - **Stop**: âmbar (`Warning`);
