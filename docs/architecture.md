@@ -32,7 +32,7 @@ verdade, consultada pela CLI oficial `limactl`.
 | `internal/lima` | Único ponto de contato com o `limactl`: execução sem shell, informações, listagem, modelos, criação, edição, ações, etapas das operações, observação de eventos (`watch`), sistema convidado, validação de nomes, versões, diagnóstico e redação |
 | `internal/environment` | Descoberta do ambiente, pré-requisitos e orientação de instalação; somente leitura |
 | `internal/inventory` | Estado observado em memória, atualização automática, operações, limites de criação e edição, disponibilidade das ações, fases observadas, reconhecimento de operações e redescoberta |
-| `internal/platform` | Diferenças entre sistemas operacionais: diretórios, permissões, grupo de processos, terminal externo, binário do driver, memória e espaço livre |
+| `internal/platform` | Diferenças entre sistemas operacionais: diretórios, permissões, grupo de processos, terminal externo, console serial (`serial.sock` e TTY), binário do driver, memória e espaço livre |
 | `internal/applog` | Log local com rotação e redação |
 | `internal/singleinstance` | Canal local que mantém uma única cópia da aplicação por usuário |
 | `internal/ui` | Interface gráfica: janela, visões, diálogos, atalhos, tema e ícone (`assets/`) |
@@ -49,7 +49,7 @@ environment      → lima, platform
 lima             → platform
 applog           → platform
 singleinstance   → platform
-platform         → (somente biblioteca padrão)
+platform         → `golang.org/x/sys/unix` (no Linux; demais SOs somente biblioteca padrão)
 ```
 
 - Somente `cmd/lima-desktop` importa `ui`.
@@ -64,6 +64,7 @@ platform         → (somente biblioteca padrão)
 |---|---|---|
 | `fyne.io/fyne/v2` | `ui`, `cmd/lima-desktop` | Interface gráfica |
 | `golang.org/x/mod` | `lima` | Comparação de versões (`semver`) |
+| `golang.org/x/sys` | `platform` | Configuração de TTY em modo raw (`termios`) no Linux para o console serial |
 
 ## Data Flow
 

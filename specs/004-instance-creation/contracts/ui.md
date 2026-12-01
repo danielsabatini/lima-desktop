@@ -73,6 +73,10 @@ somente o cadeado. Não aparecem na lista. "Unprotect" confirma com o título "U
 o texto "The instance can be deleted after this." e o comando equivalente. Na atividade:
 "Protecting…"/"Protected" e "Unprotecting…"/"Unprotected". "CLI commands" inclui os dois comandos.
 
+> A [funcionalidade 008](../../008-instance-console/contracts/ui.md) torna todos os botões da barra
+> superior somente ícones em todas as larguras (mantendo o cadeado indicando o estado atual) e
+> posiciona "Edit" entre o cadeado e "Delete".
+
 ## Instance Information
 
 No painel de detalhes, abaixo do quadro de detalhes, um quadro "Instance information" ocupa o espaço

@@ -12,6 +12,9 @@ Os dois têm a mesma largura. O botão **CLI** abre o diálogo "CLI commands for
 **Edit** é habilitado conforme `inventory.CheckAction(..., lima.ActionEdit)`. Quando indisponível,
 o motivo aparece em **Instance information**.
 
+> A [funcionalidade 008](../../008-instance-console/contracts/ui.md) move "Edit" para a barra
+> superior de ações (somente ícone), entre o cadeado de proteção e "Delete".
+
 ## Edit Instance Dialog
 
 Título "Edit instance <nome>". De cima para baixo:

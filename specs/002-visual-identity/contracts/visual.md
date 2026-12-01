@@ -25,6 +25,8 @@ listados usam o tema padrão do Fyne.
 | `ForegroundOnError` | `#ffffff` | `#2a0705` |
 | `ForegroundOnSuccess` | `#ffffff` | `#06211d` |
 | `ForegroundOnWarning` | `#ffffff` | `#261700` |
+| `Restart` | `#e8c547` | `#f2dd6e` |
+| `ForegroundOnRestart` | `#1a2016` | `#1a2016` |
 | `Focus` | `#67850dd9` | `#378a0ecc` |
 | `Hyperlink` | `#47660f` | `#b4dc4a` |
 | `InputBorder` | `#656c5c` | `#8b937f` |
@@ -47,6 +49,7 @@ combinada com `Focus`, como o toolkit a desenha.
 | `ForegroundOnError` | `Error`, `Error` focado | 4,5:1 |
 | `ForegroundOnSuccess` | `Success` | 4,5:1 |
 | `ForegroundOnWarning` | `Warning` | 4,5:1 |
+| `ForegroundOnRestart` | `Restart` | 4,5:1 |
 | `Hyperlink`, `Error`, `Warning` | `Background`, `OverlayBackground` | 4,5:1 |
 | `Disabled` | `Background`, `OverlayBackground` | 3:1 |
 | `Success`, `Warning` | `Selection` | 3:1 |
