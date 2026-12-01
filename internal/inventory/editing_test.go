@@ -142,3 +142,89 @@ func TestEditOperationConfirmsUpdatedValues(t *testing.T) {
 		t.Errorf("unconfirmed = %+v %+v", got2, got2.Result)
 	}
 }
+
+func TestRenameAvailabilityAndNameCheck(t *testing.T) {
+	stopped := lima.Instance{Name: "dev", State: lima.StateStopped}
+	if !CheckAction(readyEnv(), stopped, "", lima.ActionRename).Allowed {
+		t.Error("Rename blocked on stopped unprotected instance")
+	}
+	stopped.Protected = true
+	if got := CheckAction(readyEnv(), stopped, "", lima.ActionRename); got.Allowed || !strings.Contains(got.Reason, "Unprotect") {
+		t.Errorf("protected rename = %+v", got)
+	}
+	running := lima.Instance{Name: "dev", State: lima.StateRunning}
+	if CheckAction(readyEnv(), running, "", lima.ActionRename).Allowed {
+		t.Error("Rename allowed on Running instance")
+	}
+
+	existing := []lima.Instance{{Name: "dev"}, {Name: "web"}}
+	if got := CheckEditName("dev", "dev", existing, false); got != "" {
+		t.Errorf("unchanged name = %q", got)
+	}
+	if got := CheckEditName("dev", "  ", existing, false); got != "Name cannot be empty." {
+		t.Errorf("empty name = %q", got)
+	}
+	if got := CheckEditName("dev", "web", existing, false); !strings.Contains(got, "already exists") {
+		t.Errorf("duplicate name = %q", got)
+	}
+	if got := CheckEditName("dev", "staging", existing, true); !strings.Contains(got, "in progress") {
+		t.Errorf("busy target name = %q", got)
+	}
+	if got := CheckEditName("dev", "staging", existing, false); got != "" {
+		t.Errorf("valid new name = %q", got)
+	}
+}
+
+func TestRenameOperationConfirmsAndRejectsConflict(t *testing.T) {
+	t.Run("succeeds when old disappears and new appears with updated values", func(t *testing.T) {
+		h, fake := newHarness(), newFakeLima(lima.StateStopped)
+		fake.instances[0] = fullInstance(2, 4, 20)
+		req := lima.EditRequest{Name: "dev", NewName: "staging", CPUs: ptr(4)}
+		op := h.perform(t, Request{
+			Env: readyEnv(), Action: lima.ActionRename, Name: "dev", TargetName: "staging",
+			List: fake.list, Confirm: ConfirmEdit(req),
+			Run: func(context.Context, lima.Action, string, lima.ProgressFunc) (lima.Diagnostic, error) {
+				fake.mu.Lock()
+				updated := fullInstance(4, 4, 20)
+				updated.Name = "staging"
+				fake.instances[0] = updated
+				fake.mu.Unlock()
+				return lima.Diagnostic{}, nil
+			},
+		})
+		if op.State != StateSucceeded || op.TargetName != "staging" {
+			t.Errorf("rename op = %+v %+v", op, op.Result)
+		}
+	})
+
+	t.Run("discards if target already exists at recheck", func(t *testing.T) {
+		h, fake := newHarness(), newFakeLima(lima.StateStopped)
+		fake.instances = append(fake.instances, lima.Instance{Name: "web", State: lima.StateStopped})
+		ran := false
+		op := h.perform(t, Request{
+			Env: readyEnv(), Action: lima.ActionRename, Name: "dev", TargetName: "web",
+			List: fake.list,
+			Run: func(context.Context, lima.Action, string, lima.ProgressFunc) (lima.Diagnostic, error) {
+				ran = true
+				return lima.Diagnostic{}, nil
+			},
+		})
+		if op.State != StateDiscarded || ran {
+			t.Errorf("conflict rename = %+v, ran=%t", op, ran)
+		}
+	})
+
+	t.Run("unconfirmed if old name still reported", func(t *testing.T) {
+		h, fake := newHarness(), newFakeLima(lima.StateStopped)
+		op := h.perform(t, Request{
+			Env: readyEnv(), Action: lima.ActionRename, Name: "dev", TargetName: "staging",
+			List: fake.list,
+			Run: func(context.Context, lima.Action, string, lima.ProgressFunc) (lima.Diagnostic, error) {
+				return lima.Diagnostic{}, nil
+			},
+		})
+		if op.State != StateUnconfirmed || !strings.Contains(op.Result.Message, "new name") {
+			t.Errorf("unconfirmed rename = %+v %+v", op, op.Result)
+		}
+	})
+}

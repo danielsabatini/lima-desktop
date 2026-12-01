@@ -21,9 +21,10 @@ instâncias estão implementados.
   executar, com nome, CPUs, memória e disco. Por padrão a instância não acessa pastas do
   computador; a pasta pessoal pode ser compartilhada somente para leitura. O local da instância e o
   comando equivalente são mostrados antes de criar.
-- Editar CPUs, memória, disco (sem diminuir) e o compartilhamento da pasta pessoal de instâncias
-  desligadas pelo botão **Edit**, preservando pastas configuradas fora da aplicação quando o
-  compartilhamento não é alterado.
+- Editar nome, CPUs, memória, disco (sem diminuir) e o compartilhamento da pasta pessoal de
+  instâncias desligadas pelo botão **Edit**, preservando pastas configuradas fora da aplicação
+  quando o compartilhamento não é alterado. Para renomear uma instância protegida, desproteja-a
+  antes.
 - Proteger instâncias contra exclusão, na criação ou depois (**Protect** e **Unprotect**).
 - Iniciar, desligar, reiniciar e excluir instâncias. A exclusão é confirmada pela digitação do nome
   e nunca é forçada.

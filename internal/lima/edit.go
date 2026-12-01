@@ -8,9 +8,11 @@ import (
 )
 
 // EditRequest describes changes to the configuration of a stopped instance.
-// Nil fields are left untouched by Lima.
+// Nil fields are left untouched by Lima. When NewName is non-empty, "limactl
+// rename" is used so renaming and resource changes happen in one command.
 type EditRequest struct {
 	Name      string
+	NewName   string
 	CPUs      *int
 	MemoryGiB *int
 	DiskGiB   *int
@@ -24,7 +26,11 @@ func (r EditRequest) validate() error {
 	switch {
 	case ValidateName(r.Name) != nil:
 		return errors.New("the instance name is not valid")
-	case r.CPUs == nil && r.MemoryGiB == nil && r.DiskGiB == nil && r.ShareHome == nil:
+	case r.NewName != "" && ValidateName(r.NewName) != nil:
+		return errors.New("the new instance name is not valid")
+	case r.NewName != "" && r.NewName == r.Name:
+		return errors.New("the new instance name must be different")
+	case r.NewName == "" && r.CPUs == nil && r.MemoryGiB == nil && r.DiskGiB == nil && r.ShareHome == nil:
 		return errors.New("no changes were requested")
 	case r.CPUs != nil && *r.CPUs < 1:
 		return errors.New("an instance needs at least 1 CPU")
@@ -64,27 +70,40 @@ func (r EditRequest) flags(quoteHome bool) []string {
 	return flags
 }
 
-// EditCommand returns the CLI command for the requested changes, or false if the
-// request is empty or unsafe.
+// EditCommand returns the CLI command for the requested changes ("limactl edit"
+// or "limactl rename"), or false if the request is empty or unsafe.
 func EditCommand(request EditRequest) (string, bool) {
 	if request.validate() != nil {
 		return "", false
 	}
-	words := append([]string{"limactl", "edit"}, request.flags(true)...)
-	return strings.Join(append(words, request.Name), " "), true
+	verb := "edit"
+	targets := []string{request.Name}
+	if request.NewName != "" {
+		verb = "rename"
+		targets = append(targets, request.NewName)
+	}
+	words := append([]string{"limactl", verb}, request.flags(true)...)
+	return strings.Join(append(words, targets...), " "), true
 }
 
-// Edit changes the settings of a stopped instance and waits for limactl to
-// finish.
+// Edit changes the settings (and optionally the name) of a stopped instance and
+// waits for limactl to finish.
 func (c Client) Edit(ctx context.Context, request EditRequest, progress ProgressFunc) (Diagnostic, error) {
-	what := "edit instance " + request.Name
+	verb := "edit"
+	targets := []string{request.Name}
+	if request.NewName != "" {
+		verb = "rename"
+		targets = append(targets, request.NewName)
+	}
+	what := verb + " instance " + request.Name
 	if err := request.validate(); err != nil {
 		return Diagnostic{}, &Error{Context: what, Cause: err.Error(), Err: err}
 	}
 
-	// "--" ends the flags so the name can never be read as one.
-	args := append([]string{"edit"}, request.flags(false)...)
-	args = append(args, "--", request.Name)
+	// "--" ends the flags so the instance names can never be read as flags.
+	args := append([]string{verb}, request.flags(false)...)
+	args = append(args, "--")
+	args = append(args, targets...)
 	result, err := c.Runner.Run(ctx, c.lifecycle(args, progress))
 	diagnostic := NewDiagnostic(result, c.Redactor)
 	if err == nil || (result.ExitCode == 0 && errors.Is(err, ErrOutputTooLarge)) {

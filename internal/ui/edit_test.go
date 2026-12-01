@@ -257,3 +257,69 @@ func TestEditButtonPositionAndNoTerminalHint(t *testing.T) {
 		t.Error("old limactl edit hint still shown in Instance information")
 	}
 }
+
+func TestEditDialogRenameFlowAndSelection(t *testing.T) {
+	fake := editableServices()
+	fake.heldOperations = &[]func(){}
+	window := openWindow(t, fake)
+	d := openEdit(t, window, "db")
+
+	if d.name.Text != "db" || d.name.Disabled() {
+		t.Fatalf("name = %q, disabled = %t", d.name.Text, d.name.Disabled())
+	}
+
+	// Empty, invalid and duplicate names disable Save.
+	for _, bad := range []struct{ typed, want string }{
+		{"", "Name cannot be empty."},
+		{"bad name", "Use letters and numbers"},
+		{"web", "already exists"},
+	} {
+		d.name.SetText(bad.typed)
+		assertShows(t, window, bad.want, "Fix the values above to see the command.")
+		if !d.confirm.Disabled() {
+			t.Errorf("Save enabled for %q", bad.typed)
+		}
+	}
+
+	// Valid new name + CPU change builds limactl rename and tracks Rename.
+	d.name.SetText("db-staging")
+	d.cpus.SetText("4")
+	assertShows(t, window, "limactl rename --cpus=4 db db-staging")
+	if d.confirm.Disabled() {
+		t.Fatal("Save disabled for valid rename")
+	}
+
+	test.Tap(d.confirm)
+	openActivity(window)
+	assertShows(t, window, "Rename", "Renaming…")
+
+	(*fake.heldOperations)[0]()
+
+	assertShows(t, window, "Renamed", "db Renamed")
+	assertHides(t, window, "no longer exists")
+	if window.listing.selected != "db-staging" {
+		t.Errorf("selected = %q, want db-staging", window.listing.selected)
+	}
+	if len(fake.edited) != 1 || fake.edited[0].NewName != "db-staging" {
+		t.Errorf("edited = %+v", fake.edited)
+	}
+}
+
+func TestEditDialogProtectedDisablesNameOnly(t *testing.T) {
+	fake := editableServices()
+	fake.instances[0].Protected = true
+	window := openWindow(t, fake)
+	d := openEdit(t, window, "db")
+
+	if !d.name.Disabled() {
+		t.Fatal("Name enabled on a protected instance")
+	}
+	assertShows(t, window, protectedRenameNote)
+
+	// Resources remain editable on protected instances.
+	d.cpus.SetText("4")
+	assertShows(t, window, "limactl edit --cpus=4 db")
+	if d.confirm.Disabled() {
+		t.Error("Save disabled when editing resources of a protected instance")
+	}
+}

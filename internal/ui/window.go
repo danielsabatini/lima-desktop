@@ -482,12 +482,12 @@ func (w *Window) render() {
 }
 
 // selectionLost handles a selected instance that no longer exists. Unless the
-// application is deleting it, the user is told (FR-045).
+// application is deleting or renaming it, the user is told (FR-045).
 func (w *Window) selectionLost(name string) {
 	operation, found := w.tracker.Operation(name)
-	deletedHere := found && operation.Action == lima.ActionDelete &&
+	removedHere := found && (operation.Action == lima.ActionDelete || operation.Action == lima.ActionRename) &&
 		(operation.Active() || operation.State == inventory.StateSucceeded)
-	if !deletedHere {
+	if !removedHere {
 		w.notice.show(warningIcon(), "Instance "+name+" no longer exists")
 	}
 	w.focusList()
@@ -658,13 +658,18 @@ func (w *Window) operationChanged(operation inventory.Operation) {
 // the Activity panel instead of a redundant top banner.
 func (w *Window) showOperation(operation inventory.Operation) {
 	deleted := operation.Action == lima.ActionDelete && operation.State == inventory.StateSucceeded
+	renamed := operation.Action == lima.ActionRename && operation.State == inventory.StateSucceeded
+	if renamed && operation.TargetName != "" &&
+		(w.listing.selected == operation.InstanceName || w.listing.selected == "") {
+		w.listing.selected = operation.TargetName
+	}
 	w.render()
 	// Anything but success deserves attention (FR-015).
 	if operation.Result != nil && operation.State != inventory.StateSucceeded {
 		w.activity.reveal()
 	}
-	// Only after rendering, which needs to know who deleted the instance.
-	if deleted {
+	// Only after rendering, which needs to know who removed or renamed the instance.
+	if deleted || renamed {
 		w.tracker.Forget(operation.InstanceName)
 	}
 	w.continueCreation(operation)
