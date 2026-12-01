@@ -22,8 +22,9 @@ func eligibleStates(action lima.Action) []lima.State {
 		return []lima.State{lima.StateStopped, lima.StateBroken}
 	case lima.ActionStop, lima.ActionRestart, lima.ActionShell:
 		return []lima.State{lima.StateRunning}
-	case lima.ActionDelete, lima.ActionEdit, lima.ActionRename:
-		// Editing, renaming or removing another state would interrupt or force it.
+	case lima.ActionDelete, lima.ActionEdit, lima.ActionRename, lima.ActionClone:
+		// Editing, renaming, copying or removing another state would interrupt it,
+		// force it or copy a disk in use.
 		return []lima.State{lima.StateStopped}
 	case lima.ActionProtect, lima.ActionUnprotect:
 		// The protection does not depend on whether the instance runs.
