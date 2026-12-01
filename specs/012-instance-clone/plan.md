@@ -11,6 +11,10 @@ caixa **Start after cloning** e o comando equivalente. A confirmação executa `
 presença da origem e da cópia com os mesmos recursos, seguida da seleção da cópia, do reinício do
 `limactl watch` e, se pedido, de um `Start` separado da cópia.
 
+**Revisão (identidade do convidado)**: caixa **Reset guest identity on first start** que acrescenta,
+por `limactl clone --set`, um script de boot e remove o `ssh.known_hosts` herdado pela cópia
+([research.md](research.md) R7–R9).
+
 ## Technical Context
 
 - **Language/Version**: Go 1.27
@@ -37,6 +41,20 @@ presença da origem e da cópia com os mesmos recursos, seguida da seleção da 
 | VII — UX & Portability | Protótipo aprovado antes; cabe em 800 × 600 e 1024 × 768; medição portável | Conforme | Conforme | Protótipo em `.workspace/spec-012/` |
 | VIII — Spec-Driven Development | Spec → clarify → plano → tarefas → análise → protótipo → implementação → validação | Conforme | Conforme | Fluxo completo |
 | IX — Language & Documentation | Títulos em inglês, conteúdo em pt-BR, docs e nota de aprendizado | Conforme | Conforme | `README.md`, `CHANGELOG.md`, `docs/learning/012-instance-clone.md` |
+
+### Revision Check
+
+| Principle | Result | Evidence |
+|---|---|---|
+| I — Security by Design | Conforme | Token validado (hexadecimal), expressão em um único argumento sem shell; chaves de host próprias por cópia |
+| II — Simplicity & Additive Evolution | Conforme | Estende `CloneRequest`; caixa desmarcada preserva o comportamento; sem dependências |
+| IV — Native Lima Integration | Conforme com justificativa | CLI oficial para a configuração; arquivo interno justificado em R9 |
+| V — Robustness | Conforme | Script único por clonagem, isolado; falha na remoção é reportada |
+| VI — Quality | Conforme | Testes antes, integração 2.0.0/2.3.0 e validação real em três distribuições |
+
+Arquivos: `internal/lima/clone.go`, `internal/lima/reset-identity.sh`,
+`internal/lima/clone_test.go`, `internal/lima/clone_integration_test.go`,
+`internal/ui/clone_dialog.go`, `internal/ui/clone_test.go`.
 
 ## Project Structure
 
@@ -87,4 +105,6 @@ como `edit`/`editing` na spec 006. Como `ui` não pode depender de `platform`
 
 ## Complexity Tracking
 
-Nenhuma violação.
+| Item | Why Needed | Simpler Alternative Rejected Because |
+|---|---|---|
+| Remover `ssh.known_hosts` da cópia (arquivo interno do Lima, Princípio IV) | Sem isso a cópia redefinida não inicia no Lima 2.3.0 (R7, R9) | Redefinir só o `machine-id` mantém as chaves da origem; não há opção oficial |

@@ -48,3 +48,16 @@ Regras de `ActionClone`:
 | Start after cloning | Caixa, desmarcada | Gera o `followUp` |
 | Source size | Bytes do diretório da origem, ou desconhecido | Medido fora da goroutine da interface |
 | Space warning | `CloneSpaceWarning(size, host)` | Só aparece com as duas medições conhecidas e tamanho > espaço livre |
+
+## Identity Reset (revision)
+
+| Field | Type | Description | Rule |
+|---|---|---|---|
+| `CloneRequest.ResetToken` | `string` | Vazio = cópia fiel; preenchido = redefinir a identidade | Quando preenchido: 16 dígitos hexadecimais minúsculos, novo a cada abertura do diálogo |
+| `CloneRequest.CopyDir` | `string` | Diretório da cópia, vizinho do diretório da origem | Obrigatório com `ResetToken`: caminho absoluto cujo último elemento é `NewName` |
+
+- **Script**: arquivo embutido no binário; o token substitui o marcador do nome do arquivo de estado.
+- **Remoção**: somente `CopyDir/ssh.known_hosts`, somente após `limactl clone` terminar com sucesso e
+  somente se `CopyDir` for um diretório real (não um link). Arquivo ausente não é erro. Falha na
+  remoção termina a operação como `Failed`, com sugestão de excluir a cópia.
+- **Diálogo**: caixa desmarcada; habilitada somente quando `Instance.OS == "Linux"`.

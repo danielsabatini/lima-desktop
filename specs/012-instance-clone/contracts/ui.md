@@ -34,3 +34,14 @@ Título: `Clone instance <origem>`.
 ## Help
 
 A linha das ações de gerenciamento passa a incluir **Clone** (duas folhas).
+
+## Identity Reset (revision)
+
+No diálogo **Clone instance**, entre as notas e **Start after cloning**:
+
+| Element | Text / State | Behaviour |
+|---|---|---|
+| Caixa `Reset guest identity on first start` | Desmarcada; desabilitada se o convidado não for Linux | Altera o comando equivalente |
+| Explicação | `"New machine ID and SSH host keys. Users, files and credentials are still copied."` | Sempre visível quando a caixa está habilitada |
+| Motivo | `"Only the identity of Linux guests can be reset."` | Substitui a explicação quando a caixa está desabilitada |
+| Comando equivalente | Inclui `--set` e a remoção do `ssh.known_hosts` | Rola dentro do diálogo; copiado por inteiro |

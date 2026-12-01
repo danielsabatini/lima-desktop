@@ -77,3 +77,37 @@ do código-fonte das duas versões (`cmd/limactl/clone.go`, `pkg/instance/clone.
 - **Decision**: Sugerir `<origem>-copy`, depois `<origem>-copy-2`, `-copy-3`…, o primeiro que for
   válido e não existir nem tiver operação ativa. Se nenhum for válido (por exemplo, nome no limite
   de tamanho), o campo começa vazio.
+
+## R7. What a Clone Shares With Its Source
+
+- **Finding** (revisão, 2026-12-01; convidados reais em `LIMA_HOME` temporário): o Lima gera nome de
+  host, endereço MAC e `instance-id` próprios para a cópia, mas ela herda o `machine-id` (Debian 13 e
+  Fedora 45; o Alpine 3.24 não tem), as chaves de host SSH e o DUID de DHCPv6. No Lima 2.0.0 as chaves
+  de host são regeneradas pelo cloud-init a cada boot; no 2.3.0 são mantidas e a chave do primeiro boot
+  é fixada em `<instância>/ssh.known_hosts`, arquivo que a cópia herda.
+- **Finding**: Trocar as chaves no 2.3.0 sem remover esse arquivo faz o início falhar com
+  `host key mismatch`; a mensagem do Lima orienta remover o arquivo quando a troca é intencional.
+
+## R8. How to Reset the Identity
+
+- **Decision**: `limactl clone --set '.provision += [{"mode":"boot","script":…}]'` acrescenta um
+  script de boot, que roda no cloud-init antes de o SSH aceitar conexões, e a aplicação remove
+  `ssh.known_hosts` **somente da cópia** depois da clonagem.
+- **Finding**: O cloud-init junta todos os scripts de boot em um só. Um `exit` ou `set -e` de um
+  script herdado afeta os seguintes: numa cópia de cópia, a segunda redefinição não acontecia. O
+  script roda num subshell, sem `exit`, e usa um marcador por clonagem
+  (`/var/lib/lima-desktop/identity-<token>`). Com isso: origem → g1 (redefine) → g2 (redefine) → g3
+  (não redefine) teve as identidades esperadas e estáveis entre reinícios.
+- **Finding**: No Debian, o DUID de DHCPv6 só muda a partir do segundo boot.
+- **Alternatives considered**: modo `system` (rejeitado: roda depois de o Lima conectar e fixar a
+  chave); redefinir só o `machine-id` (rejeitado pelo responsável: mantém as chaves da origem);
+  `limactl shell` após o início (rejeitado: executa comandos no convidado e exige a cópia ligada);
+  `virt-sysprep` (rejeitado: dependência nova no computador).
+
+## R9. Internal Lima File (Constitution IV)
+
+- **Justification**: `ssh.known_hosts` não tem contrato público de estabilidade. A remoção é
+  necessária porque o Lima não oferece opção de clonagem para descartar a chave fixada; segue a
+  orientação da própria mensagem de erro do Lima; atinge somente o arquivo recém-copiado, antes do
+  primeiro início; e é inócua quando o arquivo não existe (Lima 2.0.0). A integração real nas duas
+  versões detecta mudança de comportamento.
