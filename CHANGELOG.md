@@ -36,6 +36,10 @@ O formato segue [Keep a Changelog 1.1](https://keepachangelog.com/en/1.1.0/), e 
 - Botão **CLI commands** renomeado para **CLI**, com a mesma largura de **Edit**.
 - Ação **Shell** abre o terminal externo em uma instância em execução e oferece o comando em
   **CLI**; a **Activity** indica se o pedido de abertura foi entregue ao lançador.
+- Renomeação de instâncias desligadas pelo campo **Name** no diálogo **Edit instance** (sozinha ou
+  combinada com alterações de recursos/compartilhamento, via `limactl rename`), exigindo
+  **Unprotect** antes em instâncias protegidas para evitar perda silenciosa de proteção, com
+  acompanhamento **Renaming…** / **Renamed** na **Activity** e seleção automática do novo nome.
 - Barra superior redesenhada com o ícone e título **Lima Desktop** à esquerda e controles compactos
   somente ícone à direita (tema **System** / **Light** / **Dark** | **Refresh**, **Troubleshoot**
   com chave inglesa e **Help** com `?`); resumo do ambiente movido para o canto direito da barra da

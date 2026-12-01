@@ -161,6 +161,10 @@ func (f *fakeServices) edit(_ context.Context, request lima.EditRequest, progres
 }
 
 func applyFakeEdit(instance *lima.Instance, request lima.EditRequest) {
+	if request.NewName != "" {
+		instance.Name = request.NewName
+		instance.Dir = "/home/user/.lima/" + request.NewName
+	}
 	if request.CPUs != nil {
 		instance.Resources.CPUs = pointer(*request.CPUs)
 	}

@@ -68,7 +68,9 @@ type Operation struct {
 	ID           uint64
 	Action       lima.Action
 	InstanceName string
-	StartedAt    time.Time
+	// TargetName holds the new name of an ActionRename operation.
+	TargetName string
+	StartedAt  time.Time
 	// FinishedAt is zero while the operation is active.
 	FinishedAt time.Time
 	State      State
@@ -99,7 +101,7 @@ func (o Operation) Elapsed(now time.Time) time.Duration {
 func (o Operation) SlowThreshold() time.Duration {
 	switch o.Action {
 	case lima.ActionStop, lima.ActionDelete, lima.ActionProtect, lima.ActionUnprotect,
-		lima.ActionEdit, lima.ActionShell, lima.ActionConsole:
+		lima.ActionEdit, lima.ActionRename, lima.ActionShell, lima.ActionConsole:
 		return slowStopThreshold
 	case lima.ActionCreate:
 		return slowCreateThreshold
@@ -124,11 +126,12 @@ const TerminalLaunched = "Terminal launched"
 
 // Request describes an operation to perform.
 type Request struct {
-	Env    environment.Environment
-	Action lima.Action
-	Name   string
-	List   ListFunc
-	Run    RunFunc
+	Env        environment.Environment
+	Action     lima.Action
+	Name       string
+	TargetName string
+	List       ListFunc
+	Run        RunFunc
 	// Recheck validates action-specific prerequisites against the new listing.
 	Recheck func(instance lima.Instance) error
 	// Confirm overrides the default post-action state check when non-nil.
@@ -212,6 +215,7 @@ func (t *Tracker) Start(request Request) (execute func(context.Context), err err
 		ID:           t.lastID,
 		Action:       request.Action,
 		InstanceName: request.Name,
+		TargetName:   request.TargetName,
 		StartedAt:    t.now(),
 		State:        StateRequested,
 	}
@@ -229,18 +233,19 @@ func (t *Tracker) execute(ctx context.Context, id uint64, request Request) {
 	}
 
 	// The action is checked against a new listing right before it runs (FR-026).
-	instance, found, err := t.observe(ctx, request)
+	instances, err := t.observeAll(ctx, request)
 	if err != nil {
 		t.finish(id, StateDiscarded, failure(what, err, lima.Diagnostic{}))
 		return
 	}
+	instance, found := findInstance(instances, request.Name)
 	if !found {
 		t.finish(id, StateDiscarded, failure(what,
 			&lima.Error{Context: what, Cause: "the instance no longer exists"}, lima.Diagnostic{}))
 		return
 	}
 	activeAction := t.otherActiveAction(id, request.Name)
-	if err := request.check(instance, activeAction); err != nil {
+	if err := request.check(instance, activeAction, instances); err != nil {
 		if t.wasInterrupted(id) {
 			t.finish(id, StateInterrupted, OperationResult{
 				Outcome: OutcomeUnconfirmed, Context: what, Message: "Interrupted",
@@ -279,12 +284,27 @@ func (t *Tracker) execute(ctx context.Context, id uint64, request Request) {
 	t.confirm(ctx, id, request, what, diagnostic)
 }
 
-func (request Request) check(instance lima.Instance, activeAction lima.Action) error {
+func (request Request) check(instance lima.Instance, activeAction lima.Action, instances []lima.Instance) error {
 	if check := CheckAction(request.Env, instance, activeAction, request.Action); !check.Allowed {
 		return errors.New(check.Reason)
 	}
+	if request.Action == lima.ActionRename {
+		if err := checkRenameTarget(request.Name, request.TargetName, instances); err != nil {
+			return err
+		}
+	}
 	if request.Recheck != nil {
 		return request.Recheck(instance)
+	}
+	return nil
+}
+
+func checkRenameTarget(oldName, newName string, instances []lima.Instance) error {
+	if newName == "" || newName == oldName || lima.ValidateName(newName) != nil {
+		return errors.New("the new instance name is not valid")
+	}
+	if _, exists := findInstance(instances, newName); exists {
+		return errors.New("an instance with this name already exists")
 	}
 	return nil
 }
@@ -345,11 +365,8 @@ func cleanupSuggestion(instance lima.Instance, otherwise string) string {
 func (t *Tracker) confirm(ctx context.Context, id uint64, request Request, what string, diagnostic lima.Diagnostic) {
 	deadline := t.now().Add(confirmationWindow)
 	for {
-		instance, found, err := t.observe(ctx, request)
-		confirmed := expectedState(request.Action, instance, found)
-		if request.Confirm != nil {
-			confirmed = request.Confirm(instance, found)
-		}
+		instances, err := t.observeAll(ctx, request)
+		instance, found, confirmed := confirmObservation(request, instances)
 		if err == nil && confirmed {
 			state, outcome, message := StateSucceeded, OutcomeSucceeded, "Succeeded"
 			if request.Action == lima.ActionStop && t.hasWarningStep(id) {
@@ -373,6 +390,21 @@ func (t *Tracker) confirm(ctx context.Context, id uint64, request Request, what 
 			return
 		}
 	}
+}
+
+func confirmObservation(request Request, instances []lima.Instance) (lima.Instance, bool, bool) {
+	if request.Action == lima.ActionRename {
+		_, oldFound := findInstance(instances, request.Name)
+		newInst, newFound := findInstance(instances, request.TargetName)
+		ok := !oldFound && newFound && (request.Confirm == nil || request.Confirm(newInst, true))
+		return newInst, newFound, ok
+	}
+	instance, found := findInstance(instances, request.Name)
+	confirmed := expectedState(request.Action, instance, found)
+	if request.Confirm != nil {
+		confirmed = request.Confirm(instance, found)
+	}
+	return instance, found, confirmed
 }
 
 // expectedState reports whether a listing shows what the action should produce.
@@ -401,6 +433,8 @@ func unconfirmedMessage(action lima.Action, instance lima.Instance, found bool, 
 		return "Completed, but Lima still reports the instance"
 	case !found && action == lima.ActionCreate:
 		return "Completed, but Lima does not report the instance"
+	case action == lima.ActionRename:
+		return "Completed, but Lima did not confirm the new name"
 	case !found:
 		return "Completed, but Lima no longer reports the instance"
 	case action == lima.ActionProtect || action == lima.ActionUnprotect:
@@ -412,19 +446,29 @@ func unconfirmedMessage(action lima.Action, instance lima.Instance, found bool, 
 	}
 }
 
-// observe performs a listing, records it and returns the instance of the request.
-func (t *Tracker) observe(ctx context.Context, request Request) (lima.Instance, bool, error) {
+func (t *Tracker) observeAll(ctx context.Context, request Request) ([]lima.Instance, error) {
 	observation := t.store.Begin()
 	observation.Instances, observation.Err = request.List(ctx)
 	t.store.Apply(observation)
-	if observation.Err != nil {
-		return lima.Instance{}, false, observation.Err
+	return observation.Instances, observation.Err
+}
+
+// observe performs a listing, records it and returns the instance of the request.
+func (t *Tracker) observe(ctx context.Context, request Request) (lima.Instance, bool, error) {
+	instances, err := t.observeAll(ctx, request)
+	if err != nil {
+		return lima.Instance{}, false, err
 	}
-	index := slices.IndexFunc(observation.Instances, func(i lima.Instance) bool { return i.Name == request.Name })
+	instance, found := findInstance(instances, request.Name)
+	return instance, found, nil
+}
+
+func findInstance(instances []lima.Instance, name string) (lima.Instance, bool) {
+	index := slices.IndexFunc(instances, func(i lima.Instance) bool { return i.Name == name })
 	if index < 0 {
-		return lima.Instance{}, false, nil
+		return lima.Instance{}, false
 	}
-	return observation.Instances[index], true, nil
+	return instances[index], true
 }
 
 // failure describes an error as the result of an operation.
@@ -471,9 +515,12 @@ func (t *Tracker) update(id uint64, change func(*Operation)) {
 }
 
 func (t *Tracker) canStart(request Request) bool {
+	if request.TargetName != "" && t.hasActive(request.TargetName) {
+		return false
+	}
 	var active []Operation
 	for _, operation := range t.operations {
-		if operation.InstanceName == request.Name && operation.Active() {
+		if operation.Active() && (operation.InstanceName == request.Name || operation.TargetName == request.Name) {
 			active = append(active, operation)
 		}
 	}
@@ -529,7 +576,7 @@ func (t *Tracker) ActiveAction(name string) lima.Action {
 
 func (t *Tracker) hasActive(name string) bool {
 	for _, operation := range t.operations {
-		if operation.InstanceName == name && operation.Active() {
+		if operation.Active() && (operation.InstanceName == name || operation.TargetName == name) {
 			return true
 		}
 	}

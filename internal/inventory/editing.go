@@ -79,6 +79,19 @@ func ParseEditResources(cpus, memory, disk string, minDisk int, host HostResourc
 	return c, m, d, problems
 }
 
+// CheckEditName validates the Name field of the edit dialog. Returning "" means
+// the name is valid (either unchanged or an available new name).
+func CheckEditName(current, typed string, instances []lima.Instance, targetActive bool) string {
+	trimmed := strings.TrimSpace(typed)
+	if trimmed == current {
+		return ""
+	}
+	if trimmed == "" {
+		return "Name cannot be empty."
+	}
+	return CheckName(trimmed, instances, targetActive)
+}
+
 // BuildEditRequest constructs an EditRequest containing only the fields that
 // differ from the current values of the instance.
 func BuildEditRequest(

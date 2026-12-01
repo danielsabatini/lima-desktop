@@ -32,6 +32,16 @@ func TestClientEditArguments(t *testing.T) {
 			[]string{"edit", "--cpus=2", "--mount-none", "--", "dev"},
 			"limactl edit --cpus=2 --mount-none dev",
 		},
+		"rename only": {
+			EditRequest{Name: "dev", NewName: "staging"},
+			[]string{"rename", "--", "dev", "staging"},
+			"limactl rename dev staging",
+		},
+		"rename and resources": {
+			EditRequest{Name: "dev", NewName: "staging", CPUs: intPtr(4), ShareHome: boolPtr(false)},
+			[]string{"rename", "--cpus=4", "--mount-none", "--", "dev", "staging"},
+			"limactl rename --cpus=4 --mount-none dev staging",
+		},
 	} {
 		t.Run(name, func(t *testing.T) {
 			runner := &fakeRunner{}
@@ -60,6 +70,8 @@ func TestEditCommandQuotesHome(t *testing.T) {
 func TestClientEditRefusesUnsafeOrEmptyInput(t *testing.T) {
 	cases := map[string]EditRequest{
 		"empty":         {Name: "dev"},
+		"same name":     {Name: "dev", NewName: "dev"},
+		"bad new name":  {Name: "dev", NewName: "--start"},
 		"flag name":     {Name: "--force", CPUs: intPtr(2)},
 		"zero cpu":      {Name: "dev", CPUs: intPtr(0)},
 		"zero mem":      {Name: "dev", MemoryGiB: intPtr(0)},
@@ -102,7 +114,9 @@ func TestClientEditFailure(t *testing.T) {
 
 func TestEditIsNotAnActionOnDo(t *testing.T) {
 	runner := &fakeRunner{}
-	if _, err := (Client{Runner: runner}).Do(context.Background(), ActionEdit, "dev", nil); err == nil {
-		t.Error("Do() accepted ActionEdit")
+	for _, action := range []Action{ActionEdit, ActionRename} {
+		if _, err := (Client{Runner: runner}).Do(context.Background(), action, "dev", nil); err == nil {
+			t.Errorf("Do() accepted %s", action)
+		}
 	}
 }

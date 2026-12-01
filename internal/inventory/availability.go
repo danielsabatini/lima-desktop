@@ -22,8 +22,8 @@ func eligibleStates(action lima.Action) []lima.State {
 		return []lima.State{lima.StateStopped, lima.StateBroken}
 	case lima.ActionStop, lima.ActionRestart, lima.ActionShell:
 		return []lima.State{lima.StateRunning}
-	case lima.ActionDelete, lima.ActionEdit:
-		// Editing or removing another state would interrupt or force it.
+	case lima.ActionDelete, lima.ActionEdit, lima.ActionRename:
+		// Editing, renaming or removing another state would interrupt or force it.
 		return []lima.State{lima.StateStopped}
 	case lima.ActionProtect, lima.ActionUnprotect:
 		// The protection does not depend on whether the instance runs.
@@ -62,7 +62,7 @@ func CheckAction(
 		reason = "Requires Lima " + instance.MinimumLimaVersion + " or later"
 	case action == lima.ActionConsole:
 		reason = consoleReason(instance, activeAction)
-	case action == lima.ActionDelete && instance.Protected:
+	case (action == lima.ActionDelete || action == lima.ActionRename) && instance.Protected:
 		reason = "Instance is protected against deletion. Use Unprotect first"
 	case action == lima.ActionProtect && instance.Protected:
 		reason = "Instance is already protected"

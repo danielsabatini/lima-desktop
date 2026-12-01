@@ -17,17 +17,18 @@ import (
 )
 
 const (
-	editLabel          = "Edit"
-	saveLabel          = "Save"
-	editDialogTitle    = "Edit instance "
-	editDialogHeight   = 440
-	noChangesCommand   = "Make a change above to see the command."
-	unknownShareNote   = "Shared folders are unknown for this instance."
-	replaceMountsNote  = "Changing this replaces the custom folders currently shared with this instance."
-	diskOnlyGrowsLabel = "The disk can only grow."
+	editLabel           = "Edit"
+	saveLabel           = "Save"
+	editDialogTitle     = "Edit instance "
+	editDialogHeight    = 500
+	noChangesCommand    = "Make a change above to see the command."
+	protectedRenameNote = "Protected instances cannot be renamed. Use Unprotect first."
+	unknownShareNote    = "Shared folders are unknown for this instance."
+	replaceMountsNote   = "Changing this replaces the custom folders currently shared with this instance."
+	diskOnlyGrowsLabel  = "The disk can only grow."
 )
 
-// editDialog changes resources and home sharing of a stopped instance.
+// editDialog changes name, resources and home sharing of a stopped instance.
 type editDialog struct {
 	window       *Window
 	instance     lima.Instance
@@ -39,6 +40,8 @@ type editDialog struct {
 	customMounts bool
 	ready        bool
 
+	name                         *confirmEntry
+	nameProblem, nameNote        *widget.Label
 	cpus, memory, disk           *confirmEntry
 	cpusTitle, memoryTitle       *widget.Label
 	diskTitle                    *widget.Label
@@ -84,7 +87,9 @@ func (d *editDialog) newForm() *fyne.Container {
 		entry.OnChanged = changed
 		return entry
 	}
-	d.cpus, d.memory, d.disk = field(), field(), field()
+	d.name, d.cpus, d.memory, d.disk = field(), field(), field(), field()
+	d.nameProblem = problemLabel(widget.DangerImportance)
+	d.nameNote = problemLabel(widget.WarningImportance)
 	d.cpusTitle, d.memoryTitle, d.diskTitle = captionLabel(""), captionLabel(""), captionLabel("")
 	d.resourceProblem = problemLabel(widget.DangerImportance)
 	d.diskWarning = problemLabel(widget.WarningImportance)
@@ -104,6 +109,9 @@ func (d *editDialog) newForm() *fyne.Container {
 		titled(d.memoryTitle, d.memory),
 		titled(d.diskTitle, d.disk))
 	return container.NewVBox(
+		titled(captionLabel("Name"), d.name),
+		d.nameProblem,
+		d.nameNote,
 		resources,
 		captionLabel(diskOnlyGrowsLabel),
 		d.resourceProblem,
@@ -133,6 +141,11 @@ func (d *editDialog) fill(host inventory.HostResources) {
 	d.host = host
 	d.minDisk = inventory.MinimumDisk(d.instance.Resources.Disk)
 	cpus, mem, disk := inventory.EditDefaults(d.instance, host)
+	d.name.SetText(d.instance.Name)
+	if d.instance.Protected {
+		d.name.Disable()
+		setProblem(d.nameNote, protectedRenameNote)
+	}
 	d.cpusTitle.SetText("CPUs " + limitText(host.CPUs))
 	d.memoryTitle.SetText("Memory GiB " + limitText(host.MemoryGiB))
 	d.diskTitle.SetText("Disk GiB (" + strconv.Itoa(d.minDisk) + " or more)")
@@ -152,25 +165,42 @@ func (d *editDialog) fill(host inventory.HostResources) {
 	}
 	d.ready = true
 	d.update()
-	d.window.window.Canvas().Focus(d.cpus)
+	if d.instance.Protected {
+		d.window.window.Canvas().Focus(d.cpus)
+	} else {
+		d.window.window.Canvas().Focus(d.name)
+	}
 }
 
-func (d *editDialog) request() (request lima.EditRequest, problems []string, diskGiB int, valid, changed bool) {
+func (d *editDialog) request() (
+	request lima.EditRequest, nameProblem string, problems []string, diskGiB int, valid, changed bool,
+) {
+	newName := strings.TrimSpace(d.name.Text)
+	if !d.instance.Protected {
+		nameProblem = inventory.CheckEditName(
+			d.instance.Name, newName, d.window.store.Snapshot().Instances, d.window.tracker.Active(newName),
+		)
+	}
 	cpus, mem, disk, problems := inventory.ParseEditResources(d.cpus.Text, d.memory.Text, d.disk.Text, d.minDisk, d.host)
-	if len(problems) > 0 {
-		return lima.EditRequest{}, problems, disk, false, false
+	if nameProblem != "" || len(problems) > 0 {
+		return lima.EditRequest{}, nameProblem, problems, disk, false, false
 	}
 	request, changed = inventory.BuildEditRequest(
 		d.instance, d.host, cpus, mem, disk, d.share.Checked, d.window.services.Home,
 	)
-	return request, nil, disk, changed, changed
+	if !d.instance.Protected && newName != d.instance.Name {
+		request.NewName = newName
+		changed = true
+	}
+	return request, "", nil, disk, changed, changed
 }
 
 func (d *editDialog) update() {
 	if !d.ready {
 		return
 	}
-	request, problems, disk, valid, changed := d.request()
+	request, nameProblem, problems, disk, valid, changed := d.request()
+	setProblem(d.nameProblem, nameProblem)
 	setProblem(d.resourceProblem, strings.Join(problems, "\n"))
 	setProblem(d.diskWarning, inventory.DiskWarning(disk, d.host))
 	replaceWarning := ""
@@ -181,7 +211,7 @@ func (d *editDialog) update() {
 
 	command := noChangesCommand
 	switch {
-	case len(problems) > 0:
+	case nameProblem != "" || len(problems) > 0:
 		command = incompleteCommand
 	case changed:
 		if formatted, ok := lima.EditCommand(request); ok {
@@ -202,7 +232,7 @@ func (d *editDialog) close() {
 }
 
 func (d *editDialog) submit() {
-	request, _, _, valid, _ := d.request()
+	request, _, _, _, valid, _ := d.request()
 	if !d.ready || !valid {
 		return
 	}
@@ -210,14 +240,19 @@ func (d *editDialog) submit() {
 	d.window.editInstance(request, d.instance)
 }
 
-// editInstance runs limactl edit as an operation tracked by Activity.
+// editInstance runs limactl edit (or limactl rename when NewName is set) as an
+// operation tracked by Activity.
 func (w *Window) editInstance(request lima.EditRequest, original lima.Instance) {
 	edit := w.creator.edit
 	if w.list == nil || edit == nil || w.tracker.Active(request.Name) {
 		return
 	}
+	action := lima.ActionEdit
+	if request.NewName != "" {
+		action = lima.ActionRename
+	}
 	w.launch(inventory.Request{
-		Env: w.env, Action: lima.ActionEdit, Name: request.Name, List: w.list,
+		Env: w.env, Action: action, Name: request.Name, TargetName: request.NewName, List: w.list,
 		Confirm: inventory.ConfirmEdit(request),
 		Recheck: func(current lima.Instance) error {
 			return inventory.RecheckEdit(request, original, current)
