@@ -143,7 +143,7 @@ func newWindow(app fyne.App, services Services, dispatch dispatcher) *Window {
 	}
 	w.ctx, w.cancel = context.WithCancel(context.Background())
 	w.tracker = inventory.NewTracker(w.store, dispatch.now, nil, w.operationChanged)
-	w.bar = newEnvironmentBar(themeSelector, w.refresh, w.openTroubleshoot)
+	w.bar = newEnvironmentBar(themeSelector, w.refresh, w.openTroubleshoot, w.openHelp)
 	w.setup = newSetupView(w.discover)
 	w.actions = newActionsPanel(w.request, w.showEdit, w.showCommands)
 	w.activity = newActivityPanel(app.Preferences(), func(operation inventory.Operation, opener fyne.Focusable) {
@@ -303,7 +303,7 @@ func (w *Window) showEnvironment(
 	}
 	w.logger.Info("environment discovered", "readiness", string(env.Readiness), "lima", env.LimaVersion)
 	w.setBusy(false)
-	w.bar.show(env, w.services.Warnings)
+	w.activity.setEnvironment(w.bar.show(env, w.services.Home, w.services.Warnings))
 	if list == nil {
 		w.stopWatch()
 		w.polled.Store(nil)
@@ -691,6 +691,10 @@ func (w *Window) openTroubleshoot() {
 		return
 	}
 	w.showTroubleshoot(nil, w.bar.troubleshoot)
+}
+
+func (w *Window) openHelp() {
+	w.showHelp(w.bar.help)
 }
 
 func (w *Window) showLoading(message string) {

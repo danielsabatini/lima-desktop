@@ -62,7 +62,7 @@ func TestLogPathIsNotBroken(t *testing.T) {
 	fake.logFile = "/home/user/.local/state/lima-desktop/lima-desktop.log"
 	window := openWindow(t, fake)
 
-	test.Tap(findButton(t, window, "Troubleshoot"))
+	test.Tap(window.bar.troubleshoot)
 
 	var found bool
 	walkWindow(window, func(object fyne.CanvasObject) {
@@ -83,7 +83,7 @@ func TestTroubleshootFitsTheSmallestWindow(t *testing.T) {
 	window := openWindow(t, runningAndStopped())
 	window.window.Resize(fyne.NewSize(minimumWidth, minimumHeight))
 
-	test.Tap(findButton(t, window, "Troubleshoot"))
+	test.Tap(window.bar.troubleshoot)
 
 	driver := fyne.CurrentApp().Driver()
 	position := driver.AbsolutePositionForObject(findButton(t, window, "Close"))
@@ -211,7 +211,7 @@ func TestDialogsFitTheSmallestWindow(t *testing.T) {
 			selectInstance(t, w, "db")
 			test.Tap(w.actions.button(lima.ActionDelete))
 		},
-		"troubleshoot": func(t *testing.T, w *Window) { test.Tap(findButton(t, w, "Troubleshoot")) },
+		"troubleshoot": func(_ *testing.T, w *Window) { test.Tap(w.bar.troubleshoot) },
 		"quit": func(t *testing.T, w *Window) {
 			selectInstance(t, w, "db")
 			test.Tap(w.actions.button(lima.ActionStart))
@@ -273,10 +273,10 @@ func TestEnvironmentBarFitsWithOperations(t *testing.T) {
 		test.Tap(window.actions.button(lima.ActionStart))
 
 		driver := fyne.CurrentApp().Driver()
-		refresh := window.bar.refresh
-		end := driver.AbsolutePositionForObject(refresh).X + refresh.Size().Width
+		help := window.bar.help
+		end := driver.AbsolutePositionForObject(help).X + help.Size().Width
 		if end > width || window.window.Content().MinSize().Width > width {
-			t.Errorf("width %v: Refresh ends at %v, the content needs %v",
+			t.Errorf("width %v: Help ends at %v, the content needs %v",
 				width, end, window.window.Content().MinSize().Width)
 		}
 	}

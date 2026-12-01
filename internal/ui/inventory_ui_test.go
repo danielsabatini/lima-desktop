@@ -442,14 +442,14 @@ func TestWindowKeepsTheSelectionByName(t *testing.T) {
 
 	// A new instance sorted first moves the selected one to another row.
 	fake.instances = []lima.Instance{sampleInstance("api", lima.StateStopped), sampleInstance("web", lima.StateRunning)}
-	test.Tap(findButton(t, window, "Refresh"))
+	test.Tap(window.bar.refresh)
 
 	if got := window.details.value("Name"); got != "web" || window.details.value("Status") != "Running" {
 		t.Errorf("details show %q %q, want the updated web", got, window.details.value("Status"))
 	}
 
 	fake.instances = []lima.Instance{sampleInstance("api", lima.StateStopped)}
-	test.Tap(findButton(t, window, "Refresh"))
+	test.Tap(window.bar.refresh)
 
 	assertShows(t, window, "Select an instance to see its details")
 }
@@ -512,7 +512,7 @@ func TestWindowMarksTheInventoryOutdated(t *testing.T) {
 	window := openWindow(t, fake)
 
 	fake.err = errors.New("unexpected")
-	test.Tap(findButton(t, window, "Refresh"))
+	test.Tap(window.bar.refresh)
 
 	assertShows(t, window, "Outdated", "Could not list instances: unexpected.", "web", "Try again")
 }
@@ -583,7 +583,7 @@ func TestWindowShowsProgressWhileWorking(t *testing.T) {
 	window := openWindow(t, fake)
 
 	assertShows(t, window, "Checking Lima environment…")
-	if button := findButton(t, window, "Refresh"); !button.Disabled() {
+	if button := window.bar.refresh; !button.Disabled() {
 		t.Error("Refresh is enabled while checking")
 	}
 	// A second request while busy is ignored.
@@ -695,7 +695,7 @@ func TestNothingOverlapsAfterPartsAppear(t *testing.T) {
 	test.Tap(window.actions.button(lima.ActionStop))
 	pressKey(window, fyne.KeyReturn)
 	fake.err = errors.New("down")
-	test.Tap(findButton(t, window, "Refresh"))
+	test.Tap(window.bar.refresh)
 
 	below := func(name string, upper, lower fyne.CanvasObject) {
 		t.Helper()
