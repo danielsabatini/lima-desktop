@@ -14,6 +14,9 @@ o motivo aparece em **Instance information**.
 
 > A [funcionalidade 008](../../008-instance-console/contracts/ui.md) move "Edit" para a barra
 > superior de ações (somente ícone), entre o cadeado de proteção e "Delete".
+> A [funcionalidade 011](../../011-instance-rename/contracts/ui.md) acrescenta o campo "Name" no
+> topo do diálogo "Edit instance" (desabilitado em instâncias protegidas) para renomear via
+> `limactl rename`.
 
 ## Edit Instance Dialog
 
