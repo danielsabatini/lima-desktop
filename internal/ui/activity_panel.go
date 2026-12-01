@@ -7,6 +7,7 @@ import (
 
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/container"
+	"fyne.io/fyne/v2/layout"
 	"fyne.io/fyne/v2/theme"
 	"fyne.io/fyne/v2/widget"
 
@@ -22,9 +23,10 @@ const (
 // activityPanel lists the operations requested during this session, at the
 // bottom of the window. It can be collapsed to one line.
 type activityPanel struct {
-	open    bool
-	toggle  *widget.Button
-	summary *widget.Label
+	open       bool
+	toggle     *widget.Button
+	summary    *widget.Label
+	envSummary *widget.Label
 	// body holds the divider, the column titles and the items.
 	handle *resizeHandle
 	top    *fyne.Container
@@ -50,6 +52,7 @@ type activityPanel struct {
 func newActivityPanel(preferences fyne.Preferences, onDetails func(inventory.Operation, fyne.Focusable)) *activityPanel {
 	panel := &activityPanel{
 		summary:     widget.NewLabel(noActivity),
+		envSummary:  captionLabel(""),
 		empty:       widget.NewLabel(noActivity),
 		rows:        container.NewVBox(),
 		byID:        map[uint64]*activityRow{},
@@ -60,6 +63,7 @@ func newActivityPanel(preferences fyne.Preferences, onDetails func(inventory.Ope
 		},
 	}
 	panel.summary.Truncation = fyne.TextTruncateEllipsis
+	panel.envSummary.Importance = widget.LowImportance
 	panel.toggle = widget.NewButtonWithIcon(activityTitle, theme.MenuExpandIcon(), panel.userToggle)
 	panel.toggle.Importance = widget.LowImportance
 	panel.handle = newResizeHandle(panel.resize, panel.storeHeight)
@@ -101,9 +105,17 @@ func (p *activityPanel) setOpen(open bool) {
 	p.onResize()
 }
 
+// setEnvironment shows the subtle Lima version, host and directory on the right
+// side of the Activity header.
+func (p *activityPanel) setEnvironment(text string) {
+	setText(p.envSummary, text)
+	p.top.Refresh()
+}
+
 // arrange shows the parts of the open or collapsed area.
 func (p *activityPanel) arrange() {
-	header := container.NewBorder(nil, nil, p.toggle, nil, p.summary)
+	env := container.New(layout.NewCustomPaddedLayout(0, 0, 0, theme.Padding()), container.NewCenter(p.envSummary))
+	header := container.NewBorder(nil, nil, p.toggle, env, p.summary)
 	body := p.content.Objects[0]
 	if p.open {
 		p.toggle.SetIcon(theme.MenuDropDownIcon())

@@ -36,6 +36,11 @@ O formato segue [Keep a Changelog 1.1](https://keepachangelog.com/en/1.1.0/), e 
 - Botão **CLI commands** renomeado para **CLI**, com a mesma largura de **Edit**.
 - Ação **Shell** abre o terminal externo em uma instância em execução e oferece o comando em
   **CLI**; a **Activity** indica se o pedido de abertura foi entregue ao lançador.
+- Barra superior redesenhada com o ícone e título **Lima Desktop** à esquerda e controles compactos
+  somente ícone à direita (tema **System** / **Light** / **Dark** | **Refresh**, **Troubleshoot**
+  com chave inglesa e **Help** com `?`); resumo do ambiente movido para o canto direito da barra da
+  **Activity** (`Lima <versão> | <os>/<arch> | ~/.lima`) e valores do quadro de detalhes em negrito
+  (`12 pt`).
 - Lista de instâncias atualizada com botões compactos (`28 × 28`) somente ícone (`Start`, `Stop` e
   `Restart`, mantendo apenas os aplicáveis habilitados), ícones de estado em formato de VM
   (`Running` preenchido verde-azulado e `Stopped` vazado cinza) e estado exibido na 2ª linha; na

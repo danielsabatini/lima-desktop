@@ -37,12 +37,17 @@ func shownIcons(window *Window) []*canvas.Image {
 
 func assertIcon(t *testing.T, window *Window, state string) {
 	t.Helper()
-	images := shownIcons(window)
-	if len(images) != 1 {
-		t.Fatalf("%s: icons = %d, want 1", state, len(images))
+	var large []*canvas.Image
+	for _, image := range shownIcons(window) {
+		if image.Size().Height == iconSize {
+			large = append(large, image)
+		}
 	}
-	if size := images[0].Size(); size.Height != iconSize || images[0].FillMode != canvas.ImageFillContain {
-		t.Errorf("%s: icon size = %v, fill = %v", state, size, images[0].FillMode)
+	if len(large) != 1 {
+		t.Fatalf("%s: large icons = %d (total %d), want 1", state, len(large), len(shownIcons(window)))
+	}
+	if large[0].FillMode != canvas.ImageFillContain {
+		t.Errorf("%s: icon fill = %v", state, large[0].FillMode)
 	}
 }
 
@@ -55,8 +60,10 @@ func TestIconInTheEmptyAndLoadingStates(t *testing.T) {
 	loading := openWindow(t, &fakeServices{env: readyEnvironment(), held: &held})
 	assertIcon(t, loading, "loading")
 
-	if images := shownIcons(openWindow(t, runningAndStopped())); len(images) != 0 {
-		t.Errorf("icons with instances = %d, want none", len(images))
+	// With instances loaded, only the top bar keeps the small brand icon.
+	images := shownIcons(openWindow(t, runningAndStopped()))
+	if len(images) != 1 || images[0].Size().Height == iconSize {
+		t.Errorf("icons with instances = %d, want only the top bar brand icon", len(images))
 	}
 }
 

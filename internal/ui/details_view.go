@@ -98,6 +98,7 @@ func newDetailsView(actions, shell, console, commands, reasons fyne.CanvasObject
 	view.sshTitle = captionLabel("SSH")
 	sshValue := view.values["SSH access"]
 	sshValue.SizeName = sizeDetailText
+	sshValue.TextStyle = fyne.TextStyle{Bold: true}
 	sshValue.Truncation = fyne.TextTruncateEllipsis
 	view.others = newFrame(compactBox(
 		container.NewGridWithColumns(3,
@@ -148,10 +149,11 @@ func (v *detailsView) tile(field string) fyne.CanvasObject {
 	return newFrame(tightBox(captionLabel(field), value))
 }
 
-// detailField writes a metadata field of the details frame using sizeDetailText.
+// detailField writes a metadata field of the details frame using bold sizeDetailText.
 func (v *detailsView) detailField(label string) fyne.CanvasObject {
 	value := v.values[label]
 	value.SizeName = sizeDetailText
+	value.TextStyle = fyne.TextStyle{Bold: true}
 	if value.Wrapping == fyne.TextWrapOff {
 		value.Truncation = fyne.TextTruncateEllipsis
 	}

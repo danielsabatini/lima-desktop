@@ -52,3 +52,7 @@ De cima para baixo:
 > semânticas na barra superior de ações (com proteção, "Edit" e "Delete" à esquerda e "Start",
 > "Stop" e "Restart" à direita), adota os mesmos ícones compactos (`28 × 28`) com o estado na 2ª
 > linha da lista e coloca "Shell", "Console" e "CLI" em linha própria abaixo de "Directory".
+> A [funcionalidade 010](../../010-top-bar-and-help/contracts/ui.md) redesenha a barra superior
+> com ícone e título "Lima Desktop" à esquerda, três ícones de tema e ícones utilitários
+> ("Refresh", "Troubleshoot" com chave inglesa e "Help" com "?") à direita, e move o resumo do
+> ambiente para o canto direito do cabeçalho da área "Activity".

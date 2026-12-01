@@ -22,9 +22,10 @@ func assertVariant(t *testing.T, system, want fyne.ThemeVariant) {
 func TestThemeFollowsTheSystemByDefault(t *testing.T) {
 	window := openWindow(t, runningAndStopped())
 
-	if got := window.bar.theme.Selected; got != "System theme" {
+	if got := window.bar.theme.selected; got != themeSystem {
 		t.Errorf("selected = %q", got)
 	}
+	assertActiveThemeButton(t, window.bar.theme, themeSystem)
 	assertVariant(t, theme.VariantLight, theme.VariantLight)
 	assertVariant(t, theme.VariantDark, theme.VariantDark)
 }
@@ -33,24 +34,29 @@ func TestChosenThemeIsAppliedAndRemembered(t *testing.T) {
 	window := openWindow(t, runningAndStopped())
 	preferences := fyne.CurrentApp().Preferences()
 
-	window.bar.theme.SetSelected("Dark theme")
+	test.Tap(window.bar.theme.button(themeDark))
+	assertActiveThemeButton(t, window.bar.theme, themeDark)
 	assertVariant(t, theme.VariantLight, theme.VariantDark)
 
 	// A second window of the same application is what reopening does.
 	again := newWindow(fyne.CurrentApp(), (&fakeServices{env: readyEnvironment()}).services(),
 		(&fakeServices{}).dispatcher())
 	t.Cleanup(again.Close)
-	if got := again.bar.theme.Selected; got != "Dark theme" {
+	if got := again.bar.theme.selected; got != themeDark {
 		t.Errorf("selected after reopening = %q", got)
 	}
+	assertActiveThemeButton(t, again.bar.theme, themeDark)
 	assertVariant(t, theme.VariantLight, theme.VariantDark)
 
-	window.bar.theme.SetSelected("Light theme")
+	test.Tap(window.bar.theme.button(themeLight))
+	assertActiveThemeButton(t, window.bar.theme, themeLight)
 	assertVariant(t, theme.VariantDark, theme.VariantLight)
 	if got := preferences.String(themePreference); got != "light" {
 		t.Errorf("preference = %q", got)
 	}
-	window.bar.theme.SetSelected("System theme")
+
+	test.Tap(window.bar.theme.button(themeSystem))
+	assertActiveThemeButton(t, window.bar.theme, themeSystem)
 	assertVariant(t, theme.VariantDark, theme.VariantDark)
 	if got := preferences.String(themePreference); got != "system" {
 		t.Errorf("preference = %q", got)
@@ -65,7 +71,7 @@ func TestUnknownThemePreference(t *testing.T) {
 	window := newWindow(app, fake.services(), fake.dispatcher())
 	t.Cleanup(window.Close)
 
-	if got := window.bar.theme.Selected; got != "System theme" {
+	if got := window.bar.theme.selected; got != themeSystem {
 		t.Errorf("selected = %q", got)
 	}
 	assertVariant(t, theme.VariantDark, theme.VariantDark)
@@ -83,27 +89,16 @@ func TestUnavailableButtonsHaveNoFill(t *testing.T) {
 	}
 }
 
-// The selector is wide enough for every option, whatever was stored.
-func TestThemeSelectorFitsEveryOption(t *testing.T) {
-	widths := map[themeChoice]float32{}
+func assertActiveThemeButton(t *testing.T, switcher *themeSwitcher, want themeChoice) {
+	t.Helper()
 	for _, option := range themeChoices {
-		app := test.NewTempApp(t)
-		app.Preferences().SetString(themePreference, string(option.choice))
-		selector := applyTheme(app)
-		for _, other := range themeChoices {
-			selector.SetSelected(other.label)
-			if width := selector.MinSize().Width; widths[option.choice] == 0 {
-				widths[option.choice] = width
-			} else if width != widths[option.choice] {
-				t.Errorf("stored %s: width changes to %v with %s", option.choice, width, other.label)
-			}
+		got := switcher.button(option.choice).Importance
+		expected := widget.LowImportance
+		if option.choice == want {
+			expected = widget.MediumImportance
 		}
-	}
-	if widths[themeDark] != widths[themeSystem] || widths[themeLight] != widths[themeSystem] {
-		t.Errorf("widths = %v", widths)
-	}
-	longest := widget.NewLabel(themeChoices[0].label).MinSize().Width
-	if widths[themeDark] <= longest {
-		t.Errorf("width = %v, too narrow for %q (%v)", widths[themeDark], themeChoices[0].label, longest)
+		if got != expected {
+			t.Errorf("theme button %s importance = %v, want %v", option.choice, got, expected)
+		}
 	}
 }
