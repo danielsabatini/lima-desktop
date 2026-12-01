@@ -4,6 +4,11 @@ package lima
 
 import (
 	"errors"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
 	"testing"
 )
 
@@ -60,4 +65,69 @@ func assertIntegrationCopy(t *testing.T, client Client, before Instance, copied 
 			t.Errorf("%s: source %v, copy %v", name, pair[0], pair[1])
 		}
 	}
+}
+
+// TestIntegrationCloneReset checks, on both Lima releases, that the copy gets
+// the reset script unchanged and loses only its own pinned host key
+// (012 FR-014, FR-015).
+func TestIntegrationCloneReset(t *testing.T) {
+	runner, _ := integrationRunner(t)
+	t.Chdir(t.TempDir())
+	client := Client{Runner: runner}
+	template := sharingTemplate(t, emptyImage(t))
+
+	const source, copied = "original", "original-copy"
+	mustRun(t, runner, "create", "--name="+source, "--cpus=1", "--memory=1", "--disk=5", "--", template)
+	dir := listSingle(t, client).Dir
+	pinned := filepath.Join(dir, pinnedHostKeyFile)
+	if err := os.WriteFile(pinned, []byte("pinned"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	before := readInstanceFile(t, dir, "lima.yaml")
+
+	copyDir := filepath.Join(filepath.Dir(dir), copied)
+	request := CloneRequest{Name: source, NewName: copied, ResetToken: "0123456789abcdef", CopyDir: copyDir}
+	if diagnostic, err := client.Clone(t.Context(), request, nil); err != nil {
+		t.Fatalf("Clone() = %v %+v", err, diagnostic)
+	}
+
+	if _, err := os.Lstat(filepath.Join(copyDir, pinnedHostKeyFile)); !errors.Is(err, fs.ErrNotExist) {
+		t.Errorf("the copy kept the pinned key: %v", err)
+	}
+	if readInstanceFile(t, dir, pinnedHostKeyFile) != "pinned" || readInstanceFile(t, dir, "lima.yaml") != before {
+		t.Error("the source changed")
+	}
+	want := strings.Replace(resetScript, "@TOKEN@", request.ResetToken, 1)
+	if got := bootScripts(t, runner, copied); !slices.Equal(got, []string{want}) {
+		t.Errorf("boot scripts of the copy = %q", got)
+	}
+}
+
+func readInstanceFile(t *testing.T, dir, name string) string {
+	t.Helper()
+	content, err := os.ReadFile(filepath.Join(dir, name)) //nolint:gosec // a file of the temporary LIMA_HOME of the test
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(content)
+}
+
+// bootScripts returns the boot provisioning scripts that Lima reports.
+func bootScripts(t *testing.T, runner ExecRunner, name string) []string {
+	t.Helper()
+	var scripts []string
+	for _, instance := range listInstances(t, runner) {
+		if instance["name"] != name {
+			continue
+		}
+		config, _ := instance["config"].(map[string]any)
+		provision, _ := config["provision"].([]any)
+		for _, item := range provision {
+			entry, _ := item.(map[string]any)
+			if script, ok := entry["script"].(string); ok && entry["mode"] == "boot" {
+				scripts = append(scripts, script)
+			}
+		}
+	}
+	return scripts
 }

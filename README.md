@@ -28,6 +28,9 @@ instâncias estão implementados.
 - Clonar instâncias desligadas pelo botão **Clone**, escolhendo o nome da cópia e, se desejar,
   iniciando-a em seguida. A cópia leva o disco inteiro, com os snapshots, e nasce sem proteção
   contra exclusão; a original não é alterada, e há aviso quando o espaço livre pode não bastar.
+  Em convidados Linux, **Reset guest identity on first start** dá à cópia um novo identificador de
+  máquina e novas chaves de host SSH. Não é um `sysprep` completo: usuários, arquivos e credenciais
+  continuam copiados.
 - Proteger instâncias contra exclusão, na criação ou depois (**Protect** e **Unprotect**).
 - Iniciar, desligar, reiniciar e excluir instâncias. A exclusão é confirmada pela digitação do nome
   e nunca é forçada.
