@@ -118,8 +118,8 @@ func TestOwnDeletionSeenByThePollingIsNotExternal(t *testing.T) {
 	fake.instances = instances
 	held[0]()
 
-	assertShows(t, window, "Instance db was deleted")
-	assertHides(t, window, "no longer exists")
+	assertShows(t, window, "db Deleted")
+	assertHides(t, window, "Instance db was deleted", "no longer exists")
 }
 
 const quitMessage = "Operations are still running. Closing Lima Desktop will not stop them."

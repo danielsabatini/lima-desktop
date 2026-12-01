@@ -178,6 +178,9 @@ funcionalidade [003-activity-panel](../../003-activity-panel/contracts/ui.md).
 
 - Exclusão confirmada pelo Lima: faixa abaixo da barra de ambiente com "Instance <name> was
   deleted" e o botão "Dismiss"; a seleção é limpa e o foco vai para a lista (FR-040).
+  *(Após a introdução da área **Activity**, o resultado da exclusão passou a aparecer apenas na
+  **Activity**, removendo a faixa superior redundante; a limpeza de seleção e foco na lista
+  permanecem.)*
 - A instância selecionada foi excluída externamente: faixa "Instance <name> no longer exists",
   com "Dismiss", e seleção limpa; o foco vai para a lista, sem sair de um diálogo aberto (FR-045).
   A exclusão feita pela própria aplicação mostra apenas "was deleted".

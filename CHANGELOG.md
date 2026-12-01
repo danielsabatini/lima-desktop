@@ -36,9 +36,11 @@ O formato segue [Keep a Changelog 1.1](https://keepachangelog.com/en/1.1.0/), e 
 - Botão **CLI commands** renomeado para **CLI**, com a mesma largura de **Edit**.
 - Ação **Shell** abre o terminal externo em uma instância em execução e oferece o comando em
   **CLI**; a **Activity** indica se o pedido de abertura foi entregue ao lançador.
+- Removida a faixa superior redundante `"Instance <name> was deleted"` após exclusão feita pela
+  aplicação (o resultado permanece registrado na **Activity**).
 - Ação **Console** abre o console serial (`serial.sock`) de instâncias QEMU em terminal externo
-  (inclusive durante um `Start` em andamento), com saída limpa em `Ctrl+]` e comando `socat`
-  equivalente em **CLI**.
+  (inclusive durante `Start`, `Restart` ou `Stop` em andamento), com saída limpa em `Ctrl+]` e
+  comando `socat` equivalente em **CLI**.
 - Barra superior de ações reorganizada para botões somente ícone com cores semânticas (`Start`
   verde-azulado, `Stop` âmbar, `Restart` amarelo, `Delete` vermelho, `Protect`/`Unprotect` e
   `Edit` neutros), e barra dedicada abaixo de **Directory** para **Shell**, **Console** e **CLI**.

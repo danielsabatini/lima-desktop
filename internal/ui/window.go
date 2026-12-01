@@ -654,13 +654,10 @@ func (w *Window) operationChanged(operation inventory.Operation) {
 	}
 }
 
-// showOperation displays a change of an operation. A deleted instance leaves the
-// list, so its success is announced above the content (FR-040).
+// showOperation displays a change of an operation. Deletion results appear in
+// the Activity panel instead of a redundant top banner.
 func (w *Window) showOperation(operation inventory.Operation) {
 	deleted := operation.Action == lima.ActionDelete && operation.State == inventory.StateSucceeded
-	if deleted {
-		w.notice.show(successIcon(), "Instance "+operation.InstanceName+" was deleted")
-	}
 	w.render()
 	// Anything but success deserves attention (FR-015).
 	if operation.Result != nil && operation.State != inventory.StateSucceeded {

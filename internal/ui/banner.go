@@ -49,10 +49,6 @@ func (n *notice) hide() {
 	n.onResize()
 }
 
-func successIcon() fyne.Resource {
-	return theme.NewSuccessThemedResource(theme.ConfirmIcon())
-}
-
 func warningIcon() fyne.Resource {
 	return theme.NewWarningThemedResource(theme.WarningIcon())
 }

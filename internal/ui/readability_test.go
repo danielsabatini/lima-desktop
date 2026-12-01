@@ -9,7 +9,6 @@ import (
 	"fyne.io/fyne/v2/theme"
 	"fyne.io/fyne/v2/widget"
 
-	"lima-desktop/internal/inventory"
 	"lima-desktop/internal/lima"
 )
 
@@ -143,9 +142,7 @@ func TestNoticeDoesNotCoverTheList(t *testing.T) {
 	listTop := func() float32 { return driver.AbsolutePositionForObject(window.listing.widget).Y }
 	before := listTop()
 
-	window.showOperation(inventory.Operation{
-		InstanceName: "db", Action: lima.ActionDelete, State: inventory.StateSucceeded,
-	})
+	window.notice.show(warningIcon(), "Instance db no longer exists")
 
 	content := window.notice.content
 	if bottom := driver.AbsolutePositionForObject(content).Y + content.Size().Height; listTop() < bottom {

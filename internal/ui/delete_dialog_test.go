@@ -63,12 +63,11 @@ func TestDeleteRequiresTheExactName(t *testing.T) {
 	if dialogIsOpen(window) || !slices.Equal(fake.ran, []string{"Delete db"}) {
 		t.Fatalf("dialog = %t, ran = %v", dialogIsOpen(window), fake.ran)
 	}
-	assertShows(t, window, "Instance db was deleted", "Select an instance to see its details")
+	assertShows(t, window, "db Deleted", "Select an instance to see its details")
+	assertHides(t, window, "Instance db was deleted")
 	if slices.ContainsFunc(window.listing.instances, func(i lima.Instance) bool { return i.Name == "db" }) {
 		t.Error("the deleted instance is still listed")
 	}
-	test.Tap(findButton(t, window, "Dismiss"))
-	assertHides(t, window, "Instance db was deleted")
 }
 
 func TestCancellingTheDeletionKeepsTheInstance(t *testing.T) {
