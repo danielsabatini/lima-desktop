@@ -224,6 +224,7 @@ func TestCloneDialogFitsWindowSizes(t *testing.T) {
 		window := openWindow(t, fake)
 		window.window.Resize(size)
 		d := openClone(t, window, "db")
+		d.reset.SetChecked(true)
 
 		overlay := window.window.Canvas().Overlays().Top()
 		if got := overlay.MinSize(); got.Width > size.Width || got.Height > size.Height {
@@ -236,6 +237,71 @@ func TestCloneDialogFitsWindowSizes(t *testing.T) {
 				t.Errorf("%v: button outside at %v", size, position)
 			}
 		}
+		window.Close()
+	}
+}
+
+func TestCloneResetIdentityIsOptional(t *testing.T) {
+	fake := editableServices()
+	window := openWindow(t, fake)
+	d := openClone(t, window, "db")
+
+	if d.reset.Checked || d.reset.Disabled() {
+		t.Fatalf("reset checked = %t, disabled = %t", d.reset.Checked, d.reset.Disabled())
+	}
+	assertShows(t, window, resetIdentityLabel, resetIdentityNote)
+	assertHides(t, window, "--set", resetLinuxOnlyNote)
+
+	d.reset.SetChecked(true)
+	assertShows(t, window, "limactl clone --set '.provision += ",
+		"&& rm -f /home/user/.lima/db-copy/ssh.known_hosts")
+}
+
+func TestCloneResetSendsANewTokenAndTheCopyDirectory(t *testing.T) {
+	fake := editableServices()
+	// Nothing exists there: the fake clone does not remove files.
+	fake.instances[0].Dir = "/home/user/.lima/db"
+	window := openWindow(t, fake)
+
+	var tokens []string
+	for _, name := range []string{"first", "second"} {
+		d := openClone(t, window, "db")
+		d.name.SetText(name)
+		d.reset.SetChecked(true)
+		d.submit()
+		request := fake.cloned[len(fake.cloned)-1]
+		if request.CopyDir != "/home/user/.lima/"+name {
+			t.Errorf("copy directory = %q", request.CopyDir)
+		}
+		if _, ok := lima.CloneCommand(request); !ok || request.ResetToken == "" {
+			t.Errorf("request = %+v", request)
+		}
+		tokens = append(tokens, request.ResetToken)
+	}
+	if tokens[0] == tokens[1] {
+		t.Errorf("tokens repeat: %v", tokens)
+	}
+
+	d := openClone(t, window, "db")
+	d.name.SetText("plain")
+	d.submit()
+	if request := fake.cloned[len(fake.cloned)-1]; request.ResetToken != "" {
+		t.Errorf("unchecked request = %+v", request)
+	}
+}
+
+func TestCloneResetNeedsALinuxGuest(t *testing.T) {
+	for _, system := range []string{"Windows", "FreeBSD", ""} {
+		fake := editableServices()
+		fake.instances[0].OS = system
+		window := openWindow(t, fake)
+		d := openClone(t, window, "db")
+
+		if !d.reset.Disabled() {
+			t.Errorf("%q: reset is enabled", system)
+		}
+		assertShows(t, window, resetLinuxOnlyNote)
+		assertHides(t, window, resetIdentityNote)
 		window.Close()
 	}
 }

@@ -22,3 +22,14 @@ limactl clone -- <old> <new>
 
 - Depois de `Clone` confirmado, a aplicação encerra o `limactl watch --json --history` em execução e
   inicia outro, que lê o histórico também da cópia (R3 de [research.md](../research.md)).
+
+## Clone With Identity Reset (revision)
+
+```text
+limactl clone --set '.provision += [{"mode":"boot","script":"<script>"}]' -- <old> <new>
+```
+
+- A expressão é um único argumento, com o script codificado como texto JSON, sem escapes `\uXXXX`.
+- Depois do sucesso, a aplicação remove `<dir da cópia>/ssh.known_hosts`.
+- Comando equivalente copiável:
+  `limactl clone --set '<expressão>' <old> <new> && rm -f '<dir da cópia>/ssh.known_hosts'`.

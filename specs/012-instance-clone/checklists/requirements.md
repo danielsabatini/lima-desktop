@@ -37,3 +37,5 @@
   na sessão de 2026-12-01.
 - Protótipo do botão **Clone** e do diálogo **Clone instance** (1024 × 768 claro e escuro,
   800 × 600 e origem protegida com aviso de espaço) aprovado pelo responsável em 2026-12-01.
+- Protótipo da revisão **Reset guest identity on first start** (1024 × 768 claro e escuro, 800 × 600
+  e convidado não Linux) aprovado pelo responsável em 2026-12-01.

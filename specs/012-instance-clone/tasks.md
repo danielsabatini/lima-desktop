@@ -70,3 +70,21 @@ T003 + T004
 
 MVP = Phases 1–3 (clonar uma instância desligada). Depois US2 (bloqueios e avisos) e US3 (iniciar a
 cópia), cada uma testável de forma independente.
+
+## Phase 7: Revision - User Story 4 (Identity Reset)
+
+**Independent Test**: Clonar com a caixa marcada e confirmar identidade própria e estável na cópia,
+com a origem inalterada.
+
+- [X] T017 Apresentar o protótipo do diálogo com a caixa **Reset guest identity on first start** (marcada, com o comando completo, e desabilitada para convidado não Linux; 1024 × 768 e 800 × 600) e registrar a aprovação em `specs/012-instance-clone/checklists/requirements.md` (spec FR-013, FR-016, SC-004)
+- [X] T018 [US4] Escrever testes em `internal/lima/clone_test.go`: argumentos com `--set`, comando equivalente, token e diretório inválidos sem execução, remoção só do `ssh.known_hosts` da cópia, nenhuma remoção em falha ou sem token, erro quando a remoção falha (data-model.md: `CloneRequest.ResetToken`, `CloneRequest.CopyDir`; spec FR-014–FR-017)
+- [X] T019 [US4] Implementar em `internal/lima/clone.go` e `internal/lima/reset-identity.sh` (data-model.md: `CloneRequest.ResetToken`, `CloneRequest.CopyDir`; research.md R8, R9; spec FR-014–FR-017)
+- [X] T020 [US4] Escrever testes de UI em `internal/ui/clone_test.go`: caixa desmarcada, comando, token novo por diálogo, convidado não Linux, pedido enviado e encaixe nas janelas (contracts/ui.md; spec FR-013, FR-016)
+- [X] T021 [US4] Implementar a caixa em `internal/ui/clone_dialog.go` (contracts/ui.md; spec FR-013)
+- [X] T022 Integração em `internal/lima/clone_integration_test.go` no Lima 2.0.0 e 2.3.0: script gravado íntegro na cópia, origem sem alteração e `ssh.known_hosts` removido só da cópia (spec FR-014, FR-015)
+- [X] T023 Validar com convidados reais Debian, Alpine e Fedora (2.3.0) e Debian (2.0.0), usando o script final em `LIMA_HOME` temporário, e registrar em `specs/012-instance-clone/validation.md` (spec SC-005)
+- [X] T024 Atualizar `README.md`, `CHANGELOG.md` e `docs/learning/012-instance-clone.md`
+- [X] T025 Executar `make verify` e registrar em `specs/012-instance-clone/validation.md`
+- [X] T026 Capturar imagens e validar `quickstart.md` na janela real com o responsável
+
+Ordem: T017 → T018/T019 → T020/T021 → T022–T026.

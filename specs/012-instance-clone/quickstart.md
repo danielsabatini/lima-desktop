@@ -22,3 +22,12 @@ as cópias criadas.
 7. Confira em `~/.local/state/lima-desktop/lima-desktop.log` as linhas `action=Clone` com
    `target=<cópia>`.
 8. Exclua as cópias criadas.
+
+## Identity Reset (revision)
+
+1. Clone uma VM Linux de laboratório desligada com **Reset guest identity on first start** e
+   **Start after cloning** marcados. Confirme `Cloned` e `Started`.
+2. Compare, pelo **Shell** da origem (ligando-a) e da cópia, `cat /etc/machine-id` (se existir) e
+   `ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub`: os valores diferem.
+3. Reinicie a cópia: os valores se mantêm (no Lima 2.0.0 as chaves mudam a cada boot).
+4. Confira que a origem inicia normalmente. Exclua a cópia.

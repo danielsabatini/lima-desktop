@@ -2,12 +2,16 @@ package ui
 
 import (
 	"context"
+	"crypto/rand"
+	"encoding/hex"
+	"path/filepath"
 	"slices"
 	"strings"
 
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/container"
 	"fyne.io/fyne/v2/dialog"
+	"fyne.io/fyne/v2/layout"
 	"fyne.io/fyne/v2/theme"
 	"fyne.io/fyne/v2/widget"
 
@@ -18,10 +22,13 @@ import (
 const (
 	cloneLabel         = "Clone"
 	cloneDialogTitle   = "Clone instance "
-	cloneDialogHeight  = 400
+	cloneDialogHeight  = 500
 	startCloneLabel    = "Start after cloning"
 	copyDiskNote       = "The copy includes the whole disk, with its snapshots."
 	copyProtectionNote = "The copy is not protected against deletion."
+	resetIdentityLabel = "Reset guest identity on first start"
+	resetIdentityNote  = "New machine ID and SSH host keys. Users, files and credentials are still copied."
+	resetLinuxOnlyNote = "Only the identity of Linux guests can be reset."
 )
 
 // cloneDialog copies a stopped instance under a new name.
@@ -31,10 +38,12 @@ type cloneDialog struct {
 	shown  *dialog.CustomDialog
 	form   *fyne.Container
 
-	name            *confirmEntry
-	nameProblem     *widget.Label
-	spaceWarning    *widget.Label
-	start           *keyCheck
+	name         *confirmEntry
+	nameProblem  *widget.Label
+	spaceWarning *widget.Label
+	reset, start *keyCheck
+	// token tells the identity reset of this clone from earlier ones.
+	token           string
 	command         *widget.Label
 	copy            *widget.Button
 	confirm, cancel *keyButton
@@ -51,7 +60,7 @@ func (w *Window) showClone(name string, opener fyne.Focusable) {
 		return
 	}
 
-	d := &cloneDialog{window: w, source: instances[index]}
+	d := &cloneDialog{window: w, source: instances[index], token: newResetToken()}
 	w.cloning = d
 
 	d.cancel = newKeyButton("Cancel", theme.CancelIcon(), d.close, d.close)
@@ -84,6 +93,14 @@ func (d *cloneDialog) newForm() *fyne.Container {
 	setProblem(protection, text)
 	d.spaceWarning = problemLabel(widget.WarningImportance)
 
+	d.reset = newKeyCheck(resetIdentityLabel, func(bool) { d.update() }, d.close)
+	resetNote := problemLabel(widget.MediumImportance)
+	if d.source.OS == "Linux" {
+		setProblem(resetNote, resetIdentityNote)
+	} else {
+		d.reset.Disable()
+		setProblem(resetNote, resetLinuxOnlyNote)
+	}
 	d.start = newKeyCheck(startCloneLabel, nil, d.close)
 	d.command = widget.NewLabelWithStyle("", fyne.TextAlignLeading, fyne.TextStyle{Monospace: true})
 	d.command.Selectable = true
@@ -97,9 +114,14 @@ func (d *cloneDialog) newForm() *fyne.Container {
 		diskNote,
 		protection,
 		d.spaceWarning,
+		d.reset,
+		resetNote,
 		d.start,
-		titled(captionLabel(equivalentCommand),
-			container.NewBorder(nil, nil, nil, container.NewCenter(d.copy), d.command)),
+		// The button stays beside the title: the command may be long, and the
+		// scroll bar must not cover it.
+		container.NewBorder(nil, nil, captionLabel(equivalentCommand),
+			container.New(layout.NewCustomPaddedLayout(0, 0, 0, theme.Padding()*3), d.copy)),
+		d.command,
 	)
 }
 
@@ -128,7 +150,13 @@ func (d *cloneDialog) measure() {
 func (d *cloneDialog) request() (lima.CloneRequest, string) {
 	name := strings.TrimSpace(d.name.Text)
 	problem := inventory.CheckCloneName(name, d.window.store.Snapshot().Instances, d.window.tracker.Active(name))
-	return lima.CloneRequest{Name: d.source.Name, NewName: name}, problem
+	request := lima.CloneRequest{Name: d.source.Name, NewName: name}
+	if d.reset.Checked {
+		// Lima keeps every instance in a directory with its name.
+		request.ResetToken = d.token
+		request.CopyDir = filepath.Join(filepath.Dir(d.source.Dir), name)
+	}
+	return request, problem
 }
 
 func (d *cloneDialog) update() {
@@ -157,6 +185,13 @@ func (d *cloneDialog) submit() {
 	start := d.start.Checked
 	d.close()
 	d.window.cloneInstance(request, d.source, start)
+}
+
+// newResetToken returns 16 random hexadecimal digits.
+func newResetToken() string {
+	var random [8]byte
+	_, _ = rand.Read(random[:]) // It never fails.
+	return hex.EncodeToString(random[:])
 }
 
 // cloneInstance runs limactl clone as an operation tracked by Activity,
