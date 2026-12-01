@@ -240,14 +240,20 @@ func TestEditDialogFitsWindowSizes(t *testing.T) {
 	}
 }
 
-func TestEditCLIButtonMatchesEditSize(t *testing.T) {
+func TestEditButtonPositionAndNoTerminalHint(t *testing.T) {
 	window := openWindow(t, editableServices())
 	selectInstance(t, window, "db")
-	if got, want := window.actions.commands.Size().Width, window.actions.edit.Size().Width; got != want {
-		t.Errorf("CLI width = %v, Edit width = %v", got, want)
+	driver := fyne.CurrentApp().Driver()
+	protectX := driver.AbsolutePositionForObject(window.actions.button(lima.ActionProtect)).X
+	editX := driver.AbsolutePositionForObject(window.actions.edit).X
+	deleteX := driver.AbsolutePositionForObject(window.actions.button(lima.ActionDelete)).X
+	if !(protectX < editX && editX < deleteX) {
+		t.Errorf("top bar order: protect=%v edit=%v delete=%v", protectX, editX, deleteX)
+	}
+	if window.actions.edit.Text != "" || window.actions.edit.Icon == nil {
+		t.Errorf("edit button should be icon-only, got text=%q icon=%v", window.actions.edit.Text, window.actions.edit.Icon)
 	}
 	if strings.Contains(visibleText(window), "limactl edit") {
 		t.Error("old limactl edit hint still shown in Instance information")
 	}
-
 }

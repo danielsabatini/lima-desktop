@@ -39,6 +39,9 @@ instâncias estão implementados.
 - Comandos equivalentes da CLI do Lima, prontos para copiar, no botão **CLI**.
 - Abrir uma sessão interativa numa instância em execução com **Shell**. A sessão fica em uma
   janela externa e pode continuar depois que o Lima Desktop é fechado.
+- Abrir o console serial (`serial.sock`) de instâncias QEMU em execução ou iniciando com
+  **Console**, em uma janela externa independente de rede ou SSH (`Ctrl+]` desconecta sem
+  desligar a VM), com o comando `socat` equivalente em **CLI**.
 - Identidade visual própria, com tema claro, escuro ou o do sistema, escolhido na barra superior.
 - Uma única cópia da aplicação por usuário. Fechá-la nunca interrompe uma máquina virtual.
 
@@ -101,6 +104,9 @@ novamente. O log fica apenas no computador, em `$XDG_STATE_HOME/lima-desktop/` o
 - Os modelos de FreeBSD e Windows são oferecidos, mas não são validados neste projeto.
 - A abertura automática de **Shell** no Linux depende de `xdg-terminal-exec` com terminal
   configurado, GNOME Terminal ou Konsole. Sem um deles, copie o comando em **CLI**.
+- O **Console** serial está disponível apenas para instâncias QEMU no Linux enquanto o socket
+  `serial.sock` existir; fazer login na VM pelo console exige senha configurada previamente ou
+  modo de recuperação.
 - O sistema operacional detalhado aparece somente enquanto a instância está em execução.
 - Encerrar o processo por um sinal, como `Ctrl+C` no terminal, não pede confirmação. As operações
   em andamento continuam no Lima.

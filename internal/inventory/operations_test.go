@@ -158,6 +158,119 @@ func TestTrackerShell(t *testing.T) {
 	}
 }
 
+func TestConsoleAvailability(t *testing.T) {
+	cases := map[string]struct {
+		instance lima.Instance
+		active   lima.Action
+		allowed  bool
+		reason   string
+	}{
+		"running qemu with socket": {
+			lima.Instance{Name: "dev", State: lima.StateRunning, VMType: "qemu", SerialConsole: true},
+			"", true, "",
+		},
+		"starting qemu with socket": {
+			lima.Instance{Name: "dev", State: lima.StateStopped, VMType: "qemu", SerialConsole: true},
+			lima.ActionStart, true, "",
+		},
+		"stopped qemu": {
+			lima.Instance{Name: "dev", State: lima.StateStopped, VMType: "qemu"},
+			"", false, "Not available while the instance is Stopped",
+		},
+		"non qemu driver": {
+			lima.Instance{Name: "dev", State: lima.StateRunning, VMType: "vz", SerialConsole: true},
+			"", false, "Serial console is only available for QEMU instances",
+		},
+		"missing socket": {
+			lima.Instance{Name: "dev", State: lima.StateRunning, VMType: "qemu", SerialConsole: false},
+			"", false, "Serial console is not available for this instance",
+		},
+		"blocked by stop": {
+			lima.Instance{Name: "dev", State: lima.StateRunning, VMType: "qemu", SerialConsole: true},
+			lima.ActionStop, false, "Another operation is in progress for this instance",
+		},
+	}
+	for name, tc := range cases {
+		t.Run(name, func(t *testing.T) {
+			got := CheckAction(readyEnv(), tc.instance, tc.active, lima.ActionConsole)
+			if got.Allowed != tc.allowed || got.Reason != tc.reason {
+				t.Errorf("CheckAction() = %+v, want allowed=%t reason=%q", got, tc.allowed, tc.reason)
+			}
+		})
+	}
+}
+
+func TestTrackerConsole(t *testing.T) {
+	t.Run("running with socket succeeds", func(t *testing.T) {
+		h, fake := newHarness(), newFakeLima(lima.StateRunning)
+		fake.instances[0].VMType = "qemu"
+		fake.instances[0].SerialConsole = true
+
+		op := h.perform(t, h.request(fake, lima.ActionConsole))
+		if !slices.Equal(fake.ran, []string{"Console dev"}) || op.State != StateSucceeded ||
+			op.Result == nil || op.Result.Message != TerminalLaunched ||
+			!slices.Equal(h.states, []State{StateRunning, StateSucceeded}) {
+			t.Errorf("console = %+v, ran=%v, states=%v", op, fake.ran, h.states)
+		}
+	})
+
+	t.Run("missing socket discards", func(t *testing.T) {
+		h, fake := newHarness(), newFakeLima(lima.StateRunning)
+		fake.instances[0].VMType = "qemu"
+		fake.instances[0].SerialConsole = false
+
+		op := h.perform(t, h.request(fake, lima.ActionConsole))
+		if op.State != StateDiscarded || len(fake.ran) != 0 {
+			t.Errorf("discarded console = %+v, ran=%v", op, fake.ran)
+		}
+	})
+
+	t.Run("allowed during active Start without interrupting it", func(t *testing.T) {
+		h, fake := newHarness(), newFakeLima(lima.StateStopped)
+		fake.instances[0].VMType = "qemu"
+		fake.instances[0].SerialConsole = true
+
+		started := make(chan struct{})
+		release := make(chan struct{})
+		startReq := Request{
+			Env: readyEnv(), Action: lima.ActionStart, Name: "dev", List: fake.list,
+			Run: func(context.Context, lima.Action, string, lima.ProgressFunc) (lima.Diagnostic, error) {
+				close(started)
+				<-release
+				fake.mu.Lock()
+				fake.instances[0].State = lima.StateRunning
+				fake.mu.Unlock()
+				return lima.Diagnostic{}, nil
+			},
+		}
+		execStart, err := h.tracker.Start(startReq)
+		if err != nil {
+			t.Fatalf("Start() = %v", err)
+		}
+		done := make(chan struct{})
+		go func() {
+			execStart(context.Background())
+			close(done)
+		}()
+		<-started
+
+		execConsole, err := h.tracker.Start(h.request(fake, lima.ActionConsole))
+		if err != nil {
+			t.Fatalf("Start(Console) during Start = %v", err)
+		}
+		execConsole(context.Background())
+		close(release)
+		<-done
+
+		if !slices.Equal(fake.ran, []string{"Console dev"}) {
+			t.Errorf("ran = %v", fake.ran)
+		}
+		if h.tracker.ActiveAction("dev") != "" {
+			t.Errorf("still active: %q", h.tracker.ActiveAction("dev"))
+		}
+	})
+}
+
 func TestTrackerWaitsForTheObservedState(t *testing.T) {
 	h, fake := newHarness(), newFakeLima(lima.StateStopped)
 	fake.effect = func(*lima.Instance, lima.Action) {}

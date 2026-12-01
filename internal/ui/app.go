@@ -33,6 +33,8 @@ type Services struct {
 	NewEditor func(environment.Environment) EditFunc
 	// OpenShell hands an interactive session to the host terminal.
 	OpenShell func(context.Context, environment.Environment, string) error
+	// OpenConsole hands a QEMU serial console session to the host terminal.
+	OpenConsole func(context.Context, environment.Environment, lima.Instance) error
 	// HostResources measures the computer; it may block.
 	HostResources func(environment.Environment) inventory.HostResources
 	// Home is the home folder of the user, or "" if unknown.

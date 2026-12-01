@@ -45,7 +45,7 @@ func TestUnavailableReasonsAreGrouped(t *testing.T) {
 	assertShows(t, window, "Start, Delete and Edit: Not available while the instance is Running")
 
 	selectInstance(t, window, "db")
-	assertShows(t, window, "Stop, Restart and Shell: Not available while the instance is Stopped")
+	assertShows(t, window, "Stop, Restart, Shell and Console: Not available while the instance is Stopped")
 }
 
 func TestReasonSharedByEveryAction(t *testing.T) {

@@ -27,7 +27,7 @@ func TestShellButtonAndLaunch(t *testing.T) {
 	if !shell.Disabled() {
 		t.Fatal("Shell enabled for Stopped instance")
 	}
-	assertShows(t, window, "Stop, Restart and Shell: Not available while the instance is Stopped")
+	assertShows(t, window, "Stop, Restart, Shell and Console: Not available while the instance is Stopped")
 	test.Tap(window.actions.commands)
 	const command = "limactl shell --start=false -- db"
 	assertShows(t, window, command)
@@ -97,7 +97,7 @@ func TestShellButtonsFitWindowSizes(t *testing.T) {
 		window.window.Resize(size)
 		driver := fyne.CurrentApp().Driver()
 		previousRight := float32(0)
-		for _, button := range []fyne.CanvasObject{shell, window.actions.edit, window.actions.commands} {
+		for _, button := range []fyne.CanvasObject{shell, window.actions.button(lima.ActionConsole), window.actions.commands} {
 			position := driver.AbsolutePositionForObject(button)
 			if position.X < previousRight || position.X+button.Size().Width > size.Width {
 				t.Errorf("%v: button position %v, width %v", size, position, button.Size().Width)

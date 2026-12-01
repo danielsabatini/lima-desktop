@@ -8,3 +8,7 @@
 - **Activity** mostra o pedido de abrir o terminal e informa falhas detectadas no lançamento.
   O resultado **Terminal launched** refere-se ao lançamento local. A conexão e seus erros
   são apresentados pelo terminal.
+
+> A [funcionalidade 008](../../008-instance-console/contracts/ui.md) move "Edit" para a barra
+> superior e organiza "Shell", "Console" e "CLI" em uma linha própria com largura igual abaixo de
+> "Directory".

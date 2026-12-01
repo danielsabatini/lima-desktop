@@ -45,11 +45,12 @@ func Check(env environment.Environment, instance lima.Instance, active bool, act
 
 // CheckAction is the single rule of action availability (FR-025). activeAction
 // is the action currently in progress on the instance, or "" if none. Stopping
-// is allowed while an instance is starting (005, FR-008).
+// and opening the serial console are allowed while an instance is starting.
 func CheckAction(
 	env environment.Environment, instance lima.Instance, activeAction, action lima.Action,
 ) Availability {
-	blockedByActive := activeAction != "" && (activeAction != lima.ActionStart || action != lima.ActionStop)
+	allowedDuringStart := action == lima.ActionStop || action == lima.ActionConsole
+	blockedByActive := activeAction != "" && (activeAction != lima.ActionStart || !allowedDuringStart)
 	reason := ""
 	switch {
 	case env.Readiness != environment.Ready:
@@ -60,6 +61,8 @@ func CheckAction(
 		reason = "The instance name is not valid"
 	case instance.RequiresNewerLima(env.LimaVersion):
 		reason = "Requires Lima " + instance.MinimumLimaVersion + " or later"
+	case action == lima.ActionConsole:
+		reason = consoleReason(instance, activeAction)
 	case action == lima.ActionDelete && instance.Protected:
 		reason = "Instance is protected against deletion. Use Unprotect first"
 	case action == lima.ActionProtect && instance.Protected:
@@ -70,4 +73,17 @@ func CheckAction(
 		reason = "Not available while the instance is " + string(instance.State)
 	}
 	return Availability{Allowed: reason == "", Reason: reason}
+}
+
+func consoleReason(instance lima.Instance, activeAction lima.Action) string {
+	switch {
+	case instance.VMType != "qemu":
+		return "Serial console is only available for QEMU instances"
+	case instance.State != lima.StateRunning && activeAction != lima.ActionStart:
+		return "Not available while the instance is " + string(instance.State)
+	case !instance.SerialConsole:
+		return "Serial console is not available for this instance"
+	default:
+		return ""
+	}
 }
