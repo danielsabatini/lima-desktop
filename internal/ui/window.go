@@ -150,7 +150,7 @@ func newWindow(app fyne.App, services Services, dispatch dispatcher) *Window {
 		w.showOperationDetails(operation, opener)
 	})
 	w.details = newDetailsView(w.actions.content, w.actions.button(lima.ActionShell),
-		w.actions.edit, w.actions.commands, w.actions.reasons)
+		w.actions.button(lima.ActionConsole), w.actions.commands, w.actions.reasons)
 	w.listing = newInstanceList(w.showSelection, w.rowState, w.request)
 	w.failure = newProblemView("", w.refresh)
 	w.banner = newProblemView("Outdated", w.refresh)
@@ -557,6 +557,8 @@ func (w *Window) request(action lima.Action, name string, opener fyne.Focusable)
 		perform()
 	case lima.ActionShell:
 		w.openShell(name)
+	case lima.ActionConsole:
+		w.openConsole(name)
 	case lima.ActionDelete:
 		confirmDelete(w.window, name, opener, perform)
 	default:
@@ -574,6 +576,31 @@ func (w *Window) openShell(name string) {
 		Env: env, Action: lima.ActionShell, Name: name, List: w.list,
 		Run: func(ctx context.Context, _ lima.Action, target string, _ lima.ProgressFunc) (lima.Diagnostic, error) {
 			err := open(ctx, env, target)
+			if err != nil {
+				err = &lima.Error{
+					Cause: err.Error(), Err: err, Retryable: true,
+					SuggestedAction: "Copy the command from CLI and run it in your terminal",
+				}
+			}
+			return lima.Diagnostic{}, err
+		},
+	})
+}
+
+func (w *Window) openConsole(name string) {
+	open, env := w.services.OpenConsole, w.env
+	if w.list == nil || open == nil {
+		return
+	}
+	var current lima.Instance
+	w.launch(inventory.Request{
+		Env: env, Action: lima.ActionConsole, Name: name, List: w.list,
+		Recheck: func(instance lima.Instance) error {
+			current = instance
+			return nil
+		},
+		Run: func(ctx context.Context, _ lima.Action, _ string, _ lima.ProgressFunc) (lima.Diagnostic, error) {
+			err := open(ctx, env, current)
 			if err != nil {
 				err = &lima.Error{
 					Cause: err.Error(), Err: err, Retryable: true,
@@ -603,7 +630,8 @@ func (w *Window) launch(request inventory.Request) {
 	}
 	w.logger.Info("operation requested", "action", string(request.Action), "instance", name)
 	// The operation may change the system that runs in the instance.
-	if request.Action != lima.ActionProtect && request.Action != lima.ActionUnprotect && request.Action != lima.ActionShell {
+	if request.Action != lima.ActionProtect && request.Action != lima.ActionUnprotect &&
+		request.Action != lima.ActionShell && request.Action != lima.ActionConsole {
 		w.guests.Forget(name)
 	}
 	w.render()

@@ -98,7 +98,8 @@ func (o Operation) Elapsed(now time.Time) time.Duration {
 // SlowThreshold is the duration expected for the action.
 func (o Operation) SlowThreshold() time.Duration {
 	switch o.Action {
-	case lima.ActionStop, lima.ActionDelete, lima.ActionProtect, lima.ActionUnprotect, lima.ActionEdit, lima.ActionShell:
+	case lima.ActionStop, lima.ActionDelete, lima.ActionProtect, lima.ActionUnprotect,
+		lima.ActionEdit, lima.ActionShell, lima.ActionConsole:
 		return slowStopThreshold
 	case lima.ActionCreate:
 		return slowCreateThreshold
@@ -267,8 +268,8 @@ func (t *Tracker) execute(ctx context.Context, id uint64, request Request) {
 		return
 	}
 
-	if request.Action == lima.ActionShell {
-		// A new listing does not confirm an SSH connection.
+	if request.Action == lima.ActionShell || request.Action == lima.ActionConsole {
+		// A new listing does not confirm a terminal connection.
 		t.finish(id, StateSucceeded, OperationResult{
 			Outcome: OutcomeSucceeded, Context: what, Message: TerminalLaunched, Diagnostic: diagnostic,
 		})
@@ -479,7 +480,8 @@ func (t *Tracker) canStart(request Request) bool {
 	if len(active) == 0 {
 		return true
 	}
-	return len(active) == 1 && active[0].Action == lima.ActionStart && request.Action == lima.ActionStop
+	return len(active) == 1 && active[0].Action == lima.ActionStart &&
+		(request.Action == lima.ActionStop || request.Action == lima.ActionConsole)
 }
 
 func (t *Tracker) interruptStarts(name string) {

@@ -30,12 +30,15 @@ var panelActions = append(append([]lima.Action{}, lifecycleActions...), lima.Act
 // commandActions are those whose command can be copied.
 var commandActions = append(append(append([]lima.Action{}, panelActions...), protectionActions...), lima.ActionShell)
 
-// availabilityActions includes Edit, whose button sits in the details frame
-// next to CLI commands.
-var availabilityActions = append(append([]lima.Action{}, commandActions...), lima.ActionEdit)
+// availabilityActions includes Edit and Console, whose buttons sit in the
+// details frame alongside Shell and CLI.
+var availabilityActions = append(append([]lima.Action{}, commandActions...), lima.ActionEdit, lima.ActionConsole)
 
 // The prompt symbol distinguishes the interactive terminal from the CLI reference.
 const shellGlyph = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path fill="#000" d="M4 4h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zm0 2v12h16V6zm2 3 1.4-1.4 4.4 4.4-4.4 4.4L6 15l3-3zm7 5h5v2h-5z"/></svg>`
+
+// consoleGlyph depicts a serial/console screen distinct from Shell and CLI.
+const consoleGlyph = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path fill="#000" d="M3 5h18a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1zm1 2v10h16V7H4zm2 2h4v2H6V9zm0 4h12v2H6v-2zm6-4h6v2h-6V9z"/></svg>`
 
 // actionHandler receives the action chosen by the user, the instance and the
 // control that was used.
@@ -50,8 +53,9 @@ type actionsPanel struct {
 	content  *fyne.Container
 	row      *fyne.Container
 	// edit opens the edit dialog; commands shows the equivalent CLI commands.
-	edit     *widget.Button
-	commands *widget.Button
+	edit           *widget.Button
+	commands       *widget.Button
+	restartSurface *restartSurface
 }
 
 func newActionsPanel(
@@ -63,32 +67,43 @@ func newActionsPanel(
 	row := container.NewHBox()
 	panel.row = row
 	add := func(action lima.Action) *widget.Button {
-		button := widget.NewButtonWithIcon(string(action), actionIcon(action), nil)
+		button := widget.NewButtonWithIcon("", actionIcon(action), nil)
 		button.OnTapped = func() { onAction(action, panel.instance, button) }
 		panel.buttons[action] = button
+		if action == lima.ActionRestart {
+			button.Importance = widget.LowImportance
+			panel.restartSurface = newRestartSurface(button)
+			row.Add(panel.restartSurface)
+			return button
+		}
 		row.Add(button)
 		return button
 	}
-	for _, action := range lifecycleActions {
-		add(action)
-	}
-	// The protection and the deletion stay away from the other actions, to avoid
-	// removing by accident.
+	add(lima.ActionStart).Importance = widget.SuccessImportance
+	add(lima.ActionStop).Importance = widget.WarningImportance
+	add(lima.ActionRestart)
+	// The protection, edit and deletion stay away from the lifecycle actions,
+	// to avoid removing by accident.
 	row.Add(layout.NewSpacer())
 	for _, action := range protectionActions {
 		add(action)
 	}
-	add(lima.ActionDelete).Importance = widget.DangerImportance
-	panel.edit = widget.NewButtonWithIcon(editLabel, theme.DocumentCreateIcon(), nil)
+	panel.edit = widget.NewButtonWithIcon("", theme.DocumentCreateIcon(), nil)
 	panel.edit.OnTapped = func() { onEdit(panel.instance, panel.edit) }
 	panel.buttons[lima.ActionEdit] = panel.edit
+	row.Add(panel.edit)
+	add(lima.ActionDelete).Importance = widget.DangerImportance
+
 	shell := widget.NewButtonWithIcon(string(lima.ActionShell),
 		theme.NewThemedResource(fyne.NewStaticResource("terminal.svg", []byte(shellGlyph))), nil)
 	shell.OnTapped = func() { onAction(lima.ActionShell, panel.instance, shell) }
 	panel.buttons[lima.ActionShell] = shell
+	consoleBtn := widget.NewButtonWithIcon(string(lima.ActionConsole),
+		theme.NewThemedResource(fyne.NewStaticResource("console.svg", []byte(consoleGlyph))), nil)
+	consoleBtn.OnTapped = func() { onAction(lima.ActionConsole, panel.instance, consoleBtn) }
+	panel.buttons[lima.ActionConsole] = consoleBtn
 	panel.commands = widget.NewButtonWithIcon(commandsLabel, theme.ComputerIcon(), nil)
 	panel.commands.OnTapped = func() { onCommands(panel.instance, panel.commands) }
-	row.Layout = newActionsRow(panel.buttons)
 	panel.content = container.NewVBox(row)
 	panel.content.Hide()
 	return panel
@@ -147,6 +162,7 @@ func (p *actionsPanel) show(instance *lima.Instance, check func(lima.Action) inv
 		}
 		lines = append(lines, names+": "+reason)
 	}
+	p.restartSurface.Refresh()
 	p.row.Refresh()
 	p.reasons.SetText(strings.Join(lines, "\n"))
 	setVisible(p.reasons, len(lines) > 0)
@@ -181,6 +197,15 @@ func (w *Window) showCommands(name string, opener fyne.Focusable) {
 		if command, ok := lima.CLICommand(action, name); ok {
 			content.Add(sectionTitle(string(action)))
 			content.Add(commandRow(command))
+		}
+	}
+	for _, instance := range w.store.Snapshot().Instances {
+		if instance.Name == name {
+			if command, ok := lima.ConsoleCommand(instance); ok {
+				content.Add(sectionTitle(string(lima.ActionConsole)))
+				content.Add(commandRow(command))
+			}
+			break
 		}
 	}
 	area := dialog.NewCustom(commandsDialogTitle+" for "+name, "Close", container.NewVScroll(content), w.window)

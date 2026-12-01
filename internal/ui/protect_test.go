@@ -17,11 +17,16 @@ func TestOnlyTheApplicableProtectionIsOffered(t *testing.T) {
 	window := openWindow(t, fake)
 
 	selectInstance(t, window, "db")
-	assertShows(t, window, "Protect", "Not protected")
-	assertHides(t, window, "Unprotect")
+	if !window.actions.button(lima.ActionProtect).Visible() || window.actions.button(lima.ActionUnprotect).Visible() {
+		t.Error("expected only Protect button visible for unprotected instance")
+	}
+	assertShows(t, window, "Not protected")
 
 	selectInstance(t, window, "web")
-	assertShows(t, window, "Unprotect", "Protected", "Instance is protected against deletion")
+	if window.actions.button(lima.ActionProtect).Visible() || !window.actions.button(lima.ActionUnprotect).Visible() {
+		t.Error("expected only Unprotect button visible for protected instance")
+	}
+	assertShows(t, window, "Protected", "Instance is protected against deletion")
 }
 
 func TestProtectRunsAtOnce(t *testing.T) {
@@ -34,7 +39,10 @@ func TestProtectRunsAtOnce(t *testing.T) {
 	if dialogIsOpen(window) || !slices.Equal(fake.ran, []string{"Protect db"}) {
 		t.Fatalf("actions = %v", fake.ran)
 	}
-	assertShows(t, window, "Unprotect", "db Protected", "Instance is protected against deletion")
+	if !window.actions.button(lima.ActionUnprotect).Visible() {
+		t.Error("Unprotect button is not visible after protecting")
+	}
+	assertShows(t, window, "db Protected", "Instance is protected against deletion")
 	if !window.actions.button(lima.ActionDelete).Disabled() {
 		t.Error("a protected instance can be deleted")
 	}
@@ -146,8 +154,8 @@ func TestStartFollowsAFailedProtection(t *testing.T) {
 	}
 }
 
-// Where the actions do not fit, the protection shows only its padlock (FR-025).
-func TestProtectionShrinksToItsIcon(t *testing.T) {
+// The top action bar uses icon-only buttons at every supported window size.
+func TestTopActionBarUsesIconsAndFits(t *testing.T) {
 	for _, protected := range []bool{false, true} {
 		fake := runningAndStopped()
 		fake.instances[0].Protected = protected
@@ -159,22 +167,19 @@ func TestProtectionShrinksToItsIcon(t *testing.T) {
 		}
 		button := window.actions.button(action)
 
-		for _, step := range []struct {
-			width float32
-			text  string
-		}{{windowWidth, string(action)}, {minimumWidth, ""}, {windowWidth, string(action)}} {
-			window.window.Resize(fyne.NewSize(step.width, minimumHeight))
+		for _, width := range []float32{windowWidth, minimumWidth} {
+			window.window.Resize(fyne.NewSize(width, minimumHeight))
 
-			if button.Text != step.text || button.Icon == nil {
-				t.Errorf("width %v: text = %q, want %q", step.width, button.Text, step.text)
+			if button.Text != "" || button.Icon == nil {
+				t.Errorf("width %v: text = %q, icon = %v", width, button.Text, button.Icon)
 			}
-			if needed := window.window.Content().MinSize().Width; needed > step.width {
-				t.Errorf("width %v: the content needs %v", step.width, needed)
+			if needed := window.window.Content().MinSize().Width; needed > width {
+				t.Errorf("width %v: the content needs %v", width, needed)
 			}
 			end := fyne.CurrentApp().Driver().AbsolutePositionForObject(window.actions.button(lima.ActionDelete)).X +
 				window.actions.button(lima.ActionDelete).Size().Width
-			if end > step.width {
-				t.Errorf("width %v: Delete ends at %v", step.width, end)
+			if end > width {
+				t.Errorf("width %v: Delete ends at %v", width, end)
 			}
 		}
 		window.Close()

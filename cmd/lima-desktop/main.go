@@ -3,11 +3,13 @@
 package main
 
 import (
+	"bufio"
 	"context"
 	"errors"
 	"fmt"
 	"log/slog"
 	"os"
+	"path/filepath"
 	"runtime"
 	"sync"
 
@@ -27,6 +29,10 @@ const appID = "lima-desktop"
 
 // main only builds the parts of the application and connects them.
 func main() {
+	if len(os.Args) == 4 && os.Args[1] == lima.SerialConsoleFlag {
+		os.Exit(runSerialConsole(os.Args[2], os.Args[3]))
+	}
+
 	// Without a home directory the redaction of home paths is skipped and the
 	// log directory may be unavailable; both are reported below.
 	home, homeErr := os.UserHomeDir()
@@ -103,6 +109,22 @@ func main() {
 			}
 			return nil
 		},
+		OpenConsole: func(ctx context.Context, env environment.Environment, instance lima.Instance) error {
+			executable, err := os.Executable()
+			if err != nil {
+				return errors.New(client(env).Redactor.Redact(err.Error()))
+			}
+			args, err := (lima.ConsoleRequest{
+				Name: instance.Name, Dir: instance.Dir, Executable: executable,
+			}).Args()
+			if err != nil {
+				return err
+			}
+			if err := platform.OpenTerminal(ctx, args); err != nil {
+				return errors.New(client(env).Redactor.Redact(err.Error()))
+			}
+			return nil
+		},
 		HostResources: hostResources,
 		Home:          home,
 
@@ -116,6 +138,32 @@ func main() {
 	stopServing()
 	window.Close()
 	log.Logger.Info("application closed")
+}
+
+// runSerialConsole connects the current terminal to a QEMU serial.sock and
+// returns the process exit code. It runs without opening the GUI or logs.
+func runSerialConsole(name, dir string) int {
+	home, _ := os.UserHomeDir()
+	redactor := lima.NewRedactor(home, os.Getenv("LIMA_HOME"))
+	if err := lima.ValidateName(name); err != nil || !filepath.IsAbs(dir) || filepath.Base(dir) != name {
+		fmt.Fprintln(os.Stderr, "lima-desktop: invalid serial console target")
+		waitForClose()
+		return 1
+	}
+	if err := platform.RunSerialConsole(context.Background(), name, dir, os.Stdin, os.Stdout); err != nil {
+		fmt.Fprintln(os.Stderr, "lima-desktop:", redactor.Redact(err.Error()))
+		waitForClose()
+		return 1
+	}
+	return 0
+}
+
+func waitForClose() {
+	if !platform.IsTerminal(os.Stdin) {
+		return
+	}
+	fmt.Fprint(os.Stderr, "Press Enter to close...")
+	_, _ = bufio.NewReader(os.Stdin).ReadString('\n')
 }
 
 // hostResources measures the computer, which limits a new instance.

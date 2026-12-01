@@ -8,6 +8,13 @@ import (
 	"fyne.io/fyne/v2/theme"
 )
 
+const (
+	// colorRestart and colorForegroundOnRestart distinguish Restart (yellow)
+	// from Stop (amber) in the top action bar.
+	colorRestart             fyne.ThemeColorName = "restart"
+	colorForegroundOnRestart fyne.ThemeColorName = "foregroundOnRestart"
+)
+
 // brandTheme gives the application its own colors, in the light and dark
 // variants chosen by the system. Fonts, icons, sizes and the remaining colors
 // are those of the default theme.
@@ -80,6 +87,10 @@ func brandColor(name fyne.ThemeColorName) (light, dark uint32, found bool) {
 		return 0xffffffff, 0x06211dff, true
 	case theme.ColorNameForegroundOnWarning:
 		return 0xffffffff, 0x261700ff, true
+	case colorRestart:
+		return 0xe8c547ff, 0xf2dd6eff, true
+	case colorForegroundOnRestart:
+		return 0x1a2016ff, 0x1a2016ff, true
 	// Translucent: the toolkit draws it over the color of the focused control.
 	case theme.ColorNameFocus:
 		return 0x67850dd9, 0x378a0ecc, true

@@ -6,6 +6,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+
+	"lima-desktop/internal/platform"
 )
 
 // maxListBytes limits the output of "limactl list".
@@ -47,6 +49,8 @@ type Instance struct {
 	// instance without any from one whose configuration was not reported.
 	Mounts      []Mount
 	MountsKnown bool
+	// SerialConsole reports that a usable QEMU serial.sock is present.
+	SerialConsole bool
 	// Message and Errors are already redacted.
 	Message string
 	Errors  []string
@@ -134,6 +138,9 @@ func (c Client) parseInstance(line []byte) (Instance, error) {
 	}
 	// A configuration always names the system; without it nothing is known.
 	instance.MountsKnown = entry.Config.OS != ""
+	if instance.VMType == "qemu" && instance.Dir != "" {
+		instance.SerialConsole = platform.HasSerialSocket(instance.Dir)
+	}
 	for _, mount := range entry.Config.Mounts {
 		instance.Mounts = append(instance.Mounts,
 			Mount{Location: c.Redactor.Redact(mount.Location), Writable: mount.Writable})
