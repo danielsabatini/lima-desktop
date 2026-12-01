@@ -36,6 +36,10 @@ O formato segue [Keep a Changelog 1.1](https://keepachangelog.com/en/1.1.0/), e 
 - Botão **CLI commands** renomeado para **CLI**, com a mesma largura de **Edit**.
 - Ação **Shell** abre o terminal externo em uma instância em execução e oferece o comando em
   **CLI**; a **Activity** indica se o pedido de abertura foi entregue ao lançador.
+- Detalhes de acesso da instância: exibe **Guest user** e **SSH access** (chave gerenciada pelo
+  Lima e endereço/porta quando em execução), acrescenta o comando `ssh -F` copiável em **CLI** e
+  informa em **Instance information** que o login pelo **Console** exige senha definida via
+  **Shell**.
 - Removida a faixa superior redundante `"Instance <name> was deleted"` após exclusão feita pela
   aplicação (o resultado permanece registrado na **Activity**).
 - Ação **Console** abre o console serial (`serial.sock`) de instâncias QEMU em terminal externo

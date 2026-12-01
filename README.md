@@ -15,7 +15,8 @@ instâncias estão implementados.
 - Lista das instâncias, atualizada automaticamente, inclusive com as mudanças feitas pela CLI do
   Lima.
 - Detalhes de cada instância: estado, sistema operacional, recursos alocados, arquitetura, driver,
-  diretório, proteção contra exclusão e problemas reportados pelo Lima.
+  usuário do convidado, acesso SSH gerenciado pelo Lima, diretório, proteção contra exclusão e
+  problemas reportados pelo Lima.
 - Criar instâncias pelo botão **New instance**, a partir dos modelos do Lima que o computador pode
   executar, com nome, CPUs, memória e disco. Por padrão a instância não acessa pastas do
   computador; a pasta pessoal pode ser compartilhada somente para leitura. O local da instância e o
