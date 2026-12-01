@@ -4,6 +4,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/test"
@@ -293,10 +294,20 @@ func TestEditDialogRenameFlowAndSelection(t *testing.T) {
 	openActivity(window)
 	assertShows(t, window, "Rename", "Renaming…")
 
+	watchers, oldWatch, oldEmit := fake.watchers, fake.watchCtx, fake.emit
 	(*fake.heldOperations)[0]()
 
 	assertShows(t, window, "Renamed", "db Renamed")
 	assertHides(t, window, "no longer exists")
+	// The watch is started again, so that it follows the renamed directories,
+	// and the replaced one can no longer change the phases.
+	if fake.watchers != watchers+1 || oldWatch == nil || oldWatch.Err() == nil {
+		t.Fatalf("watch not restarted: %d → %d, old cancelled = %v", watchers, fake.watchers, oldWatch)
+	}
+	oldEmit(lima.Event{Instance: "db-staging", Time: time.Now(), Exiting: true})
+	if _, ok := window.phases.Get("db-staging"); ok {
+		t.Error("the replaced watch still changes the phases")
+	}
 	if window.listing.selected != "db-staging" {
 		t.Errorf("selected = %q, want db-staging", window.listing.selected)
 	}

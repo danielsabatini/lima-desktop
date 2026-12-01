@@ -103,6 +103,48 @@ func TestDegradedAndBrokenDoNotInventSuccess(t *testing.T) {
 	}
 }
 
+// TestStalePhaseIsNotRecognized reproduces an instance renamed away while
+// stopping: "limactl watch" kept the Exiting phase of the old instance under
+// the name, and the instance that took the name was then started by the
+// application. The old phase must not become a stop that never ends.
+func TestStalePhaseIsNotRecognized(t *testing.T) {
+	h, fake := newHarness(), newFakeLima(lima.StateStopped)
+	phases := NewPhases()
+	phases.Apply(lima.Event{Instance: "dev", Time: h.clock.Now().Add(-10 * time.Minute), Exiting: true})
+
+	if operation := h.perform(t, h.request(fake, lima.ActionStart)); operation.State != StateSucceeded {
+		t.Fatalf("start = %+v", operation)
+	}
+	h.tracker.Reconcile(phases, fake.instances, true)
+	h.tracker.Reconcile(phases, fake.instances, true)
+	if got := h.tracker.History(); len(got) != 1 || got[0].Recognized {
+		t.Fatalf("stale phase recognized: %+v", got)
+	}
+
+	// A stop that begins outside the application afterwards is still recognized.
+	h.clock.advance(time.Minute)
+	phases.Apply(lima.Event{Instance: "dev", Time: h.clock.Now(), Exiting: true})
+	h.tracker.Reconcile(phases, fake.instances, true)
+	h.tracker.Reconcile(phases, fake.instances, true)
+	if operation, _ := h.tracker.Operation("dev"); !operation.Recognized || operation.Action != lima.ActionStop {
+		t.Errorf("external stop = %+v", operation)
+	}
+}
+
+func TestSettleCoversBothNamesOfRenameOnly(t *testing.T) {
+	tracker := NewTracker(nil, nil, nil, nil)
+	at := time.Date(2026, 1, 1, 12, 0, 0, 0, time.UTC)
+	tracker.settle(Operation{Action: lima.ActionRename, InstanceName: "old", TargetName: "new", FinishedAt: at})
+	tracker.settle(Operation{Action: lima.ActionShell, InstanceName: "shell", FinishedAt: at})
+	before := Phase{StartedAt: at.Add(-time.Second)}
+	if !tracker.stalePhase("old", before) || !tracker.stalePhase("new", before) {
+		t.Error("rename did not settle both names")
+	}
+	if tracker.stalePhase("shell", before) || tracker.stalePhase("new", Phase{StartedAt: at.Add(time.Second)}) {
+		t.Error("shell settled, or a later phase was taken as stale")
+	}
+}
+
 func TestOwnOperationsAreNotRecognizedTwice(t *testing.T) {
 	h, fake := newHarness(), newFakeLima(lima.StateStopped)
 	phases := NewPhases()

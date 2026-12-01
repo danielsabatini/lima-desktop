@@ -154,9 +154,14 @@ type Tracker struct {
 	wait     func(ctx context.Context, delay time.Duration) bool
 	onChange func(Operation)
 
-	// mu protects operations, history and lastID.
+	// mu protects operations, settled, candidates, history and lastID.
 	mu         sync.Mutex
 	operations map[uint64]Operation
+	// settled holds, by instance name, when the last operation of the
+	// application that starts, stops, creates, deletes or renames it ended.
+	// It outlives Forget, so that a phase older than it is never taken for an
+	// operation done outside the application.
+	settled map[string]time.Time
 	// candidates holds external operations seen once and waiting to be
 	// confirmed on the next observation.
 	candidates map[string]candidate
@@ -495,7 +500,34 @@ func (t *Tracker) finish(id uint64, state State, result OperationResult) {
 		operation.FinishedAt = t.now()
 		operation.Steps = slices.Clone(operation.Steps)
 		finishStep(operation.Steps, operation.FinishedAt)
+		t.settle(*operation)
 	})
+}
+
+// settle records when an operation of the application that changes whether an
+// instance exists, its name or whether it runs ended. Call it with mu held.
+func (t *Tracker) settle(operation Operation) {
+	switch operation.Action {
+	case lima.ActionStart, lima.ActionStop, lima.ActionRestart,
+		lima.ActionCreate, lima.ActionDelete, lima.ActionRename:
+	default:
+		return
+	}
+	if t.settled == nil {
+		t.settled = map[string]time.Time{}
+	}
+	t.settled[operation.InstanceName] = operation.FinishedAt
+	if operation.TargetName != "" {
+		t.settled[operation.TargetName] = operation.FinishedAt
+	}
+}
+
+// stalePhase reports that a phase began before the application last settled
+// the instance, so it describes a previous life of the name, such as an
+// instance renamed away. Call it with mu held.
+func (t *Tracker) stalePhase(name string, phase Phase) bool {
+	settledAt, ok := t.settled[name]
+	return ok && phase.StartedAt.Before(settledAt)
 }
 
 func (t *Tracker) update(id uint64, change func(*Operation)) {

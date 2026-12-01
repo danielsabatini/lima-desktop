@@ -371,8 +371,15 @@ func (w *Window) startWatch(env environment.Environment) {
 	ctx, cancel := context.WithCancel(w.ctx)
 	w.watchCancel = cancel
 	phases := w.phases
+	// A replaced watch may still deliver an event after being cancelled; it
+	// must not mix into the phases of the next one.
+	apply := func(event lima.Event) {
+		if ctx.Err() == nil {
+			phases.Apply(event)
+		}
+	}
 	w.dispatch.background(func() {
-		if err := watch(ctx, phases.Apply); err != nil {
+		if err := watch(ctx, apply); err != nil {
 			w.logger.Warn("watch ended", "error", err)
 		}
 	})
@@ -628,7 +635,7 @@ func (w *Window) launch(request inventory.Request) {
 		w.logger.Warn("operation refused", "instance", name, "error", err)
 		return
 	}
-	w.logger.Info("operation requested", "action", string(request.Action), "instance", name)
+	w.logger.Info("operation requested", operationAttributes(request.Action, name, request.TargetName)...)
 	// The operation may change the system that runs in the instance.
 	if request.Action != lima.ActionProtect && request.Action != lima.ActionUnprotect &&
 		request.Action != lima.ActionShell && request.Action != lima.ActionConsole {
@@ -640,11 +647,22 @@ func (w *Window) launch(request inventory.Request) {
 	w.dispatch.detached(func() { execute(ctx) })
 }
 
+// operationAttributes names an operation in the log, including the new name of
+// a rename.
+func operationAttributes(action lima.Action, name, target string) []any {
+	attributes := []any{"action", string(action), "instance", name}
+	if target != "" {
+		attributes = append(attributes, "target", target)
+	}
+	return attributes
+}
+
 // operationChanged is called by the tracker away from the interface goroutine.
 func (w *Window) operationChanged(operation inventory.Operation) {
 	if result := operation.Result; result != nil {
-		w.logger.Info("operation finished", "action", string(operation.Action),
-			"instance", operation.InstanceName, "state", string(operation.State), "result", result.Message)
+		attributes := operationAttributes(operation.Action, operation.InstanceName, operation.TargetName)
+		w.logger.Info("operation finished",
+			append(attributes, "state", string(operation.State), "result", result.Message)...)
 	}
 	if w.ctx.Err() == nil {
 		w.dispatch.onUI(func() {
@@ -671,6 +689,12 @@ func (w *Window) showOperation(operation inventory.Operation) {
 	// Only after rendering, which needs to know who removed or renamed the instance.
 	if deleted || renamed {
 		w.tracker.Forget(operation.InstanceName)
+	}
+	// "limactl watch" stops following instances renamed while it runs, and its
+	// phases would describe the previous owners of the names: start it again,
+	// so that its history is read from the renamed directories.
+	if renamed {
+		w.startWatch(w.env)
 	}
 	w.continueCreation(operation)
 }

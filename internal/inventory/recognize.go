@@ -145,7 +145,7 @@ func (t *Tracker) detectExternal(phases *Phases, listed map[string]lima.Instance
 		}
 		phase, ok := phases.Get(name)
 		action, match := matchingExternal(instance, phase, ok)
-		if !match {
+		if !match || t.stalePhase(name, phase) {
 			delete(t.candidates, name)
 			continue
 		}
