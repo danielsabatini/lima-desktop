@@ -85,10 +85,11 @@ conferir o motivo em **Instance information** e verificar o comando equivalente 
 - **Mudança de estado antes de abrir**: se a instância parar ou o `serial.sock` deixar de existir
   entre a seleção e o clique em **Console**, a aplicação revalida antes de abrir o terminal e
   descarta a operação na **Activity** com o motivo.
-- **VM ainda iniciando (`Start` em andamento)**: se a VM travar no boot antes do SSH subir, o
-  **Console** fica disponível assim que o `serial.sock` existir (diferente do **Shell**, que
-  exige `Running` e nenhuma operação ativa). Operações como `Stop`, `Restart`, `Delete` e `Edit`
-  continuam bloqueando o **Console**.
+- **VM em transição (`Start`, `Restart` ou `Stop` em andamento)**: durante boot, reinício ou
+  desligamento (por exemplo, para ver o que trava o boot ou o shutdown), o **Console** fica
+  disponível assim que/enquanto o `serial.sock` existir (diferente do **Shell**, que exige
+  `Running` e nenhuma operação ativa). Operações como `Delete` e `Edit` continuam bloqueando o
+  **Console**.
 - **Conexão única do QEMU**: o socket serial do QEMU aceita apenas um cliente por vez; se o
   socket estiver ocupado ou a VM desligar durante o uso, o terminal mostra o motivo, restaura o
   estado do TTY e encerra sem travar o Lima Desktop.
@@ -111,9 +112,9 @@ conferir o motivo em **Instance information** e verificar o comando equivalente 
   1024 × 768).
 - **FR-002**: **Console** MUST ficar disponível somente quando o ambiente estiver pronto, o nome
   da instância for válido, a versão do Lima for compatível, o driver for `qemu`, não houver
-  operação ativa incompatível (permitindo `Start` em andamento), o estado for `Running` (ou
-  `Start` em andamento) e o socket `serial.sock` existir no diretório da instância; caso
-  contrário, o motivo MUST aparecer em **Instance information**.
+  operação ativa incompatível (permitindo `Start`, `Restart` ou `Stop` em andamento), o estado for
+  `Running` (ou `Start`/`Restart`/`Stop` em andamento) e o socket `serial.sock` existir no
+  diretório da instância; caso contrário, o motivo MUST aparecer em **Instance information**.
 - **FR-003**: Antes de abrir o terminal externo, a aplicação MUST revalidar a instância em uma
   nova listagem do Lima e confirmar a validade e presença do `serial.sock` no diretório da
   instância.

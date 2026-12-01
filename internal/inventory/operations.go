@@ -480,8 +480,7 @@ func (t *Tracker) canStart(request Request) bool {
 	if len(active) == 0 {
 		return true
 	}
-	return len(active) == 1 && active[0].Action == lima.ActionStart &&
-		(request.Action == lima.ActionStop || request.Action == lima.ActionConsole)
+	return len(active) == 1 && allowedAlongside(active[0].Action, request.Action)
 }
 
 func (t *Tracker) interruptStarts(name string) {

@@ -173,6 +173,14 @@ func TestConsoleAvailability(t *testing.T) {
 			lima.Instance{Name: "dev", State: lima.StateStopped, VMType: "qemu", SerialConsole: true},
 			lima.ActionStart, true, "",
 		},
+		"restarting qemu with socket": {
+			lima.Instance{Name: "dev", State: lima.StateStopped, VMType: "qemu", SerialConsole: true},
+			lima.ActionRestart, true, "",
+		},
+		"stopping qemu with socket": {
+			lima.Instance{Name: "dev", State: lima.StateRunning, VMType: "qemu", SerialConsole: true},
+			lima.ActionStop, true, "",
+		},
 		"stopped qemu": {
 			lima.Instance{Name: "dev", State: lima.StateStopped, VMType: "qemu"},
 			"", false, "Not available while the instance is Stopped",
@@ -185,9 +193,9 @@ func TestConsoleAvailability(t *testing.T) {
 			lima.Instance{Name: "dev", State: lima.StateRunning, VMType: "qemu", SerialConsole: false},
 			"", false, "Serial console is not available for this instance",
 		},
-		"blocked by stop": {
+		"blocked by edit": {
 			lima.Instance{Name: "dev", State: lima.StateRunning, VMType: "qemu", SerialConsole: true},
-			lima.ActionStop, false, "Another operation is in progress for this instance",
+			lima.ActionEdit, false, "Another operation is in progress for this instance",
 		},
 	}
 	for name, tc := range cases {
@@ -225,50 +233,66 @@ func TestTrackerConsole(t *testing.T) {
 		}
 	})
 
-	t.Run("allowed during active Start without interrupting it", func(t *testing.T) {
-		h, fake := newHarness(), newFakeLima(lima.StateStopped)
-		fake.instances[0].VMType = "qemu"
-		fake.instances[0].SerialConsole = true
-
-		started := make(chan struct{})
-		release := make(chan struct{})
-		startReq := Request{
-			Env: readyEnv(), Action: lima.ActionStart, Name: "dev", List: fake.list,
-			Run: func(context.Context, lima.Action, string, lima.ProgressFunc) (lima.Diagnostic, error) {
-				close(started)
-				<-release
-				fake.mu.Lock()
-				fake.instances[0].State = lima.StateRunning
-				fake.mu.Unlock()
-				return lima.Diagnostic{}, nil
-			},
-		}
-		execStart, err := h.tracker.Start(startReq)
-		if err != nil {
-			t.Fatalf("Start() = %v", err)
-		}
-		done := make(chan struct{})
-		go func() {
-			execStart(context.Background())
-			close(done)
-		}()
-		<-started
-
-		execConsole, err := h.tracker.Start(h.request(fake, lima.ActionConsole))
-		if err != nil {
-			t.Fatalf("Start(Console) during Start = %v", err)
-		}
-		execConsole(context.Background())
-		close(release)
-		<-done
-
-		if !slices.Equal(fake.ran, []string{"Console dev"}) {
-			t.Errorf("ran = %v", fake.ran)
-		}
-		if h.tracker.ActiveAction("dev") != "" {
-			t.Errorf("still active: %q", h.tracker.ActiveAction("dev"))
+	t.Run("allowed during active Start, Restart or Stop without interrupting", func(t *testing.T) {
+		for _, activeAction := range []lima.Action{lima.ActionStart, lima.ActionRestart, lima.ActionStop} {
+			t.Run(string(activeAction), func(t *testing.T) {
+				testConsoleDuringActive(t, activeAction)
+			})
 		}
 	})
+}
+
+func testConsoleDuringActive(t *testing.T, activeAction lima.Action) {
+	t.Helper()
+	initial, final := lima.StateStopped, lima.StateRunning
+	if activeAction == lima.ActionRestart {
+		initial = lima.StateRunning
+	}
+	if activeAction == lima.ActionStop {
+		initial, final = lima.StateRunning, lima.StateStopped
+	}
+	h, fake := newHarness(), newFakeLima(initial)
+	fake.instances[0].VMType = "qemu"
+	fake.instances[0].SerialConsole = true
+
+	started := make(chan struct{})
+	release := make(chan struct{})
+	activeReq := Request{
+		Env: readyEnv(), Action: activeAction, Name: "dev", List: fake.list,
+		Run: func(context.Context, lima.Action, string, lima.ProgressFunc) (lima.Diagnostic, error) {
+			close(started)
+			<-release
+			fake.mu.Lock()
+			fake.instances[0].State = final
+			fake.mu.Unlock()
+			return lima.Diagnostic{}, nil
+		},
+	}
+	execActive, err := h.tracker.Start(activeReq)
+	if err != nil {
+		t.Fatalf("Start(%s) = %v", activeAction, err)
+	}
+	done := make(chan struct{})
+	go func() {
+		execActive(context.Background())
+		close(done)
+	}()
+	<-started
+
+	execConsole, err := h.tracker.Start(h.request(fake, lima.ActionConsole))
+	if err != nil {
+		t.Fatalf("Start(Console) during %s = %v", activeAction, err)
+	}
+	execConsole(context.Background())
+	close(release)
+	<-done
+
+	if !slices.Equal(fake.ran, []string{"Console dev"}) {
+		t.Errorf("ran = %v", fake.ran)
+	}
+	if h.tracker.ActiveAction("dev") != "" {
+		t.Errorf("still active: %q", h.tracker.ActiveAction("dev"))
+	}
 }
 
 func TestTrackerWaitsForTheObservedState(t *testing.T) {

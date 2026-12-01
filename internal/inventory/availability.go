@@ -45,17 +45,16 @@ func Check(env environment.Environment, instance lima.Instance, active bool, act
 
 // CheckAction is the single rule of action availability (FR-025). activeAction
 // is the action currently in progress on the instance, or "" if none. Stopping
-// and opening the serial console are allowed while an instance is starting.
+// is allowed while starting, and opening the serial console is allowed during
+// lifecycle transitions (starting, restarting or stopping) while serial.sock exists.
 func CheckAction(
 	env environment.Environment, instance lima.Instance, activeAction, action lima.Action,
 ) Availability {
-	allowedDuringStart := action == lima.ActionStop || action == lima.ActionConsole
-	blockedByActive := activeAction != "" && (activeAction != lima.ActionStart || !allowedDuringStart)
 	reason := ""
 	switch {
 	case env.Readiness != environment.Ready:
 		reason = "Lima is not ready"
-	case blockedByActive:
+	case !allowedAlongside(activeAction, action):
 		reason = "Another operation is in progress for this instance"
 	case lima.ValidateName(instance.Name) != nil:
 		reason = "The instance name is not valid"
@@ -75,11 +74,28 @@ func CheckAction(
 	return Availability{Allowed: reason == "", Reason: reason}
 }
 
+func allowedAlongside(activeAction, action lima.Action) bool {
+	switch {
+	case activeAction == "":
+		return true
+	case action == lima.ActionStop:
+		return activeAction == lima.ActionStart
+	case action == lima.ActionConsole:
+		return isLifecycleTransition(activeAction)
+	default:
+		return false
+	}
+}
+
+func isLifecycleTransition(action lima.Action) bool {
+	return action == lima.ActionStart || action == lima.ActionRestart || action == lima.ActionStop
+}
+
 func consoleReason(instance lima.Instance, activeAction lima.Action) string {
 	switch {
 	case instance.VMType != "qemu":
 		return "Serial console is only available for QEMU instances"
-	case instance.State != lima.StateRunning && activeAction != lima.ActionStart:
+	case instance.State != lima.StateRunning && !isLifecycleTransition(activeAction):
 		return "Not available while the instance is " + string(instance.State)
 	case !instance.SerialConsole:
 		return "Serial console is not available for this instance"

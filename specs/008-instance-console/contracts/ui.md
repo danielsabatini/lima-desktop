@@ -28,7 +28,7 @@ Layout aprovado em 2026-11-30:
   - Driver diferente de `qemu`: `"Serial console is only available for QEMU instances"`.
   - Instância `qemu` ligada (ou iniciando) sem `serial.sock`:
     `"Serial console is not available for this instance"`.
-  - Durante `Start` ativo com `serial.sock` já presente: **Console** fica habilitado.
+  - Durante `Start`, `Restart` ou `Stop` ativo com `serial.sock` presente: **Console** fica habilitado.
 
 ## CLI Dialog
 

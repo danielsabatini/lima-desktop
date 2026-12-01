@@ -25,7 +25,7 @@ O pedido de abertura do console é uma `Operation` com `Action = ActionConsole` 
 
 | Aspect | Rule |
 |---|---|
-| Disponibilidade | Ambiente pronto, nome válido, versão atendida, `VMType == "qemu"`, `SerialConsole == true`, `State == Running` ou `activeAction == ActionStart`, e nenhuma outra operação ativa incompatível |
-| Concorrência | Pode iniciar enquanto `ActionStart` estiver ativa sobre a mesma instância (para diagnosticar boot travado); não bloqueia `Stop` nem altera o estado da VM |
+| Disponibilidade | Ambiente pronto, nome válido, versão atendida, `VMType == "qemu"`, `SerialConsole == true`, `State == Running` ou `activeAction` em `{ActionStart, ActionRestart, ActionStop}`, e nenhuma outra operação ativa incompatível |
+| Concorrência | Pode iniciar enquanto `ActionStart`, `ActionRestart` ou `ActionStop` estiver ativa sobre a mesma instância (para diagnosticar boot ou shutdown); não interrompe a operação em curso nem altera o estado da VM |
 | Revalidação | Nova listagem antes de lançar o terminal confirma a elegibilidade e a presença do `serial.sock` |
 | Conclusão | Encerra em `StateSucceeded` com mensagem `"Terminal launched"` assim que o lançador do terminal iniciar, ou `StateDiscarded`/`StateFailed` em caso de bloqueio ou erro |
