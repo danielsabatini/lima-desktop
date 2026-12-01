@@ -2,6 +2,7 @@ package ui
 
 import (
 	"image/color"
+	"strconv"
 	"strings"
 
 	"fyne.io/fyne/v2"
@@ -37,6 +38,8 @@ var detailFields = []struct {
 	{"Allocated disk", func(i lima.Instance) string { return FormatGiB(i.Resources.Disk) }},
 	{"Architecture", func(i lima.Instance) string { return orNotAvailable(i.Arch) }},
 	{"Virtualization driver", func(i lima.Instance) string { return orNotAvailable(i.VMType) }},
+	{"Guest user", func(i lima.Instance) string { return orNotAvailable(i.Access.User) }},
+	{"SSH access", formatSSHAccess},
 	{"Directory", func(i lima.Instance) string { return orNotAvailable(i.Dir) }},
 	{"Deletion protection", func(i lima.Instance) string {
 		if i.Protected {
@@ -60,6 +63,7 @@ type detailsView struct {
 	information fyne.CanvasObject
 	panel       *fyne.Container
 	values      map[string]*widget.Label
+	sshTitle    *widget.Label
 	// notes answers what could be doubted about the instance.
 	notes *widget.Label
 	// problem shows what Lima reports about the instance, already redacted.
@@ -91,11 +95,18 @@ func newDetailsView(actions, shell, console, commands, reasons fyne.CanvasObject
 
 	directory := view.values["Directory"]
 	directory.Wrapping = fyne.TextWrapBreak
+	view.sshTitle = captionLabel("SSH")
+	sshValue := view.values["SSH access"]
+	sshValue.SizeName = sizeDetailText
+	sshValue.Truncation = fyne.TextTruncateEllipsis
 	view.others = newFrame(compactBox(
-		container.NewGridWithColumns(2, view.field("Guest OS"), view.field("Architecture")),
-		container.NewGridWithColumns(2, view.field("Virtualization driver"), view.field("Deletion protection")),
-		view.field("Directory"),
-		container.NewPadded(container.NewGridWithColumns(3, shell, console, commands)),
+		container.NewGridWithColumns(3,
+			view.detailField("Guest OS"), view.detailField("Architecture"), view.detailField("Virtualization driver")),
+		container.NewGridWithColumns(3,
+			view.detailField("Guest user"), tightBox(view.sshTitle, sshValue), view.detailField("Deletion protection")),
+		view.detailField("Directory"),
+		container.New(layout.NewCustomPaddedLayout(theme.InnerPadding(), 0, 0, 0),
+			container.NewGridWithColumns(3, shell, console, commands)),
 	))
 
 	view.problem = wrappedLabel("")
@@ -137,9 +148,10 @@ func (v *detailsView) tile(field string) fyne.CanvasObject {
 	return newFrame(tightBox(captionLabel(field), value))
 }
 
-// field writes the name of a field over its value.
-func (v *detailsView) field(label string) fyne.CanvasObject {
+// detailField writes a metadata field of the details frame using sizeDetailText.
+func (v *detailsView) detailField(label string) fyne.CanvasObject {
 	value := v.values[label]
+	value.SizeName = sizeDetailText
 	if value.Wrapping == fyne.TextWrapOff {
 		value.Truncation = fyne.TextTruncateEllipsis
 	}
@@ -176,6 +188,7 @@ func (v *detailsView) show(instance *lima.Instance) {
 			label.SetText(value)
 		}
 	}
+	setText(v.sshTitle, formatSSHTitle(*instance))
 	v.state.SetResource(statusIcon(instance.State))
 	v.showProblems(*instance)
 	setText(v.notes, instanceNotes(*instance))
@@ -212,4 +225,27 @@ func (v *detailsView) relayout() {
 	v.body.Refresh()
 	v.panel.Refresh()
 	v.instance.Refresh()
+}
+
+func formatSSHTitle(instance lima.Instance) string {
+	if !instance.Access.Known {
+		return "SSH"
+	}
+	if instance.Access.LoadDotSSHPubKeys {
+		return "SSH (Lima + ~/.ssh)"
+	}
+	return "SSH (Lima key)"
+}
+
+func formatSSHAccess(instance lima.Instance) string {
+	if !instance.Access.Known {
+		return notAvailable
+	}
+	if instance.State == lima.StateRunning && instance.Access.SSHAddress != "" && instance.Access.SSHLocalPort > 0 {
+		return instance.Access.SSHAddress + ":" + strconv.Itoa(instance.Access.SSHLocalPort)
+	}
+	if instance.State != lima.StateRunning {
+		return "Not running"
+	}
+	return notAvailable
 }

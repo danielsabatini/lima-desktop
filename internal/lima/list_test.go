@@ -43,12 +43,19 @@ func TestClientListContract(t *testing.T) {
 // assertStoppedInstance checks the first instance of the fixtures.
 func assertStoppedInstance(t *testing.T, got Instance) {
 	t.Helper()
-	// Resources differ between fixtures, so they are only required to be present.
+	// Resources and default SSH port differ between fixtures.
 	resources := got.Resources
 	got.Resources = Resources{}
+	got.Access.SSHLocalPort = 0
 	want := Instance{
 		Name: "default", State: StateStopped, Dir: "/home/user/.lima/default",
 		VMType: "qemu", Arch: "x86_64", OS: "Linux", MinimumLimaVersion: "2.0.0", MountsKnown: true,
+		Access: Access{
+			Hostname:      "lima-default",
+			SSHAddress:    "127.0.0.1",
+			SSHConfigFile: "/home/user/.lima/default/ssh.config",
+			Known:         true,
+		},
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("instance = %+v, want %+v", got, want)

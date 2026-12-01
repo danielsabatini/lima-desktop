@@ -258,10 +258,22 @@ func readyEnvironment() environment.Environment {
 func pointer[T any](value T) *T { return &value }
 
 func sampleInstance(name string, state lima.State) lima.Instance {
+	port := 0
+	if state == lima.StateRunning {
+		port = 44585
+	}
 	return lima.Instance{
 		Name: name, State: state, Dir: "/home/user/.lima/" + name, VMType: "qemu", Arch: "x86_64", OS: "Linux",
 		Resources: lima.Resources{
 			CPUs: pointer(4), Memory: pointer(int64(8 << 30)), Disk: pointer(int64(64 << 30)),
+		},
+		Access: lima.Access{
+			User:          "user",
+			Hostname:      "lima-" + name,
+			SSHAddress:    "127.0.0.1",
+			SSHLocalPort:  port,
+			SSHConfigFile: "/home/user/.lima/" + name + "/ssh.config",
+			Known:         true,
 		},
 	}
 }

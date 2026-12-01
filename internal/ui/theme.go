@@ -13,6 +13,9 @@ const (
 	// from Stop (amber) in the top action bar.
 	colorRestart             fyne.ThemeColorName = "restart"
 	colorForegroundOnRestart fyne.ThemeColorName = "foregroundOnRestart"
+	// sizeDetailText is 12pt (2pt smaller than default body text) so values fit
+	// cleanly inside the 3-column details grid at 800x600.
+	sizeDetailText fyne.ThemeSizeName = "detailText"
 )
 
 // brandTheme gives the application its own colors, in the light and dark
@@ -43,6 +46,14 @@ func (b brandTheme) Color(name fyne.ThemeColorName, variant fyne.ThemeVariant) c
 	default:
 		return rgba(light)
 	}
+}
+
+// Size returns a size of the theme.
+func (b brandTheme) Size(name fyne.ThemeSizeName) float32 {
+	if name == sizeDetailText {
+		return b.Theme.Size(theme.SizeNameText) - 2
+	}
+	return b.Theme.Size(name)
 }
 
 // rgba reads a color written as 0xRRGGBBAA.
