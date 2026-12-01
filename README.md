@@ -43,7 +43,8 @@ instâncias estão implementados.
 - Abrir o console serial (`serial.sock`) de instâncias QEMU em execução ou iniciando com
   **Console**, em uma janela externa independente de rede ou SSH (`Ctrl+]` desconecta sem
   desligar a VM), com o comando `socat` equivalente em **CLI**.
-- Identidade visual própria, com tema claro, escuro ou o do sistema, escolhido na barra superior.
+- Identidade visual própria, com tema claro, escuro ou o do sistema (escolhidos pelos três ícones
+  na barra superior) e diálogo **Help** (`?`) com legenda dos ícones e atalhos de teclado.
 - Uma única cópia da aplicação por usuário. Fechá-la nunca interrompe uma máquina virtual.
 
 ## Requirements
@@ -89,9 +90,10 @@ make install-icon     # remove com: make uninstall-icon
 
 Na exclusão e na edição, Enter nos campos não confirma: leve o foco ao botão **Delete** ou **Save**.
 
-O botão **Troubleshoot** mostra o local do log, a última falha e permite verificar o ambiente
-novamente. O log fica apenas no computador, em `$XDG_STATE_HOME/lima-desktop/` ou
-`~/.local/state/lima-desktop/`.
+O botão **Troubleshoot** (ícone de chave inglesa na barra superior) mostra o local do log, a última
+falha e permite verificar o ambiente novamente. O botão **Help** (`?`) exibe a legenda dos ícones,
+os atalhos e o link da documentação do Lima. O log fica apenas no computador, em
+`$XDG_STATE_HOME/lima-desktop/` ou `~/.local/state/lima-desktop/`.
 
 ## Known Limitations
 

@@ -9,6 +9,9 @@ Complementa [008](../../008-instance-console/contracts/ui.md). Textos da interfa
 Ordem das linhas no quadro de detalhes (valores em 12 pt, 2 pt menores que o texto padrão, para
 caber nas três colunas sem truncar em 800 × 600):
 
+> A [funcionalidade 010](../../010-top-bar-and-help/contracts/ui.md) exibe os valores desses
+> campos em negrito (12 pt).
+
 1. `Guest OS` | `Architecture` | `Virtualization driver` (três colunas alinhadas aos cartões e botões)
 2. `Guest user` | `SSH (Lima key)` / `SSH (Lima + ~/.ssh)` | `Deletion protection` (três colunas)
 3. `Directory`
