@@ -20,7 +20,10 @@ snapshots de instâncias estão implementados.
 - Criar instâncias pelo botão **New instance**, a partir dos modelos do Lima que o computador pode
   executar, com nome, CPUs, memória e disco. Por padrão a instância não acessa pastas do
   computador; a pasta pessoal pode ser compartilhada somente para leitura. O local da instância e o
-  comando equivalente são mostrados antes de criar.
+  comando equivalente são mostrados antes de criar. Para modelos que exigem uma imagem local,
+  como o Windows 11, **Installation image** permite escolher o arquivo no computador. A criação
+  fica indisponível até que o arquivo seja legível. O diálogo informa a arquitetura exigida e,
+  para Windows 11, indica o download oficial do ISO em inglês dos Estados Unidos.
 - Editar nome, CPUs, memória, disco (sem diminuir) e o compartilhamento da pasta pessoal de
   instâncias desligadas pelo botão **Edit**, preservando pastas configuradas fora da aplicação
   quando o compartilhamento não é alterado. Para renomear uma instância protegida, desproteja-a

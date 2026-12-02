@@ -22,6 +22,9 @@ O formato segue [Keep a Changelog 1.1](https://keepachangelog.com/en/1.1.0/), e 
 - Criação de instâncias a partir dos modelos do Lima, com escolha de recursos, sem acesso a pastas
   do computador por padrão, compartilhamento opcional da pasta pessoal somente para leitura e início
   opcional após criar.
+- Seletor **Installation image** na criação de instâncias com modelos que exigem imagem local,
+  como o Windows 11. Permite usar o ISO sem movê-lo ou renomeá-lo e explica antes de criar se o
+  arquivo está ausente ou inacessível.
 - Acompanhamento de inícios e desligamentos em andamento ao abrir a aplicação ou iniciados fora
   dela, a partir do Lima 2.1.0, marcados como "(outside Lima Desktop)".
 - Etapas do desligamento na área **Activity**, com aviso e resultado **Forced** quando o Lima
