@@ -39,7 +39,7 @@ func TestEditButtonAvailabilityAndLabel(t *testing.T) {
 	if !window.actions.edit.Disabled() {
 		t.Error("Edit is enabled while Running")
 	}
-	assertShows(t, window, "Edit and Clone: Not available while the instance is Running", "CLI")
+	assertShows(t, window, "Edit, Clone and Snapshots: Not available while the instance is Running", "CLI")
 	if window.actions.commands.Text != "CLI" {
 		t.Errorf("commands button = %q, want CLI", window.actions.commands.Text)
 	}

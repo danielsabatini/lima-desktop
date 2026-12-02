@@ -5,8 +5,8 @@ Aplicação desktop open source para administração de máquinas virtuais geren
 
 ## Status
 
-Em desenvolvimento inicial, sem versão publicada. O gerenciamento, a criação, a edição e a clonagem de
-instâncias estão implementados.
+Em desenvolvimento inicial, sem versão publicada. O gerenciamento, a criação, a edição, a clonagem e os
+snapshots de instâncias estão implementados.
 
 ## Features
 
@@ -31,6 +31,11 @@ instâncias estão implementados.
   Em convidados Linux, **Reset guest identity on first start** dá à cópia um novo identificador de
   máquina e novas chaves de host SSH. Não é um `sysprep` completo: usuários, arquivos e credenciais
   continuam copiados.
+- Criar, aplicar e excluir snapshots de instâncias desligadas pelo botão **Snapshots** (recurso
+  experimental do Lima). **Apply** e **Delete** pedem confirmação e exigem instância desprotegida.
+  Snapshots ficam dentro do disco da instância e não são cópia de segurança. Os detalhes da
+  instância desligada mostram quantos snapshots ela tem (**Snapshots**), e o botão fica destacado
+  quando há algum.
 - Proteger instâncias contra exclusão, na criação ou depois (**Protect** e **Unprotect**).
 - Iniciar, desligar, reiniciar e excluir instâncias. A exclusão é confirmada pela digitação do nome
   e nunca é forçada.

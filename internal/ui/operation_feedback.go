@@ -48,9 +48,33 @@ func progressLabel(action lima.Action) string {
 	}
 }
 
+// snapshotVerbs are the words of a snapshot action while it runs and after it
+// succeeded.
+var snapshotVerbs = map[lima.Action][2]string{
+	lima.ActionSnapshotCreate: {"Creating", "created"},
+	lima.ActionSnapshotApply:  {"Applying", "applied"},
+	lima.ActionSnapshotDelete: {"Deleting", "deleted"},
+}
+
+// runningLabel describes an operation while it runs, naming its snapshot.
+func runningLabel(operation inventory.Operation) string {
+	if verbs, ok := snapshotVerbs[operation.Action]; ok {
+		return verbs[0] + " " + operation.Snapshot + "…"
+	}
+	return progressLabel(operation.Action)
+}
+
+// doneLabel names an operation that succeeded.
+func doneLabel(operation inventory.Operation) string {
+	if verbs, ok := snapshotVerbs[operation.Action]; ok {
+		return operation.Snapshot + " " + verbs[1]
+	}
+	return pastTense(operation.Action)
+}
+
 // progressText is the progress of an active operation with its elapsed time.
 func progressText(operation inventory.Operation, now time.Time) string {
-	return progressLabel(operation.Action) + " " + FormatElapsed(operation.Elapsed(now))
+	return runningLabel(operation) + " " + FormatElapsed(operation.Elapsed(now))
 }
 
 // resultText describes how an operation ended, naming the action.
@@ -73,13 +97,13 @@ func statusText(operation inventory.Operation, now time.Time) string {
 	case operation.Slow(now):
 		return warningStatus
 	case operation.Active():
-		label := progressLabel(operation.Action)
+		label := runningLabel(operation)
 		if operation.Recognized {
 			return label + " (outside Lima Desktop)"
 		}
 		return label
 	case operation.State == inventory.StateSucceeded:
-		return pastTense(operation.Action)
+		return doneLabel(operation)
 	case operation.State == inventory.StateFailed:
 		return errorStatus
 	case operation.State == inventory.StateInterrupted:

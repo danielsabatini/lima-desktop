@@ -45,6 +45,10 @@ O formato segue [Keep a Changelog 1.1](https://keepachangelog.com/en/1.1.0/), e 
   acompanhamento **Cloning…** / **Cloned** na **Activity** e seleção automática da cópia.
 - Opção **Reset guest identity on first start** na clonagem de convidados Linux: novo identificador
   de máquina e novas chaves de host SSH no primeiro início da cópia.
+- Snapshots de instâncias desligadas pelo botão **Snapshots** (via `limactl snapshot`, experimental
+  no Lima): listar, criar, aplicar e excluir, com confirmação para as ações destrutivas, bloqueio em
+  instâncias protegidas e acompanhamento na **Activity**. Os detalhes mostram quantos snapshots a
+  instância desligada tem, e o botão **Snapshots** fica destacado quando há algum.
 - Barra superior redesenhada com o ícone e título **Lima Desktop** à esquerda e controles compactos
   somente ícone à direita (tema **System** / **Light** / **Dark** | **Refresh**, **Troubleshoot**
   com chave inglesa e **Help** com `?`); resumo do ambiente movido para o canto direito da barra da

@@ -96,6 +96,11 @@ type Window struct {
 	creating *createDialog
 	editing  *editDialog
 	cloning  *cloneDialog
+	// snapshotting and snapshotConfirm hold the snapshot dialogs, or nil.
+	snapshotting    *snapshotDialog
+	snapshotConfirm *snapshotConfirmation
+	// snapshotStatus holds how many snapshots the stopped instances have.
+	snapshotStatus snapshotState
 	// followUps are the actions still to run on instances being created.
 	followUps map[string]followUp
 
@@ -146,7 +151,7 @@ func newWindow(app fyne.App, services Services, dispatch dispatcher) *Window {
 	w.tracker = inventory.NewTracker(w.store, dispatch.now, nil, w.operationChanged)
 	w.bar = newEnvironmentBar(themeSelector, w.refresh, w.openTroubleshoot, w.openHelp)
 	w.setup = newSetupView(w.discover)
-	w.actions = newActionsPanel(w.request, w.showEdit, w.showClone, w.showCommands)
+	w.actions = newActionsPanel(w.request, w.showEdit, w.showClone, w.showSnapshots, w.showCommands)
 	w.activity = newActivityPanel(app.Preferences(), func(operation inventory.Operation, opener fyne.Focusable) {
 		w.showOperationDetails(operation, opener)
 	})
@@ -220,6 +225,8 @@ func (w *Window) refresh() {
 	if w.busy {
 		return
 	}
+	// The manual refresh reads the snapshots of the selection again.
+	w.snapshotStatus.forget(w.listing.selected)
 	w.setBusy(true)
 	if !w.store.Snapshot().Loaded {
 		w.showLoading(loadingMessage)
@@ -251,33 +258,37 @@ func (w *Window) discover() {
 		w.showLoading(checkingMessage)
 	}
 
-	discover, newLister, newActions := w.services.Discover, w.services.NewLister, w.services.NewActions
-	newGuestOS := w.services.NewGuestOS
-	newTemplates, newCreator, newEditor := w.services.NewTemplates, w.services.NewCreator, w.services.NewEditor
-	host, newCloner := w.services.HostResources, w.services.NewCloner
+	services := w.services
 	w.run(func(ctx context.Context) func() {
-		env := discover(ctx)
+		env := services.Discover(ctx)
 		var list inventory.ListFunc
 		var act inventory.RunFunc
 		var guest inventory.GuestFunc
 		var creating creator
 		if env.Readiness == environment.Ready {
-			list, act = newLister(env), newActions(env)
-			var edit EditFunc
-			if newEditor != nil {
-				edit = newEditor(env)
-			}
-			var clone CloneFunc
-			if newCloner != nil {
-				clone = newCloner(env)
-			}
-			creating = creator{templates: newTemplates(env), create: newCreator(env), edit: edit, clone: clone, host: host}
-			if newGuestOS != nil {
-				guest = newGuestOS(env)
+			list, act = services.NewLister(env), services.NewActions(env)
+			creating = services.creator(env)
+			if services.NewGuestOS != nil {
+				guest = services.NewGuestOS(env)
 			}
 		}
 		return func() { w.showEnvironment(env, list, act, guest, creating) }
 	})
+}
+
+// creator gathers what a ready environment offers beyond the lifecycle actions.
+func (s Services) creator(env environment.Environment) creator {
+	creating := creator{templates: s.NewTemplates(env), create: s.NewCreator(env), host: s.HostResources}
+	if s.NewEditor != nil {
+		creating.edit = s.NewEditor(env)
+	}
+	if s.NewCloner != nil {
+		creating.clone = s.NewCloner(env)
+	}
+	if s.NewSnapshots != nil {
+		creating.snapshots = s.NewSnapshots(env)
+	}
+	return creating
 }
 
 // run executes work in the background and then applies its result on the
@@ -308,6 +319,9 @@ func (w *Window) showEnvironment(
 	}
 	if w.cloning != nil {
 		w.cloning.close()
+	}
+	if w.snapshotting != nil {
+		w.snapshotting.close()
 	}
 	w.logger.Info("environment discovered", "readiness", string(env.Readiness), "lima", env.LimaVersion)
 	w.setBusy(false)
@@ -477,6 +491,9 @@ func (w *Window) render() {
 	w.activity.show(w.tracker.History(), w.dispatch.now())
 
 	selected := w.listing.selected
+	if snapshot.Err == nil && snapshot.Loaded {
+		w.snapshotStatus.keepStopped(snapshot.Instances)
+	}
 	w.listing.show(snapshot.Instances)
 	setVisible(w.listing.widget, snapshot.Loaded && len(snapshot.Instances) > 0)
 	setVisible(w.empty, snapshot.Loaded && len(snapshot.Instances) == 0 && !snapshot.Outdated)
@@ -545,6 +562,7 @@ func (w *Window) showSelection(instance *lima.Instance) {
 	w.actions.show(instance, func(action lima.Action) inventory.Availability {
 		return w.check(*instance, action)
 	})
+	w.showSnapshotCount(*instance)
 	w.details.relayout()
 }
 
@@ -643,7 +661,8 @@ func (w *Window) launch(request inventory.Request) {
 		w.logger.Warn("operation refused", "instance", name, "error", err)
 		return
 	}
-	w.logger.Info("operation requested", operationAttributes(request.Action, name, request.TargetName)...)
+	w.logger.Info("operation requested",
+		operationAttributes(request.Action, name, request.TargetName, request.Snapshot)...)
 	// The operation may change the system that runs in the instance.
 	if request.Action != lima.ActionProtect && request.Action != lima.ActionUnprotect &&
 		request.Action != lima.ActionShell && request.Action != lima.ActionConsole {
@@ -660,11 +679,14 @@ func (w *Window) launch(request inventory.Request) {
 }
 
 // operationAttributes names an operation in the log, including the new name of
-// a rename.
-func operationAttributes(action lima.Action, name, target string) []any {
+// a rename or a clone and the snapshot of a snapshot action.
+func operationAttributes(action lima.Action, name, target, snapshot string) []any {
 	attributes := []any{"action", string(action), "instance", name}
 	if target != "" {
 		attributes = append(attributes, "target", target)
+	}
+	if snapshot != "" {
+		attributes = append(attributes, "snapshot", snapshot)
 	}
 	return attributes
 }
@@ -672,7 +694,8 @@ func operationAttributes(action lima.Action, name, target string) []any {
 // operationChanged is called by the tracker away from the interface goroutine.
 func (w *Window) operationChanged(operation inventory.Operation) {
 	if result := operation.Result; result != nil {
-		attributes := operationAttributes(operation.Action, operation.InstanceName, operation.TargetName)
+		attributes := operationAttributes(
+			operation.Action, operation.InstanceName, operation.TargetName, operation.Snapshot)
 		w.logger.Info("operation finished",
 			append(attributes, "state", string(operation.State), "result", result.Message)...)
 	}
@@ -694,6 +717,10 @@ func (w *Window) showOperation(operation inventory.Operation) {
 	if (renamed || cloned) && operation.TargetName != "" &&
 		(w.listing.selected == operation.InstanceName || w.listing.selected == "") {
 		w.listing.selected = operation.TargetName
+	}
+	// Whatever its outcome, an operation may have changed the snapshots.
+	if operation.Result != nil && isSnapshotAction(operation.Action) {
+		w.snapshotStatus.forget(operation.InstanceName)
 	}
 	w.render()
 	// Anything but success deserves attention (FR-015).

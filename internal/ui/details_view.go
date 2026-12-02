@@ -64,6 +64,8 @@ type detailsView struct {
 	panel       *fyne.Container
 	values      map[string]*widget.Label
 	sshTitle    *widget.Label
+	// snapshots shows how many snapshots the instance has; the window sets it.
+	snapshots *widget.Label
 	// notes answers what could be doubted about the instance.
 	notes *widget.Label
 	// problem shows what Lima reports about the instance, already redacted.
@@ -95,6 +97,10 @@ func newDetailsView(actions, shell, console, commands, reasons fyne.CanvasObject
 
 	directory := view.values["Directory"]
 	directory.Wrapping = fyne.TextWrapBreak
+	view.snapshots = widget.NewLabel(snapshotsHidden)
+	view.snapshots.SizeName = sizeDetailText
+	view.snapshots.TextStyle = fyne.TextStyle{Bold: true}
+	view.snapshots.Truncation = fyne.TextTruncateEllipsis
 	view.sshTitle = captionLabel("SSH")
 	sshValue := view.values["SSH access"]
 	sshValue.SizeName = sizeDetailText
@@ -105,7 +111,8 @@ func newDetailsView(actions, shell, console, commands, reasons fyne.CanvasObject
 			view.detailField("Guest OS"), view.detailField("Architecture"), view.detailField("Virtualization driver")),
 		container.NewGridWithColumns(3,
 			view.detailField("Guest user"), tightBox(view.sshTitle, sshValue), view.detailField("Deletion protection")),
-		view.detailField("Directory"),
+		// The directory may be long: it takes two columns, and the snapshots the third.
+		container.New(thirds{}, view.detailField("Directory"), tightBox(captionLabel(snapshotsTitle), view.snapshots)),
 		container.New(layout.NewCustomPaddedLayout(theme.InnerPadding(), 0, 0, 0),
 			container.NewGridWithColumns(3, shell, console, commands)),
 	))
@@ -174,6 +181,11 @@ func captionLabel(text string) *widget.Label {
 	label := widget.NewLabel(text)
 	label.SizeName = theme.SizeNameCaptionText
 	return label
+}
+
+// showSnapshots sets the text of the snapshots field.
+func (v *detailsView) showSnapshots(text string) {
+	setText(v.snapshots, text)
 }
 
 // show displays an instance, or the empty state if it is nil.

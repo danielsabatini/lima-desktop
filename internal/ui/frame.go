@@ -71,6 +71,30 @@ func frameGap() float32 {
 
 // columns places objects side by side, with equal widths and frameGap between
 // them. The grid of the toolkit only offers its own padding.
+// thirds gives two thirds of the width to the first object and one to the second,
+// so that the second is aligned with the third column of a grid.
+type thirds struct{}
+
+func (thirds) Layout(objects []fyne.CanvasObject, size fyne.Size) {
+	if len(objects) != 2 {
+		return
+	}
+	width := (size.Width - theme.Padding()*2) / 3
+	objects[0].Move(fyne.NewPos(0, 0))
+	objects[0].Resize(fyne.NewSize(width*2+theme.Padding(), size.Height))
+	objects[1].Move(fyne.NewPos(width*2+theme.Padding()*2, 0))
+	objects[1].Resize(fyne.NewSize(width, size.Height))
+}
+
+func (thirds) MinSize(objects []fyne.CanvasObject) fyne.Size {
+	var size fyne.Size
+	for _, object := range objects {
+		size.Width += object.MinSize().Width
+		size.Height = max(size.Height, object.MinSize().Height)
+	}
+	return size
+}
+
 type columns struct{}
 
 // Layout shares the width among the objects.

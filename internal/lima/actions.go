@@ -27,6 +27,12 @@ const (
 	ActionClone   Action = "Clone"
 	ActionShell   Action = "Shell"
 	ActionConsole Action = "Console"
+	// ActionSnapshots opens the snapshots of an instance. The other three are run
+	// by Client.Snapshot.
+	ActionSnapshots      Action = "Snapshots"
+	ActionSnapshotCreate Action = "Create snapshot"
+	ActionSnapshotApply  Action = "Apply snapshot"
+	ActionSnapshotDelete Action = "Delete snapshot"
 )
 
 // verb returns the limactl subcommand of an action.

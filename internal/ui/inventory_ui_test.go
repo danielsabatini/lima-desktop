@@ -65,6 +65,15 @@ type fakeServices struct {
 	editErr       error
 	cloned        []lima.CloneRequest
 	cloneErr      error
+	// snapshots are those of any instance. snapshotKeep ignores the changes.
+	snapshots        []string
+	snapshotListErr  error
+	snapshotErr      error
+	snapshotKeep     bool
+	snapshotRequests []lima.SnapshotRequest
+	// onSnapshotList runs at each listing of snapshots, which snapshotListings counts.
+	onSnapshotList   func()
+	snapshotListings int
 	// sizes is what DirSize reports for a directory; a missing one is unknown.
 	sizes       map[string]uint64
 	openShell   func(context.Context, environment.Environment, string) error
@@ -120,6 +129,9 @@ func (f *fakeServices) services() Services {
 		NewCreator:   func(environment.Environment) CreateFunc { return f.create },
 		NewEditor:    func(environment.Environment) EditFunc { return f.edit },
 		NewCloner:    func(environment.Environment) CloneFunc { return f.clone },
+		NewSnapshots: func(environment.Environment) Snapshots {
+			return Snapshots{List: f.listSnapshots, Run: f.snapshot}
+		},
 		DirSize: func(dir string) (uint64, bool) {
 			size, ok := f.sizes[dir]
 			return size, ok
@@ -165,6 +177,32 @@ func (f *fakeServices) edit(_ context.Context, request lima.EditRequest, progres
 			applyFakeEdit(&f.instances[i], request)
 			break
 		}
+	}
+	return f.diagnostic, nil
+}
+
+func (f *fakeServices) listSnapshots(context.Context, string) ([]string, error) {
+	f.snapshotListings++
+	if f.onSnapshotList != nil {
+		f.onSnapshotList()
+	}
+	return slices.Clone(f.snapshots), f.snapshotListErr
+}
+
+// snapshot simulates a change of the snapshots.
+func (f *fakeServices) snapshot(
+	_ context.Context, request lima.SnapshotRequest, progress lima.ProgressFunc,
+) (lima.Diagnostic, error) {
+	f.snapshotRequests = append(f.snapshotRequests, request)
+	f.report(progress)
+	switch {
+	case f.snapshotErr != nil:
+		return f.diagnostic, f.snapshotErr
+	case f.snapshotKeep:
+	case request.Action == lima.ActionSnapshotCreate:
+		f.snapshots = append(f.snapshots, request.Tag)
+	case request.Action == lima.ActionSnapshotDelete:
+		f.snapshots = slices.DeleteFunc(f.snapshots, func(tag string) bool { return tag == request.Tag })
 	}
 	return f.diagnostic, nil
 }

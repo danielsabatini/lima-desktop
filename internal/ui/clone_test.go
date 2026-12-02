@@ -123,7 +123,7 @@ func TestCloneDisabledWhileRunning(t *testing.T) {
 	if !window.actions.clone.Disabled() {
 		t.Fatal("Clone enabled while Running")
 	}
-	assertShows(t, window, "Edit and Clone: Not available while the instance is Running")
+	assertShows(t, window, "Edit, Clone and Snapshots: Not available while the instance is Running")
 }
 
 func TestCloneNameProblemsDisableConfirm(t *testing.T) {

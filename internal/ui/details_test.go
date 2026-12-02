@@ -42,7 +42,7 @@ func TestUnavailableReasonsAreGrouped(t *testing.T) {
 	window := openWindow(t, runningAndStopped())
 
 	selectInstance(t, window, "web")
-	assertShows(t, window, "Start, Delete, Edit and Clone: Not available while the instance is Running")
+	assertShows(t, window, "Start, Delete, Edit, Clone and Snapshots: Not available while the instance is Running")
 
 	selectInstance(t, window, "db")
 	assertShows(t, window, "Stop, Restart, Shell and Console: Not available while the instance is Stopped")
