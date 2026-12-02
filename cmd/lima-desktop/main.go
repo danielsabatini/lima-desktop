@@ -102,6 +102,9 @@ func main() {
 		NewCloner: func(env environment.Environment) ui.CloneFunc {
 			return client(env).Clone
 		},
+		NewSnapshots: func(env environment.Environment) ui.Snapshots {
+			return ui.Snapshots{List: client(env).Snapshots, Run: client(env).Snapshot}
+		},
 		OpenShell: func(ctx context.Context, env environment.Environment, name string) error {
 			args, err := (lima.ShellRequest{Name: name, LimaPath: env.LimactlPath}).Args()
 			if err != nil {

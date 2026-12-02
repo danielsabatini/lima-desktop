@@ -31,7 +31,7 @@ verdade, consultada pela CLI oficial `limactl`.
 | `cmd/lima-desktop` | Liga os pacotes; sem regra de negócio |
 | `internal/lima` | Único ponto de contato com o `limactl`: execução sem shell, informações, listagem, modelos, criação, edição, ações, etapas das operações, observação de eventos (`watch`), sistema convidado, validação de nomes, versões, diagnóstico e redação |
 | `internal/environment` | Descoberta do ambiente, pré-requisitos e orientação de instalação; somente leitura |
-| `internal/inventory` | Estado observado em memória, atualização automática, operações, limites de criação, edição e clonagem, disponibilidade das ações, fases observadas, reconhecimento de operações e redescoberta |
+| `internal/inventory` | Estado observado em memória, atualização automática, operações, limites de criação, edição e clonagem, regras de snapshots, disponibilidade das ações, fases observadas, reconhecimento de operações e redescoberta |
 | `internal/platform` | Diferenças entre sistemas operacionais: diretórios, permissões, grupo de processos, terminal externo, console serial (`serial.sock` e TTY), binário do driver, memória, espaço livre e tamanho de diretórios |
 | `internal/applog` | Log local com rotação e redação |
 | `internal/singleinstance` | Canal local que mantém uma única cópia da aplicação por usuário |

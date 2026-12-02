@@ -22,7 +22,8 @@ func eligibleStates(action lima.Action) []lima.State {
 		return []lima.State{lima.StateStopped, lima.StateBroken}
 	case lima.ActionStop, lima.ActionRestart, lima.ActionShell:
 		return []lima.State{lima.StateRunning}
-	case lima.ActionDelete, lima.ActionEdit, lima.ActionRename, lima.ActionClone:
+	case lima.ActionDelete, lima.ActionEdit, lima.ActionRename, lima.ActionClone, lima.ActionSnapshots,
+		lima.ActionSnapshotCreate, lima.ActionSnapshotApply, lima.ActionSnapshotDelete:
 		// Editing, renaming, copying or removing another state would interrupt it,
 		// force it or copy a disk in use.
 		return []lima.State{lima.StateStopped}
@@ -63,7 +64,7 @@ func CheckAction(
 		reason = "Requires Lima " + instance.MinimumLimaVersion + " or later"
 	case action == lima.ActionConsole:
 		reason = consoleReason(instance, activeAction)
-	case (action == lima.ActionDelete || action == lima.ActionRename) && instance.Protected:
+	case needsUnprotected(action) && instance.Protected:
 		reason = "Instance is protected against deletion. Use Unprotect first"
 	case action == lima.ActionProtect && instance.Protected:
 		reason = "Instance is already protected"
@@ -73,6 +74,13 @@ func CheckAction(
 		reason = "Not available while the instance is " + string(instance.State)
 	}
 	return Availability{Allowed: reason == "", Reason: reason}
+}
+
+// needsUnprotected lists the actions that the protection against deletion
+// blocks: those that lose data, or that would silently remove the protection.
+func needsUnprotected(action lima.Action) bool {
+	return action == lima.ActionDelete || action == lima.ActionRename ||
+		action == lima.ActionSnapshotApply || action == lima.ActionSnapshotDelete
 }
 
 func allowedAlongside(activeAction, action lima.Action) bool {

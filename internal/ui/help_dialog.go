@@ -15,7 +15,7 @@ func (w *Window) showHelp(opener fyne.Focusable) {
 		sectionTitle("Action icons"),
 		wrappedLabel(
 			"• Start (play), Stop (square), Restart (replay)\n"+
-				"• Protect / Unprotect (padlock shows current state), Edit (pencil), Clone (two sheets), Delete (trash)\n"+
+				"• Protect / Unprotect (padlock shows current state), Edit (pencil), Clone (two sheets), Snapshots (camera), Delete (trash)\n"+
 				"• Top bar: System / Light / Dark theme  |  Refresh, Troubleshoot (wrench), Help (?)",
 		),
 		sectionTitle("Keyboard shortcuts"),

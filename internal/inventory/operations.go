@@ -71,7 +71,9 @@ type Operation struct {
 	// TargetName holds the new name of an ActionRename operation, or the name
 	// of the copy of an ActionClone one.
 	TargetName string
-	StartedAt  time.Time
+	// Snapshot is the name of the snapshot of a snapshot operation.
+	Snapshot  string
+	StartedAt time.Time
 	// FinishedAt is zero while the operation is active.
 	FinishedAt time.Time
 	State      State
@@ -133,6 +135,10 @@ type Request struct {
 	TargetName string
 	List       ListFunc
 	Run        RunFunc
+	// Snapshot and Snapshots are required by the snapshot actions: the name, and
+	// how to list those of the instance.
+	Snapshot  string
+	Snapshots SnapshotListFunc
 	// Recheck validates action-specific prerequisites against the new listing.
 	Recheck func(instance lima.Instance) error
 	// Confirm overrides the default post-action state check when non-nil.
@@ -222,6 +228,7 @@ func (t *Tracker) Start(request Request) (execute func(context.Context), err err
 		Action:       request.Action,
 		InstanceName: request.Name,
 		TargetName:   request.TargetName,
+		Snapshot:     request.Snapshot,
 		StartedAt:    t.now(),
 		State:        StateRequested,
 	}
@@ -233,6 +240,9 @@ func (t *Tracker) Start(request Request) (execute func(context.Context), err err
 
 func (t *Tracker) execute(ctx context.Context, id uint64, request Request) {
 	what := strings.ToLower(string(request.Action)) + " instance " + request.Name
+	if isSnapshotChange(request.Action) {
+		what = strings.ToLower(string(request.Action)) + " of instance " + request.Name
+	}
 	if request.Action == lima.ActionCreate {
 		t.create(ctx, id, request, what)
 		return
@@ -251,7 +261,11 @@ func (t *Tracker) execute(ctx context.Context, id uint64, request Request) {
 		return
 	}
 	activeAction := t.otherActiveAction(id, request.Name)
-	if err := request.check(instance, activeAction, instances); err != nil {
+	err = request.check(instance, activeAction, instances)
+	if err == nil && isSnapshotChange(request.Action) {
+		err = checkSnapshot(ctx, request)
+	}
+	if err != nil {
 		if t.wasInterrupted(id) {
 			t.finish(id, StateInterrupted, OperationResult{
 				Outcome: OutcomeUnconfirmed, Context: what, Message: "Interrupted",
@@ -283,15 +297,27 @@ func (t *Tracker) execute(ctx context.Context, id uint64, request Request) {
 		return
 	}
 
-	if request.Action == lima.ActionShell || request.Action == lima.ActionConsole {
-		// A new listing does not confirm a terminal connection.
+	if message, done := unverifiable(request.Action); done {
 		t.finish(id, StateSucceeded, OperationResult{
-			Outcome: OutcomeSucceeded, Context: what, Message: TerminalLaunched, Diagnostic: diagnostic,
+			Outcome: OutcomeSucceeded, Context: what, Message: message, Diagnostic: diagnostic,
 		})
 		return
 	}
 	t.advance(id, StateConfirming)
 	t.confirm(ctx, id, request, what, diagnostic)
+}
+
+// unverifiable returns the result of an action that no listing can confirm: a
+// terminal connection, or which snapshot the disk holds.
+func unverifiable(action lima.Action) (message string, ok bool) {
+	switch action {
+	case lima.ActionShell, lima.ActionConsole:
+		return TerminalLaunched, true
+	case lima.ActionSnapshotApply:
+		return "Succeeded", true
+	default:
+		return "", false
+	}
 }
 
 func (request Request) check(instance lima.Instance, activeAction lima.Action, instances []lima.Instance) error {
@@ -387,8 +413,7 @@ func cleanupSuggestion(instance lima.Instance, otherwise string) string {
 func (t *Tracker) confirm(ctx context.Context, id uint64, request Request, what string, diagnostic lima.Diagnostic) {
 	deadline := t.now().Add(confirmationWindow)
 	for {
-		instances, err := t.observeAll(ctx, request)
-		instance, found, confirmed := confirmObservation(request, instances)
+		instance, found, confirmed, err := t.observeResult(ctx, request)
 		if err == nil && confirmed {
 			state, outcome, message := StateSucceeded, OutcomeSucceeded, "Succeeded"
 			if request.Action == lima.ActionStop && t.hasWarningStep(id) {
@@ -412,6 +437,19 @@ func (t *Tracker) confirm(ctx context.Context, id uint64, request Request, what 
 			return
 		}
 	}
+}
+
+// observeResult performs the listing that can show the result of an action.
+func (t *Tracker) observeResult(
+	ctx context.Context, request Request,
+) (instance lima.Instance, found, confirmed bool, err error) {
+	if isSnapshotChange(request.Action) {
+		confirmed, err = snapshotConfirmed(ctx, request)
+		return lima.Instance{}, false, confirmed, err
+	}
+	instances, err := t.observeAll(ctx, request)
+	instance, found, confirmed = confirmObservation(request, instances)
+	return instance, found, confirmed, err
 }
 
 func confirmObservation(request Request, instances []lima.Instance) (lima.Instance, bool, bool) {
@@ -458,6 +496,10 @@ func unconfirmedMessage(action lima.Action, instance lima.Instance, found bool, 
 	switch {
 	case err != nil:
 		return "Completed, but the state could not be confirmed"
+	case action == lima.ActionSnapshotCreate:
+		return "Completed, but Lima does not list the snapshot"
+	case action == lima.ActionSnapshotDelete:
+		return "Completed, but Lima still lists the snapshot"
 	case found && action == lima.ActionDelete:
 		return "Completed, but Lima still reports the instance"
 	case !found && action == lima.ActionCreate:

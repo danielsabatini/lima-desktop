@@ -295,7 +295,7 @@ func setText(label *widget.Label, text string) {
 }
 
 // columnWidths are the fixed widths of the items; the status takes the rest.
-var columnWidths = [...]float32{70, 110, 60, statusColumn, 65, 115}
+var columnWidths = [...]float32{70, 110, 110, statusColumn, 65, 115}
 
 const (
 	statusColumn      = 0
