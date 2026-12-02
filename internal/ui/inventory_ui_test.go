@@ -74,6 +74,14 @@ type fakeServices struct {
 	// onSnapshotList runs at each listing of snapshots, which snapshotListings counts.
 	onSnapshotList   func()
 	snapshotListings int
+	// viewer tells whether the viewer of the display is installed.
+	viewer         bool
+	openedDisplays []lima.Instance
+	openDisplayErr error
+	// graphics is what the guests answer about their graphics device.
+	graphics        map[string]bool
+	graphicsErr     error
+	graphicsQueries []string
 	// sizes is what DirSize reports for a directory; a missing one is unknown.
 	sizes       map[string]uint64
 	openShell   func(context.Context, environment.Environment, string) error
@@ -129,6 +137,12 @@ func (f *fakeServices) services() Services {
 		NewCreator:   func(environment.Environment) CreateFunc { return f.create },
 		NewEditor:    func(environment.Environment) EditFunc { return f.edit },
 		NewCloner:    func(environment.Environment) CloneFunc { return f.clone },
+		HasViewer:    func() bool { return f.viewer },
+		OpenDisplay: func(_ context.Context, _ environment.Environment, instance lima.Instance) error {
+			f.openedDisplays = append(f.openedDisplays, instance)
+			return f.openDisplayErr
+		},
+		NewGuestGraphics: func(environment.Environment) GuestGraphicsFunc { return f.askGraphics },
 		NewSnapshots: func(environment.Environment) Snapshots {
 			return Snapshots{List: f.listSnapshots, Run: f.snapshot}
 		},
@@ -228,6 +242,9 @@ func (f *fakeServices) clone(
 }
 
 func applyFakeEdit(instance *lima.Instance, request lima.EditRequest) {
+	if request.Display != "" {
+		instance.Display = request.Display
+	}
 	if request.NewName != "" {
 		instance.Name = request.NewName
 		instance.Dir = "/home/user/.lima/" + request.NewName
@@ -290,6 +307,15 @@ func (f *fakeServices) askGuest(_ context.Context, name string) (string, error) 
 		return "", f.guestErr
 	}
 	return f.guests[name], nil
+}
+
+// askGraphics answers as the guest of an instance.
+func (f *fakeServices) askGraphics(_ context.Context, name string) (bool, error) {
+	f.graphicsQueries = append(f.graphicsQueries, name)
+	if f.graphicsErr != nil {
+		return false, f.graphicsErr
+	}
+	return f.graphics[name], nil
 }
 
 // dispatcher runs everything on the test goroutine, unless the test holds it.

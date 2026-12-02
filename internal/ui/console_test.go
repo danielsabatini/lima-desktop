@@ -34,7 +34,7 @@ func TestConsoleButtonAndLaunch(t *testing.T) {
 	if !consoleBtn.Disabled() {
 		t.Fatal("Console enabled for Stopped instance")
 	}
-	assertShows(t, window, "Stop, Restart, Shell and Console: Not available while the instance is Stopped")
+	assertShows(t, window, "Stop, Restart, Shell, Console and Display: Not available while the instance is Stopped")
 
 	test.Tap(window.actions.commands)
 	const command = "socat -,echo=0,icanon=0 unix-connect:/home/user/.lima/db/serial.sock"

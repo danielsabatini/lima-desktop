@@ -39,6 +39,13 @@ type Services struct {
 	OpenShell func(context.Context, environment.Environment, string) error
 	// OpenConsole hands a QEMU serial console session to the host terminal.
 	OpenConsole func(context.Context, environment.Environment, lima.Instance) error
+	// HasViewer reports whether the viewer of the graphical display is installed.
+	HasViewer func() bool
+	// OpenDisplay shows the graphical display of a running instance in the
+	// viewer. The password never reaches the interface.
+	OpenDisplay func(context.Context, environment.Environment, lima.Instance) error
+	// NewGuestGraphics returns how to ask a guest whether it has a graphics device.
+	NewGuestGraphics func(environment.Environment) GuestGraphicsFunc
 	// HostResources measures the computer; it may block.
 	HostResources func(environment.Environment) inventory.HostResources
 	// DirSize measures what a directory occupies; it may block. ok is false if
@@ -53,6 +60,10 @@ type Services struct {
 	// Logger may be nil.
 	Logger *slog.Logger
 }
+
+// GuestGraphicsFunc asks a guest whether it has a graphics device, normally
+// lima.Client.GuestGraphics.
+type GuestGraphicsFunc func(ctx context.Context, name string) (bool, error)
 
 // TemplatesFunc lists templates, normally lima.Client.Templates.
 type TemplatesFunc func(ctx context.Context) ([]string, error)

@@ -27,7 +27,7 @@ func TestShellButtonAndLaunch(t *testing.T) {
 	if !shell.Disabled() {
 		t.Fatal("Shell enabled for Stopped instance")
 	}
-	assertShows(t, window, "Stop, Restart, Shell and Console: Not available while the instance is Stopped")
+	assertShows(t, window, "Stop, Restart, Shell, Console and Display: Not available while the instance is Stopped")
 	test.Tap(window.actions.commands)
 	const command = "limactl shell --start=false -- db"
 	assertShows(t, window, command)

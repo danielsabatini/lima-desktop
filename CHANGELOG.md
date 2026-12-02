@@ -49,6 +49,11 @@ O formato segue [Keep a Changelog 1.1](https://keepachangelog.com/en/1.1.0/), e 
   no Lima): listar, criar, aplicar e excluir, com confirmação para as ações destrutivas, bloqueio em
   instâncias protegidas e acompanhamento na **Activity**. Os detalhes mostram quantos snapshots a
   instância desligada tem, e o botão **Snapshots** fica destacado quando há algum.
+- Tela gráfica das instâncias: a caixa **Graphical display (VNC)** no **Edit** e o botão **Display**,
+  que abre o `remote-viewer` autenticado por um arquivo de conexão privado (a senha nunca aparece na
+  interface, no log nem nos argumentos), habilitado só com os pré-requisitos e com aviso de
+  convidado sem driver de vídeo. O campo **Snapshots** passou a mostrar `When stopped` com a
+  instância ligada.
 - Barra superior redesenhada com o ícone e título **Lima Desktop** à esquerda e controles compactos
   somente ícone à direita (tema **System** / **Light** / **Dark** | **Refresh**, **Troubleshoot**
   com chave inglesa e **Help** com `?`); resumo do ambiente movido para o canto direito da barra da

@@ -30,13 +30,17 @@ var panelActions = append(append([]lima.Action{}, lifecycleActions...), lima.Act
 // commandActions are those whose command can be copied.
 var commandActions = append(append(append([]lima.Action{}, panelActions...), protectionActions...), lima.ActionShell)
 
-// availabilityActions includes Edit, Clone, Snapshots and Console, which have
-// buttons in the details panel but no command to copy from CLI.
+// availabilityActions includes Edit, Clone, Snapshots, Console and Display, which
+// have buttons in the details panel; the commands of Console and Display are
+// shown by CLI apart, since they depend on the instance.
 var availabilityActions = append(append([]lima.Action{}, commandActions...),
-	lima.ActionEdit, lima.ActionClone, lima.ActionSnapshots, lima.ActionConsole)
+	lima.ActionEdit, lima.ActionClone, lima.ActionSnapshots, lima.ActionConsole, lima.ActionDisplay)
 
 // The prompt symbol distinguishes the interactive terminal from the CLI reference.
 const shellGlyph = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path fill="#000" d="M4 4h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zm0 2v12h16V6zm2 3 1.4-1.4 4.4 4.4-4.4 4.4L6 15l3-3zm7 5h5v2h-5z"/></svg>`
+
+// displayGlyph depicts a desktop screen with a window, distinct from Console.
+const displayGlyph = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path fill="#000" d="M3 3h18a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1h-7v2h3v2H7v-2h3v-2H3a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zm1 2v10h16V5H4zm2 2h8v5H6V7zm10 0h2v2h-2V7z"/></svg>`
 
 // consoleGlyph depicts a serial/console screen distinct from Shell and CLI.
 const consoleGlyph = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path fill="#000" d="M3 5h18a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1zm1 2v10h16V7H4zm2 2h4v2H6V9zm0 4h12v2H6v-2zm6-4h6v2h-6V9z"/></svg>`
@@ -115,6 +119,10 @@ func newActionsPanel(
 		theme.NewThemedResource(fyne.NewStaticResource("console.svg", []byte(consoleGlyph))), nil)
 	consoleBtn.OnTapped = func() { onAction(lima.ActionConsole, panel.instance, consoleBtn) }
 	panel.buttons[lima.ActionConsole] = consoleBtn
+	displayBtn := widget.NewButtonWithIcon(string(lima.ActionDisplay),
+		theme.NewThemedResource(fyne.NewStaticResource("display.svg", []byte(displayGlyph))), nil)
+	displayBtn.OnTapped = func() { onAction(lima.ActionDisplay, panel.instance, displayBtn) }
+	panel.buttons[lima.ActionDisplay] = displayBtn
 	panel.commands = widget.NewButtonWithIcon(commandsLabel, theme.ComputerIcon(), nil)
 	panel.commands.OnTapped = func() { onCommands(panel.instance, panel.commands) }
 	panel.content = container.NewVBox(row)
@@ -217,6 +225,11 @@ func (w *Window) showCommands(name string, opener fyne.Focusable) {
 			if command, ok := lima.ConsoleCommand(instance); ok {
 				content.Add(sectionTitle(string(lima.ActionConsole)))
 				content.Add(commandRow(command))
+			}
+			if command, passwordFile, ok := lima.DisplayCommand(instance); ok {
+				content.Add(sectionTitle(string(lima.ActionDisplay)))
+				content.Add(commandRow(command))
+				content.Add(captionLabel("The password is in " + passwordFile))
 			}
 			if command, ok := lima.SSHCommand(instance); ok {
 				content.Add(sectionTitle("SSH"))

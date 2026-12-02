@@ -102,6 +102,16 @@ func main() {
 		NewCloner: func(env environment.Environment) ui.CloneFunc {
 			return client(env).Clone
 		},
+		HasViewer: func() bool {
+			_, found := platform.FindViewer()
+			return found
+		},
+		OpenDisplay: func(ctx context.Context, env environment.Environment, instance lima.Instance) error {
+			return openDisplay(ctx, instance, client(env).Redactor)
+		},
+		NewGuestGraphics: func(env environment.Environment) ui.GuestGraphicsFunc {
+			return client(env).GuestGraphics
+		},
 		NewSnapshots: func(env environment.Environment) ui.Snapshots {
 			return ui.Snapshots{List: client(env).Snapshots, Run: client(env).Snapshot}
 		},
@@ -145,6 +155,19 @@ func main() {
 	stopServing()
 	window.Close()
 	log.Logger.Info("application closed")
+}
+
+// openDisplay shows the VNC display of a running instance in the viewer. The
+// password stays in this function: it reaches the viewer through a private file.
+func openDisplay(ctx context.Context, instance lima.Instance, redactor lima.Redactor) error {
+	session, err := lima.ReadDisplaySession(instance.Dir)
+	if err == nil {
+		err = platform.OpenViewer(ctx, instance.Name, session.Host, session.Port, session.Password)
+	}
+	if err != nil {
+		return errors.New(redactor.Redact(err.Error()))
+	}
+	return nil
 }
 
 // runSerialConsole connects the current terminal to a QEMU serial.sock and

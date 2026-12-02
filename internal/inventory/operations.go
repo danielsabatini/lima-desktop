@@ -104,7 +104,7 @@ func (o Operation) Elapsed(now time.Time) time.Duration {
 func (o Operation) SlowThreshold() time.Duration {
 	switch o.Action {
 	case lima.ActionStop, lima.ActionDelete, lima.ActionProtect, lima.ActionUnprotect,
-		lima.ActionEdit, lima.ActionRename, lima.ActionShell, lima.ActionConsole:
+		lima.ActionEdit, lima.ActionRename, lima.ActionShell, lima.ActionConsole, lima.ActionDisplay:
 		return slowStopThreshold
 	case lima.ActionCreate:
 		return slowCreateThreshold
@@ -126,6 +126,10 @@ type RunFunc func(
 
 // TerminalLaunched confirms the local launch, not a connection to the guest.
 const TerminalLaunched = "Terminal launched"
+
+// ViewerLaunched confirms the launch of the viewer of the display, not a
+// connection to the guest.
+const ViewerLaunched = "Viewer launched"
 
 // Request describes an operation to perform.
 type Request struct {
@@ -313,6 +317,8 @@ func unverifiable(action lima.Action) (message string, ok bool) {
 	switch action {
 	case lima.ActionShell, lima.ActionConsole:
 		return TerminalLaunched, true
+	case lima.ActionDisplay:
+		return ViewerLaunched, true
 	case lima.ActionSnapshotApply:
 		return "Succeeded", true
 	default:

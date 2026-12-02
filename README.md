@@ -55,6 +55,11 @@ snapshots de instâncias estão implementados.
 - Abrir o console serial (`serial.sock`) de instâncias QEMU em execução ou iniciando com
   **Console**, em uma janela externa independente de rede ou SSH (`Ctrl+]` desconecta sem
   desligar a VM), com o comando `socat` equivalente em **CLI**.
+- Usar a interface gráfica de uma instância: a caixa **Graphical display (VNC)** do **Edit** liga a
+  tela (instância desligada) e o botão **Display** abre o `remote-viewer` já autenticado, sem
+  digitar endereço nem senha. O botão só é habilitado com a instância ligada, a tela ativa e o
+  visualizador instalado, e os motivos aparecem em **Instance information**, com aviso quando o
+  convidado não tem driver de vídeo. A resolução é escolhida dentro do convidado.
 - Identidade visual própria, com tema claro, escuro ou o do sistema (escolhidos pelos três ícones
   na barra superior) e diálogo **Help** (`?`) com legenda dos ícones e atalhos de teclado.
 - Uma única cópia da aplicação por usuário. Fechá-la nunca interrompe uma máquina virtual.

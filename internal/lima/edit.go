@@ -20,6 +20,8 @@ type EditRequest struct {
 	// removes all mounts (false).
 	ShareHome *bool
 	Home      string
+	// Display, when not empty, sets video.display: "vnc" or "none".
+	Display string
 }
 
 func (r EditRequest) validate() error {
@@ -30,7 +32,10 @@ func (r EditRequest) validate() error {
 		return errors.New("the new instance name is not valid")
 	case r.NewName != "" && r.NewName == r.Name:
 		return errors.New("the new instance name must be different")
-	case r.NewName == "" && r.CPUs == nil && r.MemoryGiB == nil && r.DiskGiB == nil && r.ShareHome == nil:
+	case r.Display != "" && r.Display != displayVNC && r.Display != displayNone:
+		return errors.New("the display is not valid")
+	case r.NewName == "" && r.CPUs == nil && r.MemoryGiB == nil && r.DiskGiB == nil && r.ShareHome == nil &&
+		r.Display == "":
 		return errors.New("no changes were requested")
 	case r.CPUs != nil && *r.CPUs < 1:
 		return errors.New("an instance needs at least 1 CPU")
@@ -66,6 +71,14 @@ func (r EditRequest) flags(quoteHome bool) []string {
 		} else {
 			flags = append(flags, "--mount-none")
 		}
+	}
+	if r.Display != "" {
+		// The value is one of two fixed words, so it needs no escaping.
+		expression := `.video.display="` + r.Display + `"`
+		if quoteHome {
+			expression = shellQuote(expression)
+		}
+		flags = append(flags, "--set", expression)
 	}
 	return flags
 }

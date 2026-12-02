@@ -51,6 +51,10 @@ type Instance struct {
 	MountsKnown bool
 	// SerialConsole reports that a usable QEMU serial.sock is present.
 	SerialConsole bool
+	// Display is video.display of the configuration ("none" when not set), and
+	// DisplayActive reports that Lima offers its VNC session now.
+	Display       string
+	DisplayActive bool
 	// Access holds the guest user and SSH metadata reported by Lima.
 	Access Access
 	// Message and Errors are already redacted.
@@ -96,6 +100,9 @@ type listEntry struct {
 		SSH struct {
 			LoadDotSSHPubKeys bool `json:"loadDotSSHPubKeys"`
 		} `json:"ssh"`
+		Video struct {
+			Display string `json:"display"`
+		} `json:"video"`
 		Mounts []struct {
 			Location string `json:"location"`
 			Writable bool   `json:"writable"`
@@ -166,6 +173,8 @@ func (c Client) parseInstance(line []byte) (Instance, error) {
 	if instance.VMType == "qemu" && instance.Dir != "" {
 		instance.SerialConsole = platform.HasSerialSocket(instance.Dir)
 	}
+	instance.Display = entry.Config.Video.Display
+	instance.DisplayActive = instance.Display == displayVNC && hasDisplaySession(instance.Dir)
 	for _, mount := range entry.Config.Mounts {
 		instance.Mounts = append(instance.Mounts,
 			Mount{Location: c.Redactor.Redact(mount.Location), Writable: mount.Writable})

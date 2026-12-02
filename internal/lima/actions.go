@@ -27,6 +27,8 @@ const (
 	ActionClone   Action = "Clone"
 	ActionShell   Action = "Shell"
 	ActionConsole Action = "Console"
+	// ActionDisplay opens the graphical display of the instance in a viewer.
+	ActionDisplay Action = "Display"
 	// ActionSnapshots opens the snapshots of an instance. The other three are run
 	// by Client.Snapshot.
 	ActionSnapshots      Action = "Snapshots"
