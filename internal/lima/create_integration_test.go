@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"context"
 	"crypto/sha256"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
@@ -167,15 +168,73 @@ func TestIntegrationTemplates(t *testing.T) {
 		}
 		return
 	}
-	if err != nil || !slices.Contains(templates, "default") || !slices.Contains(templates, "alpine") {
+	names := templateNames(templates)
+	if err != nil || !slices.Contains(names, "default") || !slices.Contains(names, "alpine") {
 		t.Fatalf("Templates() = (%v, %v)", templates, err)
 	}
 	// macOS guests need a driver that only macOS has. Most Linux templates leave
 	// the driver to Lima.
-	if slices.Contains(templates, "macos") || !slices.Contains(templates, "ubuntu") || len(templates) < 40 {
+	if slices.Contains(names, "macos") || !slices.Contains(names, "ubuntu") || len(templates) < 40 {
 		t.Errorf("templates = %v", templates)
 	}
 	t.Logf("%d templates", len(templates))
+}
+
+func TestIntegrationCreateWithLocalImage(t *testing.T) {
+	runner, _ := integrationRunner(t)
+	client := Client{Runner: runner}
+	dir := t.TempDir()
+	image := filepath.Join(dir, `My "ISOs", x\new 'image'.raw`)
+	contents := make([]byte, 1<<20)
+	if err := os.WriteFile(image, contents, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	template := filepath.Join(dir, "template.yaml")
+	const fixture = `vmType: qemu
+arch: x86_64
+images:
+- location: %q
+- arch: x86_64
+  location: %q
+- arch: aarch64
+  location: %q
+containerd:
+  system: false
+  user: false
+`
+	otherImage := filepath.Join(dir, "missing-arm.raw")
+	config := fmt.Sprintf(fixture, filepath.Join(dir, "missing.raw"), filepath.Join(dir, "fallback.raw"), otherImage)
+	if err := os.WriteFile(template, []byte(config), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	request := CreateRequest{Name: "local-image", Template: "default", CPUs: 1, MemoryGiB: 1, DiskGiB: 5,
+		Image: image, ImageArch: "x86_64"}
+	ctx := context.Background()
+	if diagnostic, err := client.create(ctx, request, template, nil); err != nil {
+		t.Fatalf("create: %v (%+v)", err, diagnostic)
+	}
+	instances, err := client.List(ctx)
+	if err != nil || len(instances) != 1 || instances[0].Name != request.Name || instances[0].State != StateStopped {
+		t.Fatalf("instances: %+v (%v)", instances, err)
+	}
+	createdTemplate := filepath.Join(os.Getenv("LIMA_HOME"), request.Name, "lima.yaml")
+	result := mustRun(t, runner, "template", "yq", createdTemplate, `[.images[].location] | to_json(0)`)
+	var locations []string
+	if err := json.Unmarshal(result.Stdout, &locations); err != nil || !slices.Equal(locations, []string{image, image, otherImage}) {
+		t.Fatalf("image locations = %q (%v)", result.Stdout, err)
+	}
+	//nolint:gosec // G304: The test reads its own fixture to check the original was not modified.
+	original, err := os.ReadFile(image)
+	if err != nil || !bytes.Equal(original, contents) {
+		t.Fatalf("original image changed: %v", err)
+	}
+
+	request.Name, request.Image, request.ImageArch = "missing-image", "", ""
+	if _, err := client.create(ctx, request, template, nil); err == nil ||
+		!strings.Contains(err.Error(), "no such file or directory") {
+		t.Fatalf("create without the override: %v", err)
+	}
 }
 
 // TestIntegrationCreateProgress checks that a download is reported as a step

@@ -3,7 +3,6 @@ package ui
 import (
 	"context"
 	"path/filepath"
-	"slices"
 	"strconv"
 	"strings"
 
@@ -63,6 +62,7 @@ type createDialog struct {
 	command                       *widget.Label
 	copy                          *widget.Button
 	confirm, cancel               *keyButton
+	image                         installationImage
 }
 
 // showCreation opens the dialog of a new instance.
@@ -88,7 +88,10 @@ func (w *Window) showCreation(opener fyne.Focusable) {
 	body := container.NewStack(d.loading, d.failure.content, d.form)
 	d.shown = dialog.NewCustomWithoutButtons(newInstanceLabel, container.NewVScroll(body), w.window)
 	d.shown.SetButtons([]fyne.CanvasObject{d.cancel, d.confirm})
-	showDialog(w.window, d.shown, createDialogHeight, opener, nil, func() { w.creating = nil })
+	showDialog(w.window, d.shown, createDialogHeight, opener, nil, func() {
+		d.image.stopInspection()
+		w.creating = nil
+	})
 	d.shown.Resize(fyne.NewSize(createDialogWidth, createDialogHeight))
 	d.load()
 }
@@ -96,7 +99,8 @@ func (w *Window) showCreation(opener fyne.Focusable) {
 // newForm builds the fields, from top to bottom as in the contract.
 func (d *createDialog) newForm() *fyne.Container {
 	changed := func(string) { d.update() }
-	d.template = newKeySelect(changed, d.close)
+	d.template = newKeySelect(d.selectImageTemplate, d.close)
+	d.initImage()
 	field := func() *confirmEntry {
 		entry := newConfirmEntry(d.close)
 		entry.OnChanged = changed
@@ -129,6 +133,7 @@ func (d *createDialog) newForm() *fyne.Container {
 		titled(captionLabel("Disk GiB ("+strconv.Itoa(lima.MinimumDiskGiB)+" or more)"), d.disk))
 	return container.NewVBox(
 		titled(captionLabel("Template"), d.template),
+		d.image.section,
 		titled(captionLabel("Name"), d.name),
 		d.nameProblem,
 		titled(captionLabel(locationLabel), d.location),
@@ -240,7 +245,7 @@ func (d *createDialog) showPart(part fyne.CanvasObject) {
 }
 
 // fill shows the form with its initial values.
-func (d *createDialog) fill(templates []string, host inventory.HostResources) {
+func (d *createDialog) fill(templates []lima.Template, host inventory.HostResources) {
 	d.host = host
 	defaults := inventory.Defaults(host)
 	d.cpusTitle.SetText("CPUs " + limitText(host.CPUs))
@@ -248,11 +253,18 @@ func (d *createDialog) fill(templates []string, host inventory.HostResources) {
 	d.cpus.SetText(strconv.Itoa(defaults.CPUs))
 	d.memory.SetText(strconv.Itoa(defaults.MemoryGiB))
 	d.disk.SetText(strconv.Itoa(defaults.DiskGiB))
-	d.template.SetOptions(templates)
-	selected := preferredTemplate
-	if !slices.Contains(templates, selected) && len(templates) > 0 {
-		selected = templates[0]
+	names := make([]string, len(templates))
+	selected := ""
+	if len(templates) != 0 {
+		selected = templates[0].Name
 	}
+	for i, template := range templates {
+		names[i] = template.Name
+		if template.Name == preferredTemplate {
+			selected = preferredTemplate
+		}
+	}
+	d.template.SetOptions(names)
 	d.template.SetSelected(selected)
 	if !lima.Shareable(d.window.services.Home) {
 		d.share.Disable()
@@ -281,6 +293,11 @@ func (d *createDialog) request() (request lima.CreateRequest, nameProblem string
 	nameProblem = inventory.CheckName(request.Name, d.window.store.Snapshot().Instances,
 		d.window.tracker.Active(request.Name))
 	valid = request.Name != "" && nameProblem == "" && len(problems) == 0 && request.Template != ""
+	if d.image.template.LocalImage {
+		request.Image = d.image.validPath
+		request.ImageArch = d.image.template.Arch
+		valid = valid && request.Image != "" && !d.image.checking
+	}
 	return request, nameProblem, problems, valid
 }
 
@@ -292,7 +309,7 @@ func (d *createDialog) update() {
 	request, nameProblem, problems, valid := d.request()
 	setProblem(d.nameProblem, nameProblem)
 	setProblem(d.resourceProblem, strings.Join(problems, "\n"))
-	setProblem(d.diskWarning, inventory.DiskWarning(request.DiskGiB, d.host))
+	setProblem(d.diskWarning, inventory.CreationSpaceWarning(request.DiskGiB, d.image.size, d.host))
 
 	named := request.Name != "" && nameProblem == ""
 	shownName := namePlaceholder
@@ -304,7 +321,7 @@ func (d *createDialog) update() {
 	if !named {
 		request.Name = temporaryName
 	}
-	command, ok := lima.CreateCommand(request)
+	command, ok := lima.CreateCommand(request, d.window.services.Home)
 	switch {
 	case !ok:
 		command = incompleteCommand
@@ -330,6 +347,20 @@ func (d *createDialog) submit() {
 		return
 	}
 	next := followUp{protect: d.protect.Checked, start: d.start.Checked}
+	if request.Image != "" {
+		d.checkImage(request.Image, func(result imageInspection) {
+			d.applyImageInspection(request.Image, result)
+			current, _, _, valid := d.request()
+			if valid && current == request && next == (followUp{protect: d.protect.Checked, start: d.start.Checked}) {
+				d.finishCreation(request, next)
+			}
+		})
+		return
+	}
+	d.finishCreation(request, next)
+}
+
+func (d *createDialog) finishCreation(request lima.CreateRequest, next followUp) {
 	d.close()
 	d.window.createInstance(request, next)
 }

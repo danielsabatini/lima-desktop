@@ -114,3 +114,18 @@ func DiskWarning(diskGiB int, host HostResources) string {
 	}
 	return "The disk is larger than the free space (" + strconv.Itoa(host.FreeDiskGiB) + " GiB)."
 }
+
+// CreationSpaceWarning also counts the installation image Lima will copy.
+func CreationSpaceWarning(diskGiB int, imageBytes int64, host HostResources) string {
+	if imageBytes <= 0 {
+		return DiskWarning(diskGiB, host)
+	}
+	imageGiB := ((imageBytes - 1) >> 30) + 1
+	if diskGiB < lima.MinimumDiskGiB || host.FreeDiskGiB == UnknownDisk ||
+		int64(diskGiB)+imageGiB <= int64(host.FreeDiskGiB) {
+		return ""
+	}
+	return "The disk (" + strconv.Itoa(diskGiB) + " GiB) and the copy of the image (" +
+		strconv.FormatInt(imageGiB, 10) + " GiB) are larger than the free space (" +
+		strconv.Itoa(host.FreeDiskGiB) + " GiB)."
+}

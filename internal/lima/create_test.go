@@ -62,6 +62,12 @@ func TestClientCreateRefusesUnsafeInput(t *testing.T) {
 		"list of folders":      func(r *CreateRequest) { r.ShareHome = "/home/ana,/etc" },
 		"quoted folder":        func(r *CreateRequest) { r.ShareHome = `/home/"ana` },
 		"line break":           func(r *CreateRequest) { r.ShareHome = "/home/a\nb" },
+		"image with invalid architecture": func(r *CreateRequest) {
+			r.Image, r.ImageArch = "/images/win.iso", `x") | .cpus`
+		},
+		"image as address": func(r *CreateRequest) {
+			r.Image, r.ImageArch = "https://example.com/win.iso", "x86_64"
+		},
 	}
 	for name, change := range changes {
 		t.Run(name, func(t *testing.T) {
@@ -75,7 +81,7 @@ func TestClientCreateRefusesUnsafeInput(t *testing.T) {
 			if !errors.As(err, &structured) || structured.Retryable || len(runner.commands) != 0 {
 				t.Errorf("Create() error = %v, commands = %v", err, runner.commands)
 			}
-			if command, ok := CreateCommand(request); ok {
+			if command, ok := CreateCommand(request, ""); ok {
 				t.Errorf("CreateCommand() = %q, want none", command)
 			}
 		})
@@ -116,14 +122,14 @@ func TestClientCreateFailure(t *testing.T) {
 
 func TestCreateCommand(t *testing.T) {
 	request := validRequest()
-	got, ok := CreateCommand(request)
+	got, ok := CreateCommand(request, "")
 	want := "limactl create --name=dev --cpus=2 --memory=3 --disk=20 --mount-none template:default"
 	if !ok || got != want {
 		t.Errorf("CreateCommand() = (%q, %t), want %q", got, ok, want)
 	}
 
 	request.ShareHome = "/home/o'neil dir"
-	got, _ = CreateCommand(request)
+	got, _ = CreateCommand(request, "")
 	if !strings.Contains(got, `--mount-only='/home/o'\''neil dir'`) {
 		t.Errorf("CreateCommand() = %q, the folder is not quoted", got)
 	}

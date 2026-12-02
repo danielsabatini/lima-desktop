@@ -143,6 +143,7 @@ func main() {
 		},
 		HostResources: hostResources,
 		DirSize:       platform.DirSize,
+		InspectFile:   platform.InspectFile,
 		Home:          home,
 
 		LogFile:  log.Path,

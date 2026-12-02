@@ -1,7 +1,6 @@
 package lima
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -16,13 +15,20 @@ const (
 	// maxTemplateBytes limits a resolved template.
 	maxTemplateBytes = 1 << 20
 	listTemplates    = "list templates"
+	templateQuery    = `{"vmType": .vmType, "os": .os, "arch": .arch, "images": [.images[] | {"location": .location, "arch": .arch}]} | to_json(0)`
 )
 
-// Templates returns the names of the templates of Lima that this computer can
+// Template describes an official template and its first image for the target architecture.
+type Template struct {
+	Name, Driver, OS, Arch, Image string
+	LocalImage                    bool
+}
+
+// Templates returns the templates of Lima that this computer can
 // run. A template that requires a virtualization driver which Lima does not
 // report as available is left out, as are internal and experimental templates and
 // those Lima cannot load.
-func (c Client) Templates(ctx context.Context) ([]string, error) {
+func (c Client) Templates(ctx context.Context) ([]Template, error) {
 	output, err := c.query(ctx, listTemplates, maxInfoBytes, "info")
 	if err != nil {
 		return nil, err
@@ -49,8 +55,8 @@ func (c Client) Templates(ctx context.Context) ([]string, error) {
 
 // runnable keeps the templates that use one of the drivers. If none remains, the
 // error explains the first failure.
-func (c Client) runnable(ctx context.Context, names, drivers []string) ([]string, error) {
-	used := make([]string, len(names))
+func (c Client) runnable(ctx context.Context, names, drivers []string) ([]Template, error) {
+	resolved := make([]Template, len(names))
 	failures := make([]error, len(names))
 	var group sync.WaitGroup
 	slots := make(chan struct{}, templateQueries)
@@ -58,16 +64,16 @@ func (c Client) runnable(ctx context.Context, names, drivers []string) ([]string
 		slots <- struct{}{}
 		group.Go(func() {
 			defer func() { <-slots }()
-			used[i], failures[i] = c.templateDriver(ctx, name)
+			resolved[i], failures[i] = c.resolveTemplate(ctx, name)
 		})
 	}
 	group.Wait()
 
-	var runnable []string
-	for i, name := range names {
+	var runnable []Template
+	for i, template := range resolved {
 		// Without a required driver, Lima chooses one of the available.
-		if failures[i] == nil && (used[i] == "" || slices.Contains(drivers, used[i])) {
-			runnable = append(runnable, name)
+		if failures[i] == nil && (template.Driver == "" || slices.Contains(drivers, template.Driver)) {
+			runnable = append(runnable, template)
 		}
 	}
 	if len(runnable) > 0 {
@@ -88,28 +94,33 @@ func (c Client) runnable(ctx context.Context, names, drivers []string) ([]string
 	return nil, failure
 }
 
-// templateDriver returns the virtualization driver a template requires, or "" if
-// it leaves the choice to Lima. Nothing is created or downloaded.
-func (c Client) templateDriver(ctx context.Context, name string) (string, error) {
+// resolveTemplate asks Lima for the template's effective architecture and images.
+// Nothing is created or downloaded.
+func (c Client) resolveTemplate(ctx context.Context, name string) (Template, error) {
 	output, err := c.query(ctx, listTemplates, maxTemplateBytes,
-		"template", "copy", "--fill", "template:"+name, "-")
+		"template", "yq", "template:"+name, templateQuery)
 	if err != nil {
-		return "", err
+		return Template{}, err
 	}
-	driver, readable := "", false
-	// Only a key at the start of a line is of the template itself: what scripts
-	// contain is indented.
-	for line := range bytes.Lines(output) {
-		// Every template declares its images; without them this is not one.
-		readable = readable || bytes.HasPrefix(line, []byte("images:"))
-		if value, found := bytes.CutPrefix(line, []byte("vmType:")); found {
-			if fields := strings.Fields(string(value)); len(fields) > 0 {
-				driver = strings.Trim(fields[0], `"'`)
-			}
+	var metadata struct {
+		Driver string                            `json:"vmType"`
+		OS     string                            `json:"os"`
+		Arch   string                            `json:"arch"`
+		Images []struct{ Arch, Location string } `json:"images"`
+	}
+	if err := json.Unmarshal(output, &metadata); err != nil {
+		return Template{}, unreadableOutput(listTemplates, err)
+	}
+	if len(metadata.Images) == 0 || !imageArchPattern.MatchString(metadata.Arch) {
+		return Template{}, unreadableOutput(listTemplates, errors.New("template images or architecture are missing or invalid"))
+	}
+	template := Template{Name: name, Driver: metadata.Driver, OS: metadata.OS, Arch: metadata.Arch}
+	for _, image := range metadata.Images {
+		if image.Arch == metadata.Arch {
+			template.Image = image.Location
+			template.LocalImage = IsLocalLocation(image.Location)
+			break
 		}
 	}
-	if !readable {
-		return "", unreadableOutput(listTemplates, errors.New("images are missing"))
-	}
-	return driver, nil
+	return template, nil
 }
