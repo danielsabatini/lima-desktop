@@ -75,7 +75,7 @@ type detailsView struct {
 
 // newDetailsView builds the panel around the actions, the control that shows the
 // commands and the reasons of the unavailable actions.
-func newDetailsView(actions, shell, console, commands, reasons fyne.CanvasObject) *detailsView {
+func newDetailsView(actions, shell, console, display, commands, reasons fyne.CanvasObject) *detailsView {
 	view := &detailsView{values: map[string]*widget.Label{}, state: widget.NewIcon(nil)}
 	for _, field := range detailFields {
 		value := widget.NewLabel("")
@@ -114,7 +114,7 @@ func newDetailsView(actions, shell, console, commands, reasons fyne.CanvasObject
 		// The directory may be long: it takes two columns, and the snapshots the third.
 		container.New(thirds{}, view.detailField("Directory"), tightBox(captionLabel(snapshotsTitle), view.snapshots)),
 		container.New(layout.NewCustomPaddedLayout(theme.InnerPadding(), 0, 0, 0),
-			container.NewGridWithColumns(3, shell, console, commands)),
+			container.NewGridWithColumns(4, shell, console, display, commands)),
 	))
 
 	view.problem = wrappedLabel("")
@@ -136,7 +136,7 @@ func newDetailsView(actions, shell, console, commands, reasons fyne.CanvasObject
 	view.panel = container.NewBorder(view.body, nil, nil, nil, view.information)
 	view.instance = container.NewVScroll(container.NewPadded(view.panel))
 	view.content = container.NewStack(view.empty, view.instance)
-	view.show(nil)
+	view.show(nil, false)
 	return view
 }
 
@@ -189,7 +189,7 @@ func (v *detailsView) showSnapshots(text string) {
 }
 
 // show displays an instance, or the empty state if it is nil.
-func (v *detailsView) show(instance *lima.Instance) {
+func (v *detailsView) show(instance *lima.Instance, noGraphics bool) {
 	if instance == nil {
 		v.instance.Hide()
 		v.empty.Show()
@@ -205,7 +205,7 @@ func (v *detailsView) show(instance *lima.Instance) {
 	setText(v.sshTitle, formatSSHTitle(*instance))
 	v.state.SetResource(statusIcon(instance.State))
 	v.showProblems(*instance)
-	setText(v.notes, instanceNotes(*instance))
+	setText(v.notes, instanceNotes(*instance, noGraphics))
 	v.empty.Hide()
 	v.instance.Show()
 }

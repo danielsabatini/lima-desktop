@@ -20,7 +20,7 @@ func eligibleStates(action lima.Action) []lima.State {
 	case lima.ActionStart:
 		// "limactl start" also recovers instances left broken by a crash.
 		return []lima.State{lima.StateStopped, lima.StateBroken}
-	case lima.ActionStop, lima.ActionRestart, lima.ActionShell:
+	case lima.ActionStop, lima.ActionRestart, lima.ActionShell, lima.ActionDisplay:
 		return []lima.State{lima.StateRunning}
 	case lima.ActionDelete, lima.ActionEdit, lima.ActionRename, lima.ActionClone, lima.ActionSnapshots,
 		lima.ActionSnapshotCreate, lima.ActionSnapshotApply, lima.ActionSnapshotDelete:
@@ -64,6 +64,8 @@ func CheckAction(
 		reason = "Requires Lima " + instance.MinimumLimaVersion + " or later"
 	case action == lima.ActionConsole:
 		reason = consoleReason(instance, activeAction)
+	case action == lima.ActionDisplay:
+		reason = displayReason(instance)
 	case needsUnprotected(action) && instance.Protected:
 		reason = "Instance is protected against deletion. Use Unprotect first"
 	case action == lima.ActionProtect && instance.Protected:
@@ -71,9 +73,14 @@ func CheckAction(
 	case action == lima.ActionUnprotect && !instance.Protected:
 		reason = "Instance is not protected"
 	case !slices.Contains(eligibleStates(action), instance.State):
-		reason = "Not available while the instance is " + string(instance.State)
+		reason = notAvailableWhile(instance.State)
 	}
 	return Availability{Allowed: reason == "", Reason: reason}
+}
+
+// notAvailableWhile explains an action that the state of the instance rules out.
+func notAvailableWhile(state lima.State) string {
+	return "Not available while the instance is " + string(state)
 }
 
 // needsUnprotected lists the actions that the protection against deletion
@@ -100,12 +107,37 @@ func isLifecycleTransition(action lima.Action) bool {
 	return action == lima.ActionStart || action == lima.ActionRestart || action == lima.ActionStop
 }
 
+// The reasons why the display cannot be opened.
+const (
+	DisplayOffReason     = "Turn on Graphical display (VNC) in Edit while the instance is stopped"
+	DisplayRestartReason = "Restart the instance to start its graphical display"
+	// ViewerMissingReason is decided by the interface, which knows the computer.
+	ViewerMissingReason = "Install remote-viewer (package virt-viewer) to open the display"
+)
+
+// displayReason explains why the display of a running instance is not offered.
+func displayReason(instance lima.Instance) string {
+	switch {
+	case instance.State != lima.StateRunning:
+		return notAvailableWhile(instance.State)
+	case DisplayIsOther(instance):
+		return "This instance uses another display" + displayName(instance.Display) +
+			". Change it in Edit while the instance is stopped"
+	case instance.Display != "vnc":
+		return DisplayOffReason
+	case !instance.DisplayActive:
+		return DisplayRestartReason
+	default:
+		return ""
+	}
+}
+
 func consoleReason(instance lima.Instance, activeAction lima.Action) string {
 	switch {
 	case instance.VMType != "qemu":
 		return "Serial console is only available for QEMU instances"
 	case instance.State != lima.StateRunning && !isLifecycleTransition(activeAction):
-		return "Not available while the instance is " + string(instance.State)
+		return notAvailableWhile(instance.State)
 	case !instance.SerialConsole:
 		return "Serial console is not available for this instance"
 	default:

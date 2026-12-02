@@ -31,7 +31,7 @@ const (
 	protectedSnapshotNote = "The instance is protected: Apply and Delete need Unprotect first."
 	ambiguousSnapshotNote = "Lima cannot tell this snapshot apart safely."
 	snapshotsTitle        = "Snapshots"
-	snapshotsHidden       = "Shown when stopped"
+	snapshotsHidden       = "When stopped"
 )
 
 // snapshotDialog lists the snapshots of a stopped instance and starts their

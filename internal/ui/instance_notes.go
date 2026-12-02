@@ -20,6 +20,9 @@ const (
 	allocatedNote    = "CPUs, memory and disk show what is allocated, not what is in use."
 	consoleLoginNote = "Lima uses SSH keys by default. To log in through Console, set a password in Shell first."
 	forcedStopNote   = "Stopping may take a few minutes: Lima forces it if the guest does not respond."
+	resolutionNote   = "Choose the screen resolution in the display settings of the guest."
+	noGraphicsNote   = "The guest has no graphics driver: Display shows text only. " +
+		"Use a kernel with graphics support (for example, linux-image-amd64 on Debian cloud images)."
 )
 
 // experimentalGuests are the systems that Lima documents as experimental, with
@@ -32,7 +35,8 @@ var experimentalGuests = []struct{ system, since string }{
 
 // instanceNotes returns the notes that apply to an instance, one for each line.
 // The system of the instance is the one shown to the user.
-func instanceNotes(instance lima.Instance) string {
+// noGraphics reports that the guest has no graphics device.
+func instanceNotes(instance lima.Instance, noGraphics bool) string {
 	notes := sharingNotes(instance)
 	if instance.State == lima.StateBroken {
 		notes = append(notes, brokenNote)
@@ -43,6 +47,12 @@ func instanceNotes(instance lima.Instance) string {
 	notes = append(notes, diskNote, allocatedNote)
 	if instance.VMType == "qemu" {
 		notes = append(notes, consoleLoginNote)
+	}
+	if noGraphics {
+		notes = append(notes, noGraphicsNote)
+	}
+	if instance.Display == "vnc" {
+		notes = append(notes, resolutionNote)
 	}
 	for _, guest := range experimentalGuests {
 		if strings.HasPrefix(instance.OS, guest.system) {

@@ -35,7 +35,7 @@ func TestSnapshotFieldFollowsTheState(t *testing.T) {
 	}
 
 	selectInstance(t, window, "web")
-	if snapshotField(window) != "Shown when stopped" || highlighted(window) {
+	if snapshotField(window) != "When stopped" || highlighted(window) {
 		t.Errorf("running: %q, highlighted = %t", snapshotField(window), highlighted(window))
 	}
 	fake.held = nil
@@ -117,7 +117,7 @@ func TestSnapshotFieldIsReadAgain(t *testing.T) {
 	fake.snapshots = []string{"x"}
 	fake.instances[0].State = lima.StateRunning
 	fake.poll(context.Background())
-	if snapshotField(window) != "Shown when stopped" {
+	if snapshotField(window) != "When stopped" {
 		t.Errorf("while running: %q", snapshotField(window))
 	}
 	fake.instances[0].State = lima.StateStopped
@@ -176,7 +176,7 @@ func TestSnapshotFieldIgnoresAnotherInstance(t *testing.T) {
 	selectInstance(t, window, "web")
 	read()
 
-	if snapshotField(window) != "Shown when stopped" || highlighted(window) {
+	if snapshotField(window) != "When stopped" || highlighted(window) {
 		t.Errorf("web shows %q, highlighted = %t", snapshotField(window), highlighted(window))
 	}
 	selectInstance(t, window, "db")

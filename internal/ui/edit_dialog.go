@@ -26,6 +26,8 @@ const (
 	unknownShareNote    = "Shared folders are unknown for this instance."
 	replaceMountsNote   = "Changing this replaces the custom folders currently shared with this instance."
 	diskOnlyGrowsLabel  = "The disk can only grow."
+	displayLabel        = "Graphical display (VNC)"
+	displayNote         = "Open it with Display while the instance runs. The guest needs a desktop and a graphics driver."
 )
 
 // editDialog changes name, resources and home sharing of a stopped instance.
@@ -48,9 +50,12 @@ type editDialog struct {
 	resourceProblem, diskWarning *widget.Label
 	share                        *keyCheck
 	shareReason, replaceWarning  *widget.Label
-	command                      *widget.Label
-	copy                         *widget.Button
-	confirm, cancel              *keyButton
+	// display turns the VNC display of Lima on or off.
+	display         *keyCheck
+	displayNote     *widget.Label
+	command         *widget.Label
+	copy            *widget.Button
+	confirm, cancel *keyButton
 }
 
 // showEdit opens the edit dialog for a stopped instance.
@@ -95,6 +100,9 @@ func (d *editDialog) newForm() *fyne.Container {
 	d.diskWarning = problemLabel(widget.WarningImportance)
 
 	d.share = newKeyCheck(shareLabel, func(bool) { d.update() }, d.close)
+	d.display = newKeyCheck(displayLabel, func(bool) { d.update() }, d.close)
+	d.displayNote = problemLabel(widget.MediumImportance)
+	setProblem(d.displayNote, displayNote)
 	d.shareReason = problemLabel(widget.WarningImportance)
 	d.replaceWarning = problemLabel(widget.WarningImportance)
 	setProblem(d.replaceWarning, "")
@@ -119,6 +127,8 @@ func (d *editDialog) newForm() *fyne.Container {
 		d.share,
 		d.shareReason,
 		d.replaceWarning,
+		d.display,
+		d.displayNote,
 		titled(captionLabel(equivalentCommand),
 			container.NewBorder(nil, nil, nil, container.NewCenter(d.copy), d.command)),
 	)
@@ -155,6 +165,11 @@ func (d *editDialog) fill(host inventory.HostResources) {
 
 	d.initialShare, d.customMounts = inventory.ShareState(d.instance)
 	d.share.SetChecked(d.initialShare)
+	d.display.SetChecked(inventory.DisplayChecked(d.instance))
+	if inventory.DisplayIsOther(d.instance) {
+		setProblem(d.displayNote, "This instance uses another display ("+d.instance.Display+
+			"). Check the box to use VNC instead.")
+	}
 	switch {
 	case !d.instance.MountsKnown:
 		d.share.Disable()
@@ -190,6 +205,10 @@ func (d *editDialog) request() (
 	)
 	if !d.instance.Protected && newName != d.instance.Name {
 		request.NewName = newName
+		changed = true
+	}
+	if display := inventory.DisplayChange(d.instance, d.display.Checked); display != "" {
+		request.Display = display
 		changed = true
 	}
 	return request, "", nil, disk, changed, changed

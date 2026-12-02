@@ -123,6 +123,9 @@ func BuildEditRequest(
 
 // RecheckEdit protects changes whose safety depends on the latest listing.
 func RecheckEdit(request lima.EditRequest, original, current lima.Instance) error {
+	if err := recheckDisplay(request, original, current); err != nil {
+		return err
+	}
 	if request.ShareHome != nil && (!current.MountsKnown || !slices.Equal(original.Mounts, current.Mounts)) {
 		return errors.New("shared folders changed; reopen Edit to review the current folders")
 	}
@@ -146,7 +149,8 @@ func ConfirmEdit(request lima.EditRequest) func(lima.Instance, bool) bool {
 			(request.CPUs == nil || instance.Resources.CPUs != nil && *instance.Resources.CPUs == *request.CPUs) &&
 			matchesGiB(request.MemoryGiB, instance.Resources.Memory) &&
 			matchesGiB(request.DiskGiB, instance.Resources.Disk) &&
-			matchesHomeSharing(request.ShareHome, instance)
+			matchesHomeSharing(request.ShareHome, instance) &&
+			matchesDisplay(request.Display, instance)
 	}
 }
 

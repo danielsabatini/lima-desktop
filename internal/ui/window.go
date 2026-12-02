@@ -113,6 +113,7 @@ type Window struct {
 type lister struct {
 	list        inventory.ListFunc
 	guest       inventory.GuestFunc
+	graphics    GuestGraphicsFunc
 	limaVersion string
 }
 
@@ -156,7 +157,8 @@ func newWindow(app fyne.App, services Services, dispatch dispatcher) *Window {
 		w.showOperationDetails(operation, opener)
 	})
 	w.details = newDetailsView(w.actions.content, w.actions.button(lima.ActionShell),
-		w.actions.button(lima.ActionConsole), w.actions.commands, w.actions.reasons)
+		w.actions.button(lima.ActionConsole), w.actions.button(lima.ActionDisplay), w.actions.commands,
+		w.actions.reasons)
 	w.listing = newInstanceList(w.showSelection, w.rowState, w.request)
 	w.failure = newProblemView("", w.refresh)
 	w.banner = newProblemView("Outdated", w.refresh)
@@ -264,6 +266,7 @@ func (w *Window) discover() {
 		var list inventory.ListFunc
 		var act inventory.RunFunc
 		var guest inventory.GuestFunc
+		var graphics GuestGraphicsFunc
 		var creating creator
 		if env.Readiness == environment.Ready {
 			list, act = services.NewLister(env), services.NewActions(env)
@@ -271,8 +274,11 @@ func (w *Window) discover() {
 			if services.NewGuestOS != nil {
 				guest = services.NewGuestOS(env)
 			}
+			if services.NewGuestGraphics != nil {
+				graphics = services.NewGuestGraphics(env)
+			}
 		}
-		return func() { w.showEnvironment(env, list, act, guest, creating) }
+		return func() { w.showEnvironment(env, list, act, guest, graphics, creating) }
 	})
 }
 
@@ -305,7 +311,7 @@ func (w *Window) run(work func(context.Context) (update func())) {
 
 func (w *Window) showEnvironment(
 	env environment.Environment, list inventory.ListFunc, act inventory.RunFunc, guest inventory.GuestFunc,
-	creating creator,
+	graphics GuestGraphicsFunc, creating creator,
 ) {
 	w.env, w.list, w.act = env, list, act
 	// What was read from the previous environment is no longer valid.
@@ -333,7 +339,7 @@ func (w *Window) showEnvironment(
 		w.showView(w.setup.content)
 		return
 	}
-	w.polled.Store(&lister{list: list, guest: guest, limaVersion: env.LimaVersion})
+	w.polled.Store(&lister{list: list, guest: guest, graphics: graphics, limaVersion: env.LimaVersion})
 	w.showView(w.loading.content)
 	w.refresh()
 	// Read ahead, so that the dialog of a new instance opens filled.
@@ -429,38 +435,68 @@ func (w *Window) rediscoverIfLost() {
 	}
 }
 
+// copyFromCLI is what to do when a terminal or a viewer cannot be opened.
+const copyFromCLI = "Copy the command from CLI and run it in your terminal"
+
 // askGuests asks, away from the interface goroutine, the running guests that are
 // not yet known for their system. Listings are never delayed by it.
 func (w *Window) askGuests() {
 	backend := w.polled.Load()
-	if backend == nil || backend.guest == nil || !w.asking.CompareAndSwap(false, true) {
+	if backend == nil || (backend.guest == nil && backend.graphics == nil) || !w.asking.CompareAndSwap(false, true) {
 		return
 	}
-	snapshot := w.store.Snapshot()
-	var targets []string
-	if snapshot.Err == nil {
-		targets = w.guests.Targets(snapshot.Instances, backend.limaVersion, w.tracker.Active)
-	}
-	if len(targets) == 0 {
+	systems, graphics := w.guestTargets(backend)
+	if len(systems) == 0 && len(graphics) == 0 {
 		w.asking.Store(false)
 		return
 	}
 
 	w.run(func(ctx context.Context) func() {
 		defer w.asking.Store(false)
-		for _, name := range targets {
-			system, err := backend.guest(ctx, name)
-			if err != nil {
-				w.logger.Debug("guest system unavailable", "instance", name, "error", err)
-			}
-			w.guests.Record(name, system, err)
-		}
+		w.askSystems(ctx, backend, systems)
+		w.askGraphics(ctx, backend, graphics)
 		return func() {
 			if w.ready.Visible() {
 				w.render()
 			}
 		}
 	})
+}
+
+// guestTargets returns the guests to ask for their system and for their graphics
+// device.
+func (w *Window) guestTargets(backend *lister) (systems, graphics []string) {
+	snapshot := w.store.Snapshot()
+	if snapshot.Err != nil {
+		return nil, nil
+	}
+	if backend.guest != nil {
+		systems = w.guests.Targets(snapshot.Instances, backend.limaVersion, w.tracker.Active)
+	}
+	if backend.graphics != nil {
+		graphics = w.guests.GraphicsTargets(snapshot.Instances, backend.limaVersion, w.tracker.Active)
+	}
+	return systems, graphics
+}
+
+func (w *Window) askSystems(ctx context.Context, backend *lister, names []string) {
+	for _, name := range names {
+		system, err := backend.guest(ctx, name)
+		if err != nil {
+			w.logger.Debug("guest system unavailable", "instance", name, "error", err)
+		}
+		w.guests.Record(name, system, err)
+	}
+}
+
+func (w *Window) askGraphics(ctx context.Context, backend *lister, names []string) {
+	for _, name := range names {
+		has, err := backend.graphics(ctx, name)
+		if err != nil {
+			w.logger.Debug("guest graphics unavailable", "instance", name, "error", err)
+		}
+		w.guests.RecordGraphics(name, has, err)
+	}
 }
 
 // system is the guest operating system to show: what the guest reported, or the
@@ -552,13 +588,13 @@ func observedState(instances []lima.Instance) func(name string) (lima.State, boo
 // showSelection fills the details panel; instance is nil without a selection.
 func (w *Window) showSelection(instance *lima.Instance) {
 	if instance == nil {
-		w.details.show(nil)
+		w.details.show(nil, false)
 		w.actions.show(nil, nil)
 		return
 	}
 	shown := *instance
 	shown.OS = w.system(*instance)
-	w.details.show(&shown)
+	w.details.show(&shown, w.noGraphics(*instance))
 	w.actions.show(instance, func(action lima.Action) inventory.Availability {
 		return w.check(*instance, action)
 	})
@@ -566,8 +602,24 @@ func (w *Window) showSelection(instance *lima.Instance) {
 	w.details.relayout()
 }
 
+// noGraphics reports a running guest with an active display that has no
+// graphics device, so that the display shows text only.
+func (w *Window) noGraphics(instance lima.Instance) bool {
+	has, known := w.guests.Graphics(instance.Name)
+	return known && !has && instance.State == lima.StateRunning && instance.DisplayActive
+}
+
 func (w *Window) check(instance lima.Instance, action lima.Action) inventory.Availability {
-	return inventory.CheckAction(w.env, instance, w.tracker.ActiveAction(instance.Name), action)
+	availability := inventory.CheckAction(w.env, instance, w.tracker.ActiveAction(instance.Name), action)
+	// Only the computer knows whether the viewer is installed.
+	if action == lima.ActionDisplay && availability.Allowed && !w.viewerInstalled() {
+		return inventory.Availability{Reason: inventory.ViewerMissingReason}
+	}
+	return availability
+}
+
+func (w *Window) viewerInstalled() bool {
+	return w.services.HasViewer != nil && w.services.HasViewer()
 }
 
 func (w *Window) rowState(instance lima.Instance) rowState {
@@ -592,6 +644,8 @@ func (w *Window) request(action lima.Action, name string, opener fyne.Focusable)
 		w.openShell(name)
 	case lima.ActionConsole:
 		w.openConsole(name)
+	case lima.ActionDisplay:
+		w.openDisplay(name)
 	case lima.ActionDelete:
 		confirmDelete(w.window, name, opener, perform)
 	default:
@@ -612,7 +666,7 @@ func (w *Window) openShell(name string) {
 			if err != nil {
 				err = &lima.Error{
 					Cause: err.Error(), Err: err, Retryable: true,
-					SuggestedAction: "Copy the command from CLI and run it in your terminal",
+					SuggestedAction: copyFromCLI,
 				}
 			}
 			return lima.Diagnostic{}, err
@@ -637,7 +691,33 @@ func (w *Window) openConsole(name string) {
 			if err != nil {
 				err = &lima.Error{
 					Cause: err.Error(), Err: err, Retryable: true,
-					SuggestedAction: "Copy the command from CLI and run it in your terminal",
+					SuggestedAction: copyFromCLI,
+				}
+			}
+			return lima.Diagnostic{}, err
+		},
+	})
+}
+
+// openDisplay shows the graphical display of a running instance in the viewer.
+func (w *Window) openDisplay(name string) {
+	open, env := w.services.OpenDisplay, w.env
+	if w.list == nil || open == nil || !w.viewerInstalled() {
+		return
+	}
+	var current lima.Instance
+	w.launch(inventory.Request{
+		Env: env, Action: lima.ActionDisplay, Name: name, List: w.list,
+		Recheck: func(instance lima.Instance) error {
+			current = instance
+			return nil
+		},
+		Run: func(ctx context.Context, _ lima.Action, _ string, _ lima.ProgressFunc) (lima.Diagnostic, error) {
+			err := open(ctx, env, current)
+			if err != nil {
+				err = &lima.Error{
+					Cause: err.Error(), Err: err, Retryable: true,
+					SuggestedAction: copyFromCLI,
 				}
 			}
 			return lima.Diagnostic{}, err
@@ -665,7 +745,8 @@ func (w *Window) launch(request inventory.Request) {
 		operationAttributes(request.Action, name, request.TargetName, request.Snapshot)...)
 	// The operation may change the system that runs in the instance.
 	if request.Action != lima.ActionProtect && request.Action != lima.ActionUnprotect &&
-		request.Action != lima.ActionShell && request.Action != lima.ActionConsole {
+		request.Action != lima.ActionShell && request.Action != lima.ActionConsole &&
+		request.Action != lima.ActionDisplay {
 		w.guests.Forget(name)
 	}
 	// So may the system kept for the name that the operation gives away.

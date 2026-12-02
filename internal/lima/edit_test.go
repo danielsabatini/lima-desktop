@@ -32,6 +32,21 @@ func TestClientEditArguments(t *testing.T) {
 			[]string{"edit", "--cpus=2", "--mount-none", "--", "dev"},
 			"limactl edit --cpus=2 --mount-none dev",
 		},
+		"display on": {
+			EditRequest{Name: "dev", Display: "vnc"},
+			[]string{"edit", "--set", `.video.display="vnc"`, "--", "dev"},
+			`limactl edit --set '.video.display="vnc"' dev`,
+		},
+		"display off with resources": {
+			EditRequest{Name: "dev", CPUs: intPtr(2), Display: "none"},
+			[]string{"edit", "--cpus=2", "--set", `.video.display="none"`, "--", "dev"},
+			`limactl edit --cpus=2 --set '.video.display="none"' dev`,
+		},
+		"rename with display": {
+			EditRequest{Name: "dev", NewName: "staging", Display: "vnc"},
+			[]string{"rename", "--set", `.video.display="vnc"`, "--", "dev", "staging"},
+			`limactl rename --set '.video.display="vnc"' dev staging`,
+		},
 		"rename only": {
 			EditRequest{Name: "dev", NewName: "staging"},
 			[]string{"rename", "--", "dev", "staging"},
@@ -74,6 +89,8 @@ func TestClientEditRefusesUnsafeOrEmptyInput(t *testing.T) {
 		"bad new name":  {Name: "dev", NewName: "--start"},
 		"flag name":     {Name: "--force", CPUs: intPtr(2)},
 		"zero cpu":      {Name: "dev", CPUs: intPtr(0)},
+		"other display": {Name: "dev", Display: "gtk"},
+		"display text":  {Name: "dev", Display: `vnc"; .x=1`},
 		"zero mem":      {Name: "dev", MemoryGiB: intPtr(0)},
 		"small disk":    {Name: "dev", DiskGiB: intPtr(MinimumDiskGiB - 1)},
 		"huge disk":     {Name: "dev", DiskGiB: intPtr(MaximumDiskGiB + 1)},

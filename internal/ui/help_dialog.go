@@ -16,6 +16,7 @@ func (w *Window) showHelp(opener fyne.Focusable) {
 		wrappedLabel(
 			"• Start (play), Stop (square), Restart (replay)\n"+
 				"• Protect / Unprotect (padlock shows current state), Edit (pencil), Clone (two sheets), Snapshots (camera), Delete (trash)\n"+
+				"• Display (monitor): opens the graphical screen of a running instance\n"+
 				"• Top bar: System / Light / Dark theme  |  Refresh, Troubleshoot (wrench), Help (?)",
 		),
 		sectionTitle("Keyboard shortcuts"),
