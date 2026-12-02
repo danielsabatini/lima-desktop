@@ -1,16 +1,193 @@
 package ui
 
 import (
+	"bytes"
+	"context"
+	"log/slog"
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"fyne.io/fyne/v2"
+	"fyne.io/fyne/v2/lang"
 	"fyne.io/fyne/v2/test"
+	"fyne.io/fyne/v2/widget"
 
 	"lima-desktop/internal/inventory"
 	"lima-desktop/internal/lima"
 )
+
+func TestLocalInstallationImage(t *testing.T) {
+	fake := creatingServices()
+	var log bytes.Buffer
+	fake.logger = slog.New(slog.NewTextHandler(&log, nil))
+	fake.templates = append(fake.templates, "windows-11", "windows-2025")
+	expected := filepath.Join(fake.home, "Downloads", "default.iso")
+	chosen := filepath.Join(fake.home, "My images", "win.iso")
+	var available bool
+	fake.templateDetails = map[string]lima.Template{
+		"windows-11":   {Arch: "x86_64", OS: "Windows", LocalImage: true, Image: "~/Downloads/default.iso"},
+		"windows-2025": {OS: "Windows"},
+	}
+	fake.inspectFile = func(path string) (int64, string) {
+		if (path == chosen || path == expected) && available {
+			return 45 << 30, ""
+		}
+		return 0, "The file does not exist."
+	}
+	w := openWindow(t, fake)
+	d := openCreation(t, w)
+	d.name.SetText("win-lab")
+	d.start.SetChecked(false)
+	if d.image.section.Visible() {
+		t.Fatal("default shows the image section")
+	}
+	d.template.SetSelected("windows-11")
+	assertShows(t, w, "Installation image (x86_64)", "Download Windows 11",
+		"The template expects default.iso in ~/Downloads.", "English (United States)",
+		"Choose the installation image to create the instance.")
+	if !d.confirm.Disabled() {
+		t.Fatal("Create enabled without an image")
+	}
+	d.image.path.SetText("https://example.com/win.iso")
+	assertShows(t, w, "Choose a file on this computer, not an address.")
+	available = true
+	d.image.path.SetText(chosen)
+	if d.confirm.Disabled() || !strings.Contains(d.command.Text, `"~/My images/win.iso"`) {
+		t.Fatalf("Create disabled or incorrect command: %q", d.command.Text)
+	}
+	assertShows(t, w, "The disk (100 GiB) and the copy of the image (45 GiB) are larger than the free space (144 GiB).")
+	available = false
+	test.Tap(&d.confirm.Button)
+	assertShows(t, w, "The file does not exist.")
+	if !d.confirm.Disabled() || w.creating != d {
+		t.Fatal("revalidation did not keep the dialog open and disable Create")
+	}
+	d.template.SetSelected("windows-2025")
+	if d.image.section.Visible() || strings.Contains(d.command.Text, "--set") {
+		t.Fatal("the ISO leaked into a download model")
+	}
+	available = true
+	d.template.SetSelected("windows-11")
+	if d.image.path.Text != expected || d.confirm.Disabled() {
+		t.Fatalf("prefill = %q, disabled = %t", d.image.path.Text, d.confirm.Disabled())
+	}
+	d.image.path.SetText(chosen)
+	assertInstallationImageSubmitted(t, d, fake, chosen, &log)
+}
+
+func assertInstallationImageSubmitted(t *testing.T, d *createDialog, fake *fakeServices, chosen string, log *bytes.Buffer) {
+	t.Helper()
+	d.image.path.TypedKey(&fyne.KeyEvent{Name: fyne.KeyReturn})
+	if len(fake.created) != 0 {
+		t.Fatal("Enter in the image field confirmed the creation")
+	}
+	test.Tap(&d.confirm.Button)
+	if len(fake.created) != 1 || fake.created[0].Image != chosen || fake.created[0].ImageArch != "x86_64" {
+		t.Fatalf("create requests = %+v", fake.created)
+	}
+	if output := log.String(); !strings.Contains(output, "action=Create instance=win-lab") || strings.Contains(output, chosen) {
+		t.Errorf("Create log = %q", output)
+	}
+}
+
+func TestReadInstallationImageTimeout(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Millisecond)
+	defer cancel()
+	unblock := make(chan struct{})
+	defer close(unblock)
+	got := readInstallationImage(ctx, make(chan struct{}, 1), func(string) (int64, string) {
+		<-unblock
+		return 1, ""
+	}, "/image.iso")
+	if got.size != 0 || got.problem != "The file cannot be read." {
+		t.Errorf("result = %+v", got)
+	}
+}
+
+func TestImageInspectionIgnoresPreviousSelection(t *testing.T) {
+	fake := creatingServices()
+	fake.templates = append(fake.templates, "local")
+	fake.templateDetails = map[string]lima.Template{
+		"local": {Arch: "x86_64", LocalImage: true, Image: "~/Downloads/default.raw"},
+	}
+	fake.inspectFile = func(string) (int64, string) { return 42, "" }
+	w := openWindow(t, fake)
+	d := openCreation(t, w)
+	d.name.SetText("local-lab")
+
+	var held []func()
+	fake.held = &held
+	d.template.SetSelected("local")
+	d.image.path.SetText(filepath.Join(fake.home, "chosen.raw"))
+	if len(held) != 2 || !d.confirm.Disabled() {
+		t.Fatalf("expected prefill and chosen file pending, got %d", len(held))
+	}
+	held[1]()
+	held[0]()
+	if d.image.validPath != filepath.Join(fake.home, "chosen.raw") || d.confirm.Disabled() {
+		t.Fatalf("stale prefill replaced the current selection: %q", d.image.validPath)
+	}
+	if strings.Contains(visibleText(w), "Download Windows 11") {
+		t.Fatal("non-Windows template shows the Windows download link")
+	}
+}
+
+func TestInstallationImagePicker(t *testing.T) {
+	fake := creatingServices()
+	fake.home = t.TempDir()
+	dir := filepath.Join(fake.home, "ISO fixtures")
+	if err := os.Mkdir(dir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	selected := filepath.Join(dir, "new image %.raw")
+	if err := os.WriteFile(selected, []byte("image"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	fake.templates = append(fake.templates, "local")
+	fake.templateDetails = map[string]lima.Template{
+		"local": {Arch: "x86_64", LocalImage: true, Image: "~/ISO fixtures/default.raw"},
+	}
+	fake.inspectFile = func(path string) (int64, string) {
+		if path == selected {
+			return 1, ""
+		}
+		return 0, "The file does not exist."
+	}
+	w := openWindow(t, fake)
+	d := openCreation(t, w)
+	d.template.SetSelected("local")
+	d.image.path.SetText(filepath.Join(dir, "selected.raw"))
+	test.Tap(findButton(t, w, "Choose…"))
+	assertShows(t, w, "ISO fixtures", lang.L("Open"))
+	test.Tap(findButton(t, w, lang.L("Cancel")))
+	if w.creating != d || d.image.path.Text != filepath.Join(dir, "selected.raw") {
+		t.Fatal("canceling the file picker changed the entered path or closed the creation")
+	}
+	test.Tap(findButton(t, w, "Choose…"))
+	var selectItem func(int)
+	walkWindow(w, func(object fyne.CanvasObject) {
+		switch list := object.(type) {
+		case *widget.GridWrap:
+			selectItem = list.Select
+		case *widget.List:
+			if list.Length() == 2 { // Parent folder and the only file in the fixture.
+				selectItem = list.Select
+			}
+		}
+	})
+	if selectItem == nil {
+		t.Fatal("the picker has no file list")
+	}
+	selectItem(1)
+	test.Tap(findButton(t, w, lang.L("Open")))
+	if d.image.validPath != selected {
+		t.Fatalf("selected %q, want %q", d.image.validPath, selected)
+	}
+}
 
 func creatingServices() *fakeServices {
 	fake := runningAndStopped()

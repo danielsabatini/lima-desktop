@@ -88,8 +88,9 @@ type Window struct {
 	// creator is empty until the environment is ready.
 	creator creator
 	// templates are those of the current environment, once read.
-	templates        []string
+	templates        []lima.Template
 	readingTemplates bool
+	imageReads       chan struct{}
 	// environments counts the ones shown, to discard results of an older one.
 	environments uint64
 	// creating, editing and cloning hold the open dialogs, or nil.
@@ -146,7 +147,8 @@ func newWindow(app fyne.App, services Services, dispatch dispatcher) *Window {
 		loading:  newLoadingView(),
 		empty:    newEmptyView(),
 
-		followUps: map[string]followUp{},
+		followUps:  map[string]followUp{},
+		imageReads: make(chan struct{}, 1),
 	}
 	w.ctx, w.cancel = context.WithCancel(context.Background())
 	w.tracker = inventory.NewTracker(w.store, dispatch.now, nil, w.operationChanged)

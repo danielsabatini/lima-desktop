@@ -34,6 +34,8 @@ type CreateRequest struct {
 	// ShareHome is a folder of the host that the instance may read, or empty for
 	// none.
 	ShareHome string
+	Image     string
+	ImageArch string
 }
 
 // Shareable reports whether a folder can be given to limactl without being read
@@ -56,9 +58,15 @@ func (r CreateRequest) validate() error {
 		return errors.New("the disk size is not valid")
 	case r.ShareHome != "" && !Shareable(r.ShareHome):
 		return errors.New("the home folder cannot be shared")
-	default:
-		return nil
+	case r.Image != "" || r.ImageArch != "":
+		if !imageArchPattern.MatchString(r.ImageArch) {
+			return errors.New("the installation image architecture is not valid")
+		}
+		if _, problem := ImagePathProblem(r.Image, ""); problem != "" {
+			return errors.New(problem)
+		}
 	}
+	return nil
 }
 
 // flags returns the flags of "limactl create". One of the sharing flags is always
@@ -69,24 +77,33 @@ func (r CreateRequest) flags() []string {
 		// Without the suffix ":w" the folder is read only.
 		mount = "--mount-only=" + r.ShareHome
 	}
-	return []string{
+	flags := []string{
 		"--name=" + r.Name,
 		"--cpus=" + strconv.Itoa(r.CPUs),
 		"--memory=" + strconv.Itoa(r.MemoryGiB),
 		"--disk=" + strconv.Itoa(r.DiskGiB),
 		mount,
 	}
+	if r.Image != "" {
+		flags = append(flags, "--set="+imageExpression(r.ImageArch, r.Image))
+	}
+	return flags
 }
 
 // CreateCommand returns the command a user can type to create the instance
 // (FR-008). ok is false for a request that would be refused.
-func CreateCommand(request CreateRequest) (command string, ok bool) {
+func CreateCommand(request CreateRequest, home string) (command string, ok bool) {
 	if request.validate() != nil {
 		return "", false
 	}
-	words := append([]string{"limactl", "create"}, request.flags()...)
-	if request.ShareHome != "" {
-		words[len(words)-1] = "--mount-only=" + shellQuote(request.ShareHome)
+	request.Image = relativeImagePath(request.Image, home)
+	words := []string{"limactl", "create"}
+	for _, flag := range request.flags() {
+		key, value, found := strings.Cut(flag, "=")
+		if found {
+			flag = key + "=" + shellQuote(value)
+		}
+		words = append(words, flag)
 	}
 	return strings.Join(append(words, "template:"+request.Template), " "), true
 }

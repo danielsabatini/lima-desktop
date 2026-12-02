@@ -12,6 +12,23 @@ import (
 	"lima-desktop/internal/lima"
 )
 
+func TestCreationSpaceWarning(t *testing.T) {
+	host := HostResources{FreeDiskGiB: 102}
+	if warning := CreationSpaceWarning(100, 2<<30, host); warning != "" {
+		t.Errorf("unexpected warning: %q", warning)
+	}
+	if warning := CreationSpaceWarning(100, 2<<30+1, host); warning !=
+		"The disk (100 GiB) and the copy of the image (3 GiB) are larger than the free space (102 GiB)." {
+		t.Errorf("warning = %q", warning)
+	}
+	if warning := CreationSpaceWarning(110, 0, host); warning != DiskWarning(110, host) {
+		t.Errorf("no-image warning = %q", warning)
+	}
+	if warning := CreationSpaceWarning(100, 10<<30, HostResources{FreeDiskGiB: UnknownDisk}); warning != "" {
+		t.Errorf("unknown disk warning = %q", warning)
+	}
+}
+
 // creation requests the creation of an instance that run adds to Lima.
 func (f *fakeLima) creation(name string, run func() error) Request {
 	return Request{

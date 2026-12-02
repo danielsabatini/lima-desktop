@@ -54,17 +54,19 @@ type fakeServices struct {
 	watchers int
 	watchCtx context.Context
 	// templates are offered by the creation, and created are its requests.
-	templates     []string
-	templatesErr  error
-	templateLoads int
-	host          inventory.HostResources
-	home          string
-	created       []lima.CreateRequest
-	createErr     error
-	edited        []lima.EditRequest
-	editErr       error
-	cloned        []lima.CloneRequest
-	cloneErr      error
+	templates       []string
+	templateDetails map[string]lima.Template
+	inspectFile     func(string) (int64, string)
+	templatesErr    error
+	templateLoads   int
+	host            inventory.HostResources
+	home            string
+	created         []lima.CreateRequest
+	createErr       error
+	edited          []lima.EditRequest
+	editErr         error
+	cloned          []lima.CloneRequest
+	cloneErr        error
 	// snapshots are those of any instance. snapshotKeep ignores the changes.
 	snapshots        []string
 	snapshotListErr  error
@@ -134,6 +136,7 @@ func (f *fakeServices) services() Services {
 			}
 		},
 		NewTemplates: func(environment.Environment) TemplatesFunc { return f.listTemplates },
+		InspectFile:  f.inspectFile,
 		NewCreator:   func(environment.Environment) CreateFunc { return f.create },
 		NewEditor:    func(environment.Environment) EditFunc { return f.edit },
 		NewCloner:    func(environment.Environment) CloneFunc { return f.clone },
@@ -161,9 +164,15 @@ func (f *fakeServices) services() Services {
 	}
 }
 
-func (f *fakeServices) listTemplates(context.Context) ([]string, error) {
+func (f *fakeServices) listTemplates(context.Context) ([]lima.Template, error) {
 	f.templateLoads++
-	return slices.Clone(f.templates), f.templatesErr
+	templates := make([]lima.Template, 0, len(f.templates))
+	for _, name := range f.templates {
+		template := f.templateDetails[name]
+		template.Name = name
+		templates = append(templates, template)
+	}
+	return templates, f.templatesErr
 }
 
 // create simulates a creation, which leaves a stopped instance.

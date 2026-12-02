@@ -51,6 +51,8 @@ type Services struct {
 	// DirSize measures what a directory occupies; it may block. ok is false if
 	// it is unknown.
 	DirSize func(dir string) (size uint64, ok bool)
+	// InspectFile checks readability and size off the UI goroutine.
+	InspectFile func(path string) (size int64, problem string)
 	// Home is the home folder of the user, or "" if unknown.
 	Home string
 	// LogFile is the path of the log, or "" if it is unavailable.
@@ -66,7 +68,7 @@ type Services struct {
 type GuestGraphicsFunc func(ctx context.Context, name string) (bool, error)
 
 // TemplatesFunc lists templates, normally lima.Client.Templates.
-type TemplatesFunc func(ctx context.Context) ([]string, error)
+type TemplatesFunc func(ctx context.Context) ([]lima.Template, error)
 
 // WatchFunc follows instance events, normally lima.Client.Watch.
 type WatchFunc func(ctx context.Context, onEvent func(lima.Event)) error
