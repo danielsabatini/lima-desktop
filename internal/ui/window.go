@@ -152,7 +152,7 @@ func newWindow(app fyne.App, services Services, dispatch dispatcher) *Window {
 	}
 	w.ctx, w.cancel = context.WithCancel(context.Background())
 	w.tracker = inventory.NewTracker(w.store, dispatch.now, nil, w.operationChanged)
-	w.bar = newEnvironmentBar(themeSelector, w.refresh, w.openTroubleshoot, w.openHelp)
+	w.bar = newEnvironmentBar(themeSelector, w.refresh, w.openSettings, w.openHelp)
 	w.setup = newSetupView(w.discover)
 	w.actions = newActionsPanel(w.request, w.showEdit, w.showClone, w.showSnapshots, w.showCommands)
 	w.activity = newActivityPanel(app.Preferences(), func(operation inventory.Operation, opener fyne.Focusable) {
@@ -838,12 +838,12 @@ func (w *Window) scheduleTick() {
 	})
 }
 
-func (w *Window) openTroubleshoot() {
+func (w *Window) openSettings() {
 	if operation, ok := w.tracker.LastFailure(); ok {
-		w.showTroubleshoot(&operation, w.bar.troubleshoot)
+		w.showSettings(&operation, w.bar.settings)
 		return
 	}
-	w.showTroubleshoot(nil, w.bar.troubleshoot)
+	w.showSettings(nil, w.bar.settings)
 }
 
 func (w *Window) openHelp() {

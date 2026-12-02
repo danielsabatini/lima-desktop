@@ -62,7 +62,7 @@ func TestLogPathIsNotBroken(t *testing.T) {
 	fake.logFile = "/home/user/.local/state/lima-desktop/lima-desktop.log"
 	window := openWindow(t, fake)
 
-	test.Tap(window.bar.troubleshoot)
+	test.Tap(window.bar.settings)
 
 	var found bool
 	walkWindow(window, func(object fyne.CanvasObject) {
@@ -83,7 +83,7 @@ func TestTroubleshootFitsTheSmallestWindow(t *testing.T) {
 	window := openWindow(t, runningAndStopped())
 	window.window.Resize(fyne.NewSize(minimumWidth, minimumHeight))
 
-	test.Tap(window.bar.troubleshoot)
+	test.Tap(window.bar.settings)
 
 	driver := fyne.CurrentApp().Driver()
 	position := driver.AbsolutePositionForObject(findButton(t, window, "Close"))
@@ -211,7 +211,7 @@ func TestDialogsFitTheSmallestWindow(t *testing.T) {
 			selectInstance(t, w, "db")
 			test.Tap(w.actions.button(lima.ActionDelete))
 		},
-		"troubleshoot": func(_ *testing.T, w *Window) { test.Tap(w.bar.troubleshoot) },
+		"settings": func(_ *testing.T, w *Window) { test.Tap(w.bar.settings) },
 		"quit": func(t *testing.T, w *Window) {
 			selectInstance(t, w, "db")
 			test.Tap(w.actions.button(lima.ActionStart))
