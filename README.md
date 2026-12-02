@@ -64,7 +64,8 @@ snapshots de instâncias estão implementados.
   visualizador instalado, e os motivos aparecem em **Instance information**, com aviso quando o
   convidado não tem driver de vídeo. A resolução é escolhida dentro do convidado.
 - Identidade visual própria, com tema claro, escuro ou o do sistema (escolhidos pelos três ícones
-  na barra superior) e diálogo **Help** (`?`) com legenda dos ícones e atalhos de teclado.
+  na barra superior), diálogo **Settings** (engrenagem, reunindo o **Troubleshoot**) e diálogo
+  **Help** (`?`) com legenda dos ícones e atalhos de teclado.
 - Uma única cópia da aplicação por usuário. Fechá-la nunca interrompe uma máquina virtual.
 
 ## Requirements
@@ -110,10 +111,10 @@ make install-icon     # remove com: make uninstall-icon
 
 Na exclusão e na edição, Enter nos campos não confirma: leve o foco ao botão **Delete** ou **Save**.
 
-O botão **Troubleshoot** (ícone de chave inglesa na barra superior) mostra o local do log, a última
-falha e permite verificar o ambiente novamente. O botão **Help** (`?`) exibe a legenda dos ícones,
-os atalhos e o link da documentação do Lima. O log fica apenas no computador, em
-`$XDG_STATE_HOME/lima-desktop/` ou `~/.local/state/lima-desktop/`.
+O botão **Settings** (ícone de engrenagem na barra superior) abre a seção **Troubleshoot**, com o
+local do log, a última falha e a opção de verificar o ambiente novamente. O botão **Help** (`?`)
+exibe a legenda dos ícones, os atalhos e o link da documentação do Lima. O log fica apenas no
+computador, em `$XDG_STATE_HOME/lima-desktop/` ou `~/.local/state/lima-desktop/`.
 
 ## Known Limitations
 

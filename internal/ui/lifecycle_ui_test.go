@@ -213,7 +213,7 @@ func TestOperationFailureShowsDetails(t *testing.T) {
 		"Exit code: 1", "qemu failed")
 	pressKey(window, fyne.KeyEscape)
 	// The troubleshoot area still shows the latest failure.
-	test.Tap(window.bar.troubleshoot)
+	test.Tap(window.bar.settings)
 	assertShows(t, window, "Last failure", "qemu failed")
 }
 
@@ -246,7 +246,7 @@ func TestTroubleshoot(t *testing.T) {
 		return nil
 	}
 
-	test.Tap(window.bar.troubleshoot)
+	test.Tap(window.bar.settings)
 	assertShows(t, window, fake.logFile, "No recent failures", "Open logs folder", "Check environment again")
 
 	test.Tap(findButton(t, window, "Open logs folder"))
@@ -267,7 +267,7 @@ func TestTroubleshoot(t *testing.T) {
 func TestTroubleshootWithoutALogFile(t *testing.T) {
 	window := openWindow(t, runningAndStopped())
 
-	test.Tap(window.bar.troubleshoot)
+	test.Tap(window.bar.settings)
 
 	assertShows(t, window, "Log file unavailable")
 	assertHides(t, window, "Open logs folder")

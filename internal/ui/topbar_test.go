@@ -1,11 +1,11 @@
 package ui
 
 import (
-	"strings"
 	"testing"
 
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/test"
+	"fyne.io/fyne/v2/theme"
 	"fyne.io/fyne/v2/widget"
 )
 
@@ -19,7 +19,7 @@ func TestTopBarIconsAndOrder(t *testing.T) {
 		window.bar.theme.button(themeLight),
 		window.bar.theme.button(themeDark),
 		window.bar.refresh,
-		window.bar.troubleshoot,
+		window.bar.settings,
 		window.bar.help,
 	}
 	driver := fyne.CurrentApp().Driver()
@@ -34,8 +34,8 @@ func TestTopBarIconsAndOrder(t *testing.T) {
 		}
 		previousRight = pos.X + btn.Size().Width
 	}
-	if !strings.HasSuffix(window.bar.troubleshoot.Icon.Name(), "troubleshoot.svg") {
-		t.Errorf("troubleshoot icon = %q, want wrench SVG", window.bar.troubleshoot.Icon.Name())
+	if window.bar.settings.Icon.Name() != theme.SettingsIcon().Name() {
+		t.Errorf("settings icon = %q, want %q", window.bar.settings.Icon.Name(), theme.SettingsIcon().Name())
 	}
 }
 
@@ -65,7 +65,9 @@ func TestHelpDialogContentAndFocus(t *testing.T) {
 		window.window.Resize(size)
 		test.Tap(window.bar.help)
 		assertShows(t, window, "Help", "Action icons", "Keyboard shortcuts", "Ctrl+R", "Ctrl+]",
+			"Settings (gear) with Troubleshoot",
 			"Closing Lima Desktop never stops virtual machines", "Lima documentation")
+		assertHides(t, window, "wrench")
 
 		closeBtn := findButton(t, window, "Close")
 		pos := fyne.CurrentApp().Driver().AbsolutePositionForObject(closeBtn)

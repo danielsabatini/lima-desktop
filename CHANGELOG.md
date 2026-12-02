@@ -9,6 +9,9 @@ O formato segue [Keep a Changelog 1.1](https://keepachangelog.com/en/1.1.0/), e 
 
 ### Added
 
+- Botão **Settings** (ícone de engrenagem na barra superior, no lugar da chave inglesa), que abre
+  o diálogo modal **Settings** organizado por seções, tendo o **Troubleshoot** como primeira seção
+  com o diagnóstico, o local do log e a verificação do ambiente.
 - Diagnóstico do ambiente Lima: versão instalada, sistema, arquitetura e diretório de dados.
 - Orientação de instalação, com base na documentação oficial, quando o Lima ou o QEMU estão
   ausentes, inacessíveis ou desatualizados.

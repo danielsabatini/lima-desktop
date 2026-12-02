@@ -14,35 +14,31 @@ import (
 	"lima-desktop/internal/lima"
 )
 
-// Original wrench SVG icon for Troubleshoot (distinct from Help's "?").
-const troubleshootGlyph = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path fill="#000" d="M22.7 19l-9.1-9.1c.9-2.3.4-5-1.5-6.9-2-2-5-2.4-7.4-1.3L9 6 6 9 1.6 4.7C.4 7.1.9 10.1 2.9 12.1c1.9 1.9 4.6 2.4 6.9 1.5l9.1 9.1c.4.4 1 .4 1.4 0l2.3-2.3c.5-.4.5-1.1.1-1.4z"/></svg>`
-
 // environmentBar displays the application header, theme switcher, utility icon
 // controls and any non-blocking environment warnings.
 type environmentBar struct {
-	warnings     *widget.Label
-	refresh      *widget.Button
-	troubleshoot *widget.Button
-	help         *widget.Button
-	theme        *themeSwitcher
-	content      fyne.CanvasObject
+	warnings *widget.Label
+	refresh  *widget.Button
+	settings *widget.Button
+	help     *widget.Button
+	theme    *themeSwitcher
+	content  fyne.CanvasObject
 }
 
 func newEnvironmentBar(
-	themeSwitcher *themeSwitcher, onRefresh, onTroubleshoot, onHelp func(),
+	themeSwitcher *themeSwitcher, onRefresh, onSettings, onHelp func(),
 ) *environmentBar {
 	iconButton := func(icon fyne.Resource, onTapped func()) *widget.Button {
 		button := widget.NewButtonWithIcon("", icon, onTapped)
 		button.Importance = widget.LowImportance
 		return button
 	}
-	wrench := theme.NewThemedResource(fyne.NewStaticResource("troubleshoot.svg", []byte(troubleshootGlyph)))
 	bar := &environmentBar{
-		theme:        themeSwitcher,
-		warnings:     widget.NewLabel(""),
-		refresh:      iconButton(theme.ViewRefreshIcon(), onRefresh),
-		troubleshoot: iconButton(wrench, onTroubleshoot),
-		help:         iconButton(theme.HelpIcon(), onHelp),
+		theme:    themeSwitcher,
+		warnings: widget.NewLabel(""),
+		refresh:  iconButton(theme.ViewRefreshIcon(), onRefresh),
+		settings: iconButton(theme.SettingsIcon(), onSettings),
+		help:     iconButton(theme.HelpIcon(), onHelp),
 	}
 	bar.warnings.Wrapping = fyne.TextWrapWord
 	bar.warnings.Importance = widget.WarningImportance
@@ -55,7 +51,7 @@ func newEnvironmentBar(
 	brand := container.NewHBox(container.NewCenter(logo), title)
 
 	utilities := container.New(fixedRow{size: fyne.NewSize(topBarButtonSize, topBarButtonSize)},
-		bar.refresh, bar.troubleshoot, bar.help)
+		bar.refresh, bar.settings, bar.help)
 	controls := container.NewHBox(
 		container.NewCenter(bar.theme.content),
 		container.New(layout.NewCustomPaddedLayout(0, 0, theme.Padding(), theme.Padding()),

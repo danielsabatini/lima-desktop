@@ -8,7 +8,6 @@ import (
 
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/container"
-	"fyne.io/fyne/v2/dialog"
 	"fyne.io/fyne/v2/widget"
 
 	"lima-desktop/internal/inventory"
@@ -21,22 +20,27 @@ const (
 	folderFailure      = "The folder could not be opened. Copy the path above."
 )
 
-// showTroubleshoot opens the area with the log, the diagnostic of a failed
-// operation and the check of the environment (FR-042, FR-043c). operation may be
-// nil.
-func (w *Window) showTroubleshoot(operation *inventory.Operation, opener fyne.Focusable) {
+// troubleshootContent builds the Troubleshoot section content with the log
+// location, the diagnostic of a failed operation and the environment check
+// (FR-042, FR-043c). operation may be nil; onClose is called before
+// re-checking the environment or when Escape closes the dialog.
+func (w *Window) troubleshootContent(operation *inventory.Operation, onClose func()) fyne.CanvasObject {
+	escape := onClose
+	if escape == nil {
+		escape = func() {}
+	}
 	content := container.NewVBox(sectionTitle("Log file"))
 	if w.services.LogFile == "" {
 		content.Add(wrappedLabel("Log file unavailable"))
 	} else {
 		failure := wrappedLabel(folderFailure)
 		failure.Hide()
-		open := widget.NewButton("Open logs folder", func() {
+		open := newKeyButton("Open logs folder", nil, func() {
 			if err := w.openURL(folderURL(filepath.Dir(w.services.LogFile))); err != nil {
 				w.logger.Warn("open logs folder", "error", err)
 				failure.Show()
 			}
-		})
+		}, escape)
 		content.Add(pathRow(w.services.LogFile))
 		content.Add(container.NewHBox(open))
 		content.Add(failure)
@@ -58,20 +62,19 @@ func (w *Window) showTroubleshoot(operation *inventory.Operation, opener fyne.Fo
 		content.Add(wrappedLabel(strings.Join(w.services.Warnings, "\n")))
 	}
 
-	var area *dialog.CustomDialog
-	check := widget.NewButton("Check environment again", func() {
-		area.Hide()
+	check := newKeyButton("Check environment again", nil, func() {
+		if onClose != nil {
+			onClose()
+		}
 		w.discover()
-	})
+	}, escape)
 	if w.busy {
 		check.SetText(checkingLabel)
 		check.Disable()
 	}
 	content.Add(widget.NewSeparator())
 	content.Add(container.NewHBox(check))
-
-	area = dialog.NewCustom("Troubleshoot", "Close", container.NewVScroll(content), w.window)
-	showDialog(w.window, area, troubleshootHeight, opener, nil)
+	return content
 }
 
 // diagnosticText lists the technical information of a result, already redacted.
