@@ -36,9 +36,16 @@ type CloneRequest struct {
 	// CopyDir is the directory Lima creates for the copy. It is required to
 	// reset the identity.
 	CopyDir string
+	// Disks are the additional disks copied for the copy, which uses the copies.
+	// DisksDir is the absolute directory of the disks of Lima.
+	Disks    []DiskCopy
+	DisksDir string
 }
 
 func (r CloneRequest) validate() error {
+	if err := r.validateDisks(); err != nil {
+		return err
+	}
 	switch {
 	case ValidateName(r.Name) != nil:
 		return errors.New("the instance name is not valid")
@@ -78,16 +85,26 @@ func CloneCommand(request CloneRequest) (string, bool) {
 	if request.validate() != nil {
 		return "", false
 	}
-	targets := request.Name + " " + request.NewName
-	if request.ResetToken == "" {
-		return "limactl clone " + targets, true
+	var steps []string
+	for _, args := range request.diskImports() {
+		steps = append(steps, "limactl disk import "+args[3]+" "+shellQuote(args[4]))
 	}
-	expression, err := request.resetExpression()
-	if err != nil {
-		return "", false
+	words := []string{"limactl", "clone"}
+	for _, expression := range request.diskExpressions() {
+		words = append(words, "--set", shellQuote(expression))
 	}
-	return "limactl clone --set " + shellQuote(expression) + " " + targets + " && rm -f " +
-		shellQuote(filepath.Join(request.CopyDir, pinnedHostKeyFile)), true
+	if request.ResetToken != "" {
+		expression, err := request.resetExpression()
+		if err != nil {
+			return "", false
+		}
+		words = append(words, "--set", shellQuote(expression))
+	}
+	steps = append(steps, strings.Join(append(words, request.Name, request.NewName), " "))
+	if request.ResetToken != "" {
+		steps = append(steps, "rm -f "+shellQuote(filepath.Join(request.CopyDir, pinnedHostKeyFile)))
+	}
+	return strings.Join(steps, " && "), true
 }
 
 // Clone copies a stopped instance and waits for limactl to finish. The copy is
@@ -98,8 +115,10 @@ func (c Client) Clone(ctx context.Context, request CloneRequest, progress Progre
 	if err := request.validate(); err != nil {
 		return Diagnostic{}, &Error{Context: what, Cause: err.Error(), Err: err}
 	}
-
 	args := []string{"clone"}
+	for _, expression := range request.diskExpressions() {
+		args = append(args, "--set", expression)
+	}
 	if request.ResetToken != "" {
 		expression, err := request.resetExpression()
 		if err != nil {
@@ -107,25 +126,38 @@ func (c Client) Clone(ctx context.Context, request CloneRequest, progress Progre
 		}
 		args = append(args, "--set", expression)
 	}
+	copied, diagnostic, err := c.copyCloneDisks(ctx, what, request, progress)
+	if err != nil {
+		return diagnostic, err
+	}
+	if len(copied) > 0 && progress != nil {
+		progress(Step{Key: "clone-instance", Text: "Cloning instance " + request.Name})
+	}
 	// "--" ends the flags so the instance names can never be read as flags.
 	args = append(args, "--", request.Name, request.NewName)
 	result, err := c.Runner.Run(ctx, c.lifecycle(args, progress))
-	diagnostic := NewDiagnostic(result, c.Redactor)
+	diagnostic = NewDiagnostic(result, c.Redactor)
 	if err != nil && (result.ExitCode != 0 || !errors.Is(err, ErrOutputTooLarge)) {
 		return diagnostic, &Error{
 			Context: what, Cause: c.cause(result, err), Retryable: true,
-			SuggestedAction: "Check the diagnostic details and try again", Err: err,
+			SuggestedAction: copiedDisksAction(copied), Err: err,
 		}
 	}
-	if request.ResetToken != "" {
-		if err := removePinnedHostKey(request.CopyDir); err != nil {
-			return diagnostic, &Error{
-				Context: what, Cause: "the copy was made, but the host key inherited from the source was not removed",
-				SuggestedAction: "Delete the copy " + request.NewName + " before trying again", Err: err,
-			}
-		}
+	if request.ResetToken == "" {
+		return diagnostic, nil
 	}
-	return diagnostic, nil
+	err = removePinnedHostKey(request.CopyDir)
+	if err == nil {
+		return diagnostic, nil
+	}
+	suggestion := "Delete the copy " + request.NewName + " before trying again"
+	if len(copied) > 0 {
+		suggestion += ". " + copiedDisksAction(copied)
+	}
+	return diagnostic, &Error{
+		Context: what, Cause: "the copy was made, but the host key inherited from the source was not removed",
+		SuggestedAction: suggestion, Err: err,
+	}
 }
 
 // removePinnedHostKey removes the pinned key of the instance in dir, and nothing

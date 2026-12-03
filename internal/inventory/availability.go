@@ -75,23 +75,24 @@ func CheckAction(
 	case !slices.Contains(eligibleStates(action), instance.State):
 		reason = notAvailableWhile(instance.State)
 	case action == lima.ActionClone:
-		reason = cloneReason(instance)
+		reason = cloneReason(instance, env.LimaVersion)
 	}
 	return Availability{Allowed: reason == "", Reason: reason}
 }
 
-// The reasons why an instance cannot be cloned: Lima copies the references to
-// the additional disks and not the disks, so the copy would share them.
+// The reasons why an instance cannot be cloned. Lima copies the references to
+// the additional disks and not the disks, and before 2.3.0 a copy of a disk
+// under another name would be formatted on its first boot.
 const (
-	CloneDisksReason        = "The copy would share the additional disks. Detach them in Edit to clone"
+	CloneDisksReason        = "Lima before 2.3.0 cannot clone the additional disks. Detach them in Edit to clone"
 	CloneDisksUnknownReason = "The additional disks of this instance are unknown"
 )
 
-func cloneReason(instance lima.Instance) string {
+func cloneReason(instance lima.Instance, limaVersion string) string {
 	switch {
 	case !instance.AdditionalDisksKnown:
 		return CloneDisksUnknownReason
-	case len(instance.AdditionalDisks) > 0:
+	case len(instance.AdditionalDisks) > 0 && !diskCopiesSupported(limaVersion):
 		return CloneDisksReason
 	default:
 		return ""

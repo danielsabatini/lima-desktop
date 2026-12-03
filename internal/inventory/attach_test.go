@@ -140,7 +140,8 @@ func TestCloneNeedsAnInstanceWithoutAdditionalDisks(t *testing.T) {
 		"disks":   {knownInstance("dev", "data"), CloneDisksReason},
 		"unknown": {lima.Instance{Name: "dev", State: lima.StateStopped}, CloneDisksUnknownReason},
 	} {
-		got := CheckAction(readyEnv(), test.instance, "", lima.ActionClone)
+		old := environment.Environment{Readiness: environment.Ready, LimaVersion: "v2.2.1"}
+		got := CheckAction(old, test.instance, "", lima.ActionClone)
 		if got.Reason != test.want || got.Allowed != (test.want == "") {
 			t.Errorf("%s: %+v", name, got)
 		}

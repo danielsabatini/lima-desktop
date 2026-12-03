@@ -101,7 +101,9 @@ func TestNewDiskLimitsTheNameWithOldLima(t *testing.T) {
 }
 
 func TestCloneIsUnavailableWithAdditionalDisks(t *testing.T) {
-	window := openWindow(t, diskServices())
+	fake := diskServices()
+	fake.env.LimaVersion = "v2.0.0"
+	window := openWindow(t, fake)
 	selectInstance(t, window, "db")
 
 	if !window.actions.clone.Disabled() {

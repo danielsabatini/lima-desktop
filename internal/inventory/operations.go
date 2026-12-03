@@ -89,6 +89,8 @@ type Operation struct {
 	Snapshot string
 	// Attaching are the disks that the operation attaches.
 	Attaching []string
+	// Copying reserves the source and destination disks until the clone ends.
+	Copying   []string
 	StartedAt time.Time
 	// FinishedAt is zero while the operation is active.
 	FinishedAt time.Time
@@ -183,6 +185,8 @@ type Request struct {
 	// DiskSizeGiB is the size asked by a resize, to be larger than the observed
 	// one.
 	DiskSizeGiB int
+	// CloneDisks are the copies of the disks that a clone makes.
+	CloneDisks []lima.DiskCopy
 	// RequireDisks names disks that must exist in a new listing before the
 	// action runs, such as those an edit attaches.
 	RequireDisks []string
@@ -278,6 +282,7 @@ func (t *Tracker) Start(request Request) (execute func(context.Context), err err
 		TargetName:   request.TargetName,
 		Snapshot:     request.Snapshot,
 		Attaching:    request.RequireDisks,
+		Copying:      cloneDiskNames(request.CloneDisks),
 		StartedAt:    t.now(),
 		State:        StateRequested,
 	}
@@ -313,18 +318,7 @@ func (t *Tracker) execute(ctx context.Context, id uint64, request Request) {
 			&lima.Error{Context: what, Cause: "the instance no longer exists"}, lima.Diagnostic{}))
 		return
 	}
-	activeAction := t.otherActiveAction(id, request.Name)
-	err = request.check(instance, activeAction, instances)
-	if err == nil && isSnapshotChange(request.Action) {
-		err = checkSnapshot(ctx, request)
-	}
-	if err == nil && len(request.RequireDisks) > 0 {
-		err = t.attachedByAnother(id, request.RequireDisks)
-		if err == nil {
-			err = requireDisks(ctx, request, instances)
-		}
-	}
-	if err != nil {
+	if err := t.checkInstanceAction(ctx, id, request, instance, instances); err != nil {
 		if t.wasInterrupted(id) {
 			t.finish(id, StateInterrupted, OperationResult{
 				Outcome: OutcomeUnconfirmed, Context: what, Message: "Interrupted",
@@ -364,6 +358,30 @@ func (t *Tracker) execute(ctx context.Context, id uint64, request Request) {
 	}
 	t.advance(id, StateConfirming)
 	t.confirm(ctx, id, request, what, diagnostic)
+}
+
+func (t *Tracker) checkInstanceAction(ctx context.Context, id uint64, request Request, instance lima.Instance, instances []lima.Instance) error {
+	activeAction := t.otherActiveAction(id, request.Name)
+	if err := request.check(instance, activeAction, instances); err != nil {
+		return err
+	}
+	if isSnapshotChange(request.Action) {
+		if err := checkSnapshot(ctx, request); err != nil {
+			return err
+		}
+	}
+	if request.Action == lima.ActionClone && (len(request.CloneDisks) > 0 || len(instance.AdditionalDisks) > 0) {
+		if err := checkCloneDisks(ctx, request, instance, instances); err != nil {
+			return err
+		}
+	}
+	if len(request.RequireDisks) == 0 {
+		return nil
+	}
+	if err := t.attachedByAnother(id, request.RequireDisks); err != nil {
+		return err
+	}
+	return requireDisks(ctx, request, instances)
 }
 
 // unverifiable returns the result of an action that no listing can confirm: a
@@ -451,7 +469,12 @@ func (t *Tracker) withCleanup(ctx context.Context, request Request, result Opera
 	copied, left := findInstance(instances, request.TargetName)
 	// An instance that already existed was not left by this clone.
 	if err == nil && left && !strings.Contains(result.Cause, "already exists") {
+		disks := result.SuggestedAction
 		result.SuggestedAction = cleanupSuggestion(copied, result.SuggestedAction)
+		// The disks copied before the failure are left too.
+		if strings.HasPrefix(disks, "Delete the copied disk") && result.SuggestedAction != disks {
+			result.SuggestedAction += ". " + disks
+		}
 	}
 	return result
 }
@@ -692,7 +715,11 @@ func (t *Tracker) canStart(request Request) bool {
 		return false
 	}
 	var active []Operation
+	copying := cloneDiskNames(request.CloneDisks)
 	for _, operation := range t.operations {
+		if operation.Active() && diskConflict(request, copying, operation) {
+			return false
+		}
 		if operation.Active() && operation.onDisk() == (request.Target == TargetDisk) &&
 			(operation.InstanceName == request.Name || operation.TargetName == request.Name) {
 			active = append(active, operation)
@@ -702,6 +729,20 @@ func (t *Tracker) canStart(request Request) bool {
 		return true
 	}
 	return len(active) == 1 && allowedAlongside(active[0].Action, request.Action)
+}
+
+func diskConflict(request Request, copying []string, operation Operation) bool {
+	if request.Target == TargetDisk {
+		return slices.Contains(operation.Copying, request.Name)
+	}
+	if operation.onDisk() {
+		return slices.Contains(copying, operation.InstanceName)
+	}
+	return slices.ContainsFunc(copying, func(name string) bool {
+		return slices.Contains(operation.Copying, name) || slices.Contains(operation.Attaching, name)
+	}) || slices.ContainsFunc(request.RequireDisks, func(name string) bool {
+		return slices.Contains(operation.Copying, name)
+	})
 }
 
 func (t *Tracker) interruptStarts(name string) {
@@ -785,7 +826,8 @@ func (t *Tracker) ActiveDisk(name string) bool {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	for _, operation := range t.operations {
-		if operation.onDisk() && operation.Active() && operation.InstanceName == name {
+		if operation.Active() && (operation.onDisk() && operation.InstanceName == name ||
+			slices.Contains(operation.Copying, name)) {
 			return true
 		}
 	}

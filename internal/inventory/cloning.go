@@ -50,11 +50,27 @@ func CloneSpaceWarning(size uint64, sizeKnown bool, host HostResources) string {
 }
 
 // ConfirmClone returns a confirmation check for Tracker that verifies the copy
-// has the resources the source had when it was chosen.
-func ConfirmClone(source lima.Instance) func(lima.Instance, bool) bool {
+// has the resources the source had when it was chosen and, with copies of
+// disks, that it attaches them instead of those of the source.
+func ConfirmClone(source lima.Instance, copies ...lima.DiskCopy) func(lima.Instance, bool) bool {
 	return func(copied lima.Instance, found bool) bool {
-		return found && sameResources(source.Resources, copied.Resources)
+		return found && sameResources(source.Resources, copied.Resources) &&
+			(len(copies) == 0 || copied.AdditionalDisksKnown && attachesCopies(source, copied, copies))
 	}
+}
+
+func attachesCopies(source, copied lima.Instance, copies []lima.DiskCopy) bool {
+	if len(copied.AdditionalDisks) != len(copies) || len(source.AdditionalDisks) != len(copies) {
+		return false
+	}
+	for i, planned := range copies {
+		observed := copied.AdditionalDisks[i]
+		if observed.Name != planned.Target || observed.MountPoint != planned.MountPoint ||
+			observed.NotMounted != source.AdditionalDisks[i].NotMounted {
+			return false
+		}
+	}
+	return true
 }
 
 func sameResources(a, b lima.Resources) bool {

@@ -3,6 +3,7 @@ package ui
 import (
 	"context"
 	"errors"
+	"slices"
 	"strings"
 
 	"fyne.io/fyne/v2"
@@ -61,7 +62,7 @@ type diskDialog struct {
 	host     inventory.HostResources
 	selected string
 
-	title, status                              *widget.Label
+	title, status, mountCaption                *widget.Label
 	size, format, mount, lockedBy, configured  *widget.Label
 	directory, info                            *widget.Label
 	resize, unlock, remove, cli                *keyButton
@@ -279,6 +280,7 @@ func (d *diskDialog) newDetails() *fyne.Container {
 	d.title.SizeName = theme.SizeNameHeadingText
 	d.title.Truncation = fyne.TextTruncateEllipsis
 	d.status = widget.NewLabel("")
+	d.mountCaption = captionLabel("Mount point")
 	d.size, d.format, d.mount, d.lockedBy, d.configured, d.directory = label(), label(), label(), label(), label(), label()
 	d.info = wrappedLabel("")
 	d.info.SizeName = theme.SizeNameCaptionText
@@ -299,7 +301,7 @@ func (d *diskDialog) newDetails() *fyne.Container {
 		container.NewBorder(nil, nil, nil, container.NewCenter(d.status), d.title),
 		container.NewHBox(d.resize, d.unlock, d.remove, layout.NewSpacer(), d.cli),
 		container.NewGridWithColumns(3, field("Virtual size", d.size), field("Format", d.format),
-			field("Mount point", d.mount)),
+			tightBox(d.mountCaption, d.mount)),
 		container.NewGridWithColumns(2, field("Locked by", d.lockedBy), field("Configured on", d.configured)),
 		field("Directory", d.directory),
 		newFrame(container.NewVBox(sectionTitle("Disk information"), d.info)),
@@ -312,7 +314,13 @@ func (d *diskDialog) fillDetails(disk lima.Disk) {
 	d.status.SetText(string(inventory.StatusOfDisk(disk, view)))
 	d.size.SetText(FormatDiskSize(disk.Size))
 	d.format.SetText(orNotAvailable(disk.Format))
-	d.mount.SetText(orNotAvailable(disk.MountPoint))
+	if configured := configuredMountText(disk.Name, view); configured != "" {
+		d.mountCaption.SetText("Mount point")
+		d.mount.SetText(configured)
+	} else {
+		d.mountCaption.SetText("Default mount point")
+		d.mount.SetText(orNotAvailable(disk.MountPoint))
+	}
 	d.directory.SetText(orNotAvailable(disk.Dir))
 	d.lockedBy.SetText(lockedByText(disk, view))
 	d.configured.SetText(configuredOnText(disk, view))
@@ -330,6 +338,28 @@ func (d *diskDialog) fillDetails(disk lima.Disk) {
 	}
 	setEnabled(&d.cli.Button, lima.ValidateName(disk.Name) == nil)
 	d.info.SetText(strings.Join(append(reasons, attachNote), "\n"))
+}
+
+func configuredMountText(name string, view inventory.DiskView) string {
+	if !view.InstancesKnown {
+		return ""
+	}
+	var entries []string
+	var path string
+	for _, instance := range view.Instances {
+		index := slices.IndexFunc(instance.AdditionalDisks, func(disk lima.AdditionalDisk) bool {
+			return disk.Name == name
+		})
+		if index >= 0 {
+			path = diskMountText(instance.AdditionalDisks[index])
+			entries = append(entries, instance.Name+fieldSeparator+path)
+		}
+	}
+	if len(entries) <= 1 {
+		return path
+	}
+	slices.Sort(entries)
+	return strings.Join(entries, "\n")
 }
 
 func lockedByText(disk lima.Disk, view inventory.DiskView) string {

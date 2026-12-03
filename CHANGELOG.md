@@ -7,6 +7,13 @@ O formato segue [Keep a Changelog 1.1](https://keepachangelog.com/en/1.1.0/), e 
 
 ## [Unreleased]
 
+### Changed
+
+- No Lima 2.3.0 ou posterior, **Clone** copia também os discos adicionais e seus dados. As cópias
+  usam nomes próprios e mantêm os pontos de montagem no convidado.
+- **Disks** mostra o ponto de montagem configurado na instância e identifica o caminho padrão
+  quando não há configuração disponível.
+
 ### Fixed
 
 - Um disco só pode ser anexado a uma instância pelo **Edit**; discos já compartilhados são

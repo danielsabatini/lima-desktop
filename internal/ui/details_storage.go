@@ -71,16 +71,16 @@ func disksText(instance lima.Instance) string {
 	}
 	lines := make([]string, 0, len(instance.AdditionalDisks))
 	for _, disk := range instance.AdditionalDisks {
-		where := disk.MountPoint
-		switch {
-		case disk.NotMounted:
-			where = notMountedText
-		case where == "":
-			where = "/mnt/lima-" + disk.Name
-		}
-		lines = append(lines, disk.Name+fieldSeparator+where)
+		lines = append(lines, disk.Name+fieldSeparator+diskMountText(disk))
 	}
 	return strings.Join(lines, "\n")
+}
+
+func diskMountText(disk lima.AdditionalDisk) string {
+	if disk.NotMounted {
+		return notMountedText
+	}
+	return disk.MountPath()
 }
 
 // foldersText writes one line for each shared folder, already redacted.

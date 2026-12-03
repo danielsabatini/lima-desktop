@@ -169,6 +169,34 @@ func TestDiskDetails(t *testing.T) {
 	assertShows(t, window, "Detach it in Edit first")
 }
 
+func TestDiskDetailsShowsConfiguredMountPoint(t *testing.T) {
+	fake := diskServices()
+	fake.disks = append(fake.disks, lima.Disk{Name: "disk1-lab-1-copy", MountPoint: "/mnt/lima-disk1-lab-1-copy"})
+	fake.instances[0].AdditionalDisks = []lima.AdditionalDisk{
+		{Name: "disk1-lab-1-copy", MountPoint: "/mnt/lima-disk1"},
+		{Name: "cache", NotMounted: true},
+		{Name: "logs", MountPoint: "/srv/logs"},
+	}
+	fake.instances[1].AdditionalDisks = []lima.AdditionalDisk{{Name: "logs"}}
+	window := openWindow(t, fake)
+	d := openDisks(t, window)
+
+	d.selectDisk("disk1-lab-1-copy")
+	if d.mount.Text != "/mnt/lima-disk1" {
+		t.Errorf("mount point = %q", d.mount.Text)
+	}
+	d.selectDisk("cache")
+	if d.mount.Text != notMountedText {
+		t.Errorf("disabled mount = %q", d.mount.Text)
+	}
+	d.selectDisk("logs")
+	if want := "db" + fieldSeparator + "/srv/logs\nweb" + fieldSeparator + "/mnt/lima-logs"; d.mount.Text != want {
+		t.Errorf("mount points = %q, want %q", d.mount.Text, want)
+	}
+	d.selectDisk("data")
+	assertShows(t, window, "Default mount point", "/mnt/lima-data")
+}
+
 func TestCreatingADisk(t *testing.T) {
 	fake := diskServices()
 	window := openWindow(t, fake)
