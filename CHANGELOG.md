@@ -9,6 +9,15 @@ O formato segue [Keep a Changelog 1.1](https://keepachangelog.com/en/1.1.0/), e 
 
 ### Added
 
+- Gerenciamento de discos do Lima pelo botão **Disks** da barra superior: lista, cria, redimensiona
+  (somente para aumentar), exclui e destrava (somente travas deixadas por uma instância parada)
+  discos de `limactl disk`, com comando equivalente da CLI. Discos em uso ou ainda anexados a uma
+  instância não são excluídos, e a exclusão nunca é forçada.
+- Seção **Additional disks** no **Edit** de instâncias desligadas, para anexar e desanexar discos
+  sem alterar as outras entradas e opções de `additionalDisks`. Os discos anexados também aparecem
+  em **Instance information**.
+- Colunas da área **Activity** passam a ser Time, Type, Name, Action, Status e Duration, com o tipo
+  do alvo (Instance ou Disk) separando a instância e o disco que tenham o mesmo nome.
 - Botão **Settings** (ícone de engrenagem na barra superior, no lugar da chave inglesa), que abre
   o diálogo modal **Settings** organizado por seções, tendo o **Troubleshoot** como primeira seção
   com o diagnóstico, o local do log e a verificação do ambiente.
