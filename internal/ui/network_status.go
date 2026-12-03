@@ -21,6 +21,10 @@ type networkFacts struct {
 	// answered.
 	addresses     []lima.GuestAddress
 	addressesRead bool
+	// ports are the forwarded ports reported by "limactl watch", and
+	// portsSupported tells whether this Lima release supports watching them.
+	ports          []inventory.ForwardedPort
+	portsSupported bool
 }
 
 // address returns the IPv4 address of an interface of the guest.
@@ -92,9 +96,16 @@ func (w *Window) networkFacts(instance lima.Instance) networkFacts {
 		!state.addressesRead && !state.askingAddresses {
 		w.askAddresses(instance.Name)
 	}
+	supported, err := lima.AtLeast(w.env.LimaVersion, lima.WatchMinimumVersion)
+	portsSupported := err == nil && supported
+	var ports []inventory.ForwardedPort
+	if portsSupported && instance.State == lima.StateRunning {
+		ports = w.ports.List(instance.Name)
+	}
 	return networkFacts{
 		modes: knownModes(instance, state.networks), networks: state.networks,
 		addresses: state.addresses, addressesRead: state.addressesRead,
+		ports: ports, portsSupported: portsSupported,
 	}
 }
 
@@ -197,4 +208,22 @@ func networkNotes(instance lima.Instance, modes map[string]lima.NetworkMode, hos
 		notes = append(notes, note)
 	}
 	return notes
+}
+
+// portExposureNotes warns when an active forwarded port binds outside loopback
+// on the host (for example, 0.0.0.0 or [::]).
+func portExposureNotes(instance lima.Instance, ports []inventory.ForwardedPort) []string {
+	if instance.State != lima.StateRunning {
+		return nil
+	}
+	var exposed []string
+	for _, port := range ports {
+		if port.ExposedBeyondLoopback() && !slices.Contains(exposed, port.HostAddr) {
+			exposed = append(exposed, port.HostAddr)
+		}
+	}
+	if len(exposed) == 0 {
+		return nil
+	}
+	return []string{"Forwarded ports exposed to the local network: " + strings.Join(exposed, ", ") + "."}
 }

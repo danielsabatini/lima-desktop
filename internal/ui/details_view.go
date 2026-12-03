@@ -19,8 +19,8 @@ const (
 	noSelectionMessage = "Select an instance to see its details"
 	informationTitle   = "Instance information"
 	// tightOverlap is the share of the label padding removed between related
-	// lines.
-	tightOverlap = 1.5
+	// lines so a field title sits close to its value.
+	tightOverlap = 1.9
 )
 
 // detailFields are the rows of the details panel. Resources are labelled as
@@ -120,7 +120,7 @@ func newDetailsView(actions, shell, console, display, commands, reasons fyne.Can
 	view.snapshots.TextStyle = fyne.TextStyle{Bold: true}
 	view.snapshots.Truncation = fyne.TextTruncateEllipsis
 	view.snapshots.Selectable = true
-	view.sshTitle = captionLabel("SSH")
+	view.sshTitle = detailCaptionLabel("SSH")
 	sshValue := view.values["SSH access"]
 	sshValue.SizeName = sizeDetailText
 	sshValue.TextStyle = fyne.TextStyle{Bold: true}
@@ -191,7 +191,15 @@ func (v *detailsView) detailField(label string) fyne.CanvasObject {
 	if value.Wrapping == fyne.TextWrapOff {
 		value.Truncation = fyne.TextTruncateEllipsis
 	}
-	return tightBox(captionLabel(label), value)
+	return tightBox(detailCaptionLabel(label), value)
+}
+
+// detailCaptionLabel creates the smaller label used for field titles in the
+// details tabs.
+func detailCaptionLabel(text string) *widget.Label {
+	label := widget.NewLabel(text)
+	label.SizeName = sizeDetailCaption
+	return label
 }
 
 // tightBox keeps related lines close, such as a name and its value.

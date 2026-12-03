@@ -65,6 +65,7 @@ type Window struct {
 	listings *sync.Mutex
 	guests   *inventory.Guests
 	phases   *inventory.Phases
+	ports    *inventory.PortForwards
 	// watchCancel stops the watch of the previous environment.
 	watchCancel context.CancelFunc
 	// asking prevents two rounds of questions to the guests at the same time.
@@ -153,6 +154,7 @@ func newWindow(app fyne.App, services Services, dispatch dispatcher) *Window {
 		listings: &sync.Mutex{},
 		guests:   inventory.NewGuests(dispatch.now),
 		phases:   inventory.NewPhases(),
+		ports:    inventory.NewPortForwards(),
 		loading:  newLoadingView(),
 		empty:    newEmptyView(),
 
@@ -426,12 +428,20 @@ func (w *Window) startWatch(env environment.Environment) {
 	}
 	ctx, cancel := context.WithCancel(w.ctx)
 	w.watchCancel = cancel
-	phases := w.phases
+	phases, ports := w.phases, w.ports
 	// A replaced watch may still deliver an event after being cancelled; it
-	// must not mix into the phases of the next one.
+	// must not mix into the phases or ports of the next one.
 	apply := func(event lima.Event) {
-		if ctx.Err() == nil {
-			phases.Apply(event)
+		if ctx.Err() != nil {
+			return
+		}
+		phases.Apply(event)
+		if ports.Apply(event) {
+			w.dispatch.onUI(func() {
+				if w.ready.Visible() && w.listing.selected == event.Instance {
+					w.refreshSelection()
+				}
+			})
 		}
 	}
 	w.dispatch.background(func() {
@@ -447,6 +457,7 @@ func (w *Window) stopWatch() {
 		w.watchCancel = nil
 	}
 	w.phases.Reset()
+	w.ports.Reset()
 }
 
 // reconcile aligns the recognized operations with what Lima reports.
@@ -625,6 +636,7 @@ func (w *Window) showSelection(instance *lima.Instance) {
 	warnings := diskWarnings(*instance, w.store.Snapshot().Instances, w.env.LimaVersion)
 	facts := w.networkFacts(*instance)
 	warnings = append(warnings, networkNotes(*instance, facts.modes, w.env.HostOS, w.env.LimaVersion)...)
+	warnings = append(warnings, portExposureNotes(*instance, facts.ports)...)
 	w.details.show(&shown, w.noGraphics(*instance), facts, warnings...)
 	w.actions.show(instance, func(action lima.Action) inventory.Availability {
 		return w.check(*instance, action)

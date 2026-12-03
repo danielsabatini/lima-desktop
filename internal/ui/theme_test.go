@@ -185,6 +185,12 @@ func TestThemeKeepsTheRestOfTheDefault(t *testing.T) {
 	if brand.Font(fyne.TextStyle{Bold: true}) != base.Font(fyne.TextStyle{Bold: true}) {
 		t.Error("the font changed")
 	}
+	if got, want := brand.Size(sizeDetailText), base.Size(theme.SizeNameText)-3; got != want {
+		t.Errorf("sizeDetailText = %v, want %v", got, want)
+	}
+	if got, want := brand.Size(sizeDetailCaption), base.Size(theme.SizeNameCaptionText)-2; got != want {
+		t.Errorf("sizeDetailCaption = %v, want %v", got, want)
+	}
 }
 
 func TestWindowAppliesTheTheme(t *testing.T) {
