@@ -7,6 +7,15 @@ O formato segue [Keep a Changelog 1.1](https://keepachangelog.com/en/1.1.0/), e 
 
 ## [Unreleased]
 
+### Fixed
+
+- Um disco só pode ser anexado a uma instância pelo **Edit**; discos já compartilhados são
+  sinalizados e podem ser desanexados.
+- Com Lima anterior à 2.3.0, a aplicação não cria nem anexa discos com mais de 11 caracteres no
+  nome, que o convidado formataria a cada inicialização, e avisa sobre os já anexados.
+- **Clone** fica indisponível para instâncias com discos adicionais: a cópia compartilharia os
+  discos da original.
+
 ### Added
 
 - Abas **Overview** e **Storage** no painel de detalhes da instância. **Storage** reúne snapshots,
