@@ -281,3 +281,42 @@ func TestEnvironmentBarFitsWithOperations(t *testing.T) {
 		}
 	}
 }
+
+// Edit with disks and networks, and the Activity area with an operation of a
+// network, fit the supported windows in both themes (018 FR-017).
+func TestNetworkScreensFitWindowSizesAndThemes(t *testing.T) {
+	for _, choice := range []themeChoice{themeLight, themeDark} {
+		for _, size := range []fyne.Size{fyne.NewSize(minimumWidth, minimumHeight), fyne.NewSize(windowWidth, windowHeight)} {
+			window := openWindow(t, networkServices())
+			fyne.CurrentApp().Settings().SetTheme(newTheme(choice))
+			window.window.Resize(size)
+			driver := fyne.CurrentApp().Driver()
+			inside := func(name string, object fyne.CanvasObject) {
+				pos := driver.AbsolutePositionForObject(object)
+				if end := pos.Add(object.Size()); pos.X < 0 || end.X > size.Width || end.Y > size.Height {
+					t.Errorf("%s %v: %s from %v to %v", choice, size, name, pos, end)
+				}
+			}
+
+			edit := openEdit(t, window, "db")
+			inside("save", edit.confirm)
+			inside("cancel", edit.cancel)
+			for _, check := range edit.networkChecks {
+				if check.MinSize().Width > createDialogWidth {
+					t.Errorf("%s %v: %q is wider than the dialog", choice, size, check.Text)
+				}
+			}
+			pressKey(window, fyne.KeyEscape)
+
+			manager := openNetworks(t, window)
+			manager.selectNetwork("spare")
+			test.Tap(&manager.remove.Button)
+			inside("confirm cancel", window.networkConfirm.cancel)
+			window.networkConfirm.entry.SetText("spare")
+			test.Tap(&window.networkConfirm.confirm.Button)
+			openActivity(window)
+			assertShows(t, window, "Type", "Network", "spare", "Deleted")
+			inside("activity", window.activity.content)
+		}
+	}
+}

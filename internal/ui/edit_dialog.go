@@ -34,6 +34,18 @@ const (
 	diskReadFailure      = "The disks could not be read. The disks of the instance stay as they are."
 	noLimaDisks          = "No Lima disks yet. Create one in Disks first."
 	unknownDisksNote     = "The disks of this instance are unknown, so they cannot be changed here."
+	readingEditNetworks  = "Reading networks…"
+	networkEditNote      = "Instances on the same user-v2 network reach each other. Other networks are " +
+		"connected with the Lima CLI and are only listed here to be disconnected."
+	networkReadFailure  = "The networks could not be read. The networks of the instance stay as they are."
+	unknownNetworksNote = "The networks of this instance are unknown, so they cannot be changed here."
+	disksSectionLabel   = "Disks"
+	rootDiskLabel       = "Root disk (boot)"
+	rootDiskNote        = "Always attached. Change its size in Disk GiB above."
+	limaConnectionLabel = "Lima connection (eth0)"
+	limaConnectionNote  = "Used by Lima for SSH and port forwarding. The default user-mode network " +
+		"or a user-v2 network."
+	additionalNetworksLabel = "Other networks (connected with the Lima CLI)"
 )
 
 // editDialog changes name, resources and home sharing of a stopped instance.
@@ -62,12 +74,28 @@ type editDialog struct {
 	// diskChecks are the additional disks, in the order shown. disks are those of
 	// Lima, and disksListed tells that they were read: without it nothing is known
 	// to attach or detach.
-	diskChecks      []*keyCheck
-	diskNames       []string
-	disksBox        *fyne.Container
-	diskProblem     *widget.Label
-	disks           []lima.Disk
-	disksListed     bool
+	diskChecks  []*keyCheck
+	diskNames   []string
+	disksBox    *fyne.Container
+	diskProblem *widget.Label
+	disks       []lima.Disk
+	disksListed bool
+	// networkChecks and the rest do for the networks what the above does for
+	// the disks.
+	networkChecks  []*keyCheck
+	networkNames   []string
+	networksBox    *fyne.Container
+	networkProblem *widget.Label
+	networksListed bool
+	// primary chooses the network of eth0; primaryNames maps its options to the
+	// names of the networks, "" being the default user-mode one.
+	primary        *keySelect
+	primaryNames   map[string]string
+	initialPrimary string
+	networkModes   map[string]lima.NetworkMode
+	primaryProblem *widget.Label
+	// rootDisk shows the boot disk, which is always attached.
+	rootDisk        *keyCheck
 	command         *widget.Label
 	copy            *widget.Button
 	confirm, cancel *keyButton
@@ -120,6 +148,12 @@ func (d *editDialog) newForm() *fyne.Container {
 	setProblem(d.displayNote, displayNote)
 	d.disksBox = container.NewVBox()
 	d.diskProblem = problemLabel(widget.WarningImportance)
+	d.networksBox = container.NewVBox(captionLabel(readingEditNetworks))
+	d.networkProblem = problemLabel(widget.WarningImportance)
+	d.primaryProblem = problemLabel(widget.DangerImportance)
+	d.rootDisk = newKeyCheck(rootDiskLabel, nil, d.close)
+	d.rootDisk.SetChecked(true)
+	d.rootDisk.Disable()
 	d.shareReason = problemLabel(widget.WarningImportance)
 	d.replaceWarning = problemLabel(widget.WarningImportance)
 	setProblem(d.replaceWarning, "")
@@ -146,7 +180,9 @@ func (d *editDialog) newForm() *fyne.Container {
 		d.replaceWarning,
 		d.display,
 		d.displayNote,
-		sectionTitle(additionalDisksLabel), d.disksBox, d.diskProblem,
+		sectionTitle(disksSectionLabel), d.rootDisk, captionLabel(rootDiskNote),
+		captionLabel(additionalDisksLabel), d.disksBox, d.diskProblem,
+		sectionTitle(networksTitle), d.networksBox, d.networkProblem, d.primaryProblem,
 		titled(captionLabel(equivalentCommand),
 			container.NewBorder(nil, nil, nil, container.NewCenter(d.copy), d.command)),
 	)
@@ -155,6 +191,7 @@ func (d *editDialog) newForm() *fyne.Container {
 func (d *editDialog) load() {
 	w := d.window
 	env, host, disks := w.env, w.creator.host, w.creator.disks.List
+	networks := w.creator.networks.List
 	w.run(func(ctx context.Context) func() {
 		measured := host(env)
 		// Without a reading of the disks, nothing is known to attach or detach.
@@ -163,9 +200,15 @@ func (d *editDialog) load() {
 		if disks != nil {
 			listed, err = disks(ctx)
 		}
+		var available []lima.Network
+		networkErr := errors.New("the networks cannot be listed")
+		if networks != nil {
+			available, networkErr = networks(ctx)
+		}
 		return func() {
 			if w.editing == d {
 				d.fill(measured)
+				d.showNetworks(available, networkErr)
 				d.showDisks(listed, err)
 			}
 		}
@@ -227,6 +270,142 @@ func (d *editDialog) showDisks(listed []lima.Disk, err error) {
 	d.disksBox.Add(captionLabel(diskFormatNote))
 }
 
+// showNetworks offers the connection of Lima (eth0), the default user-mode
+// network or a user-v2 one, and the other networks the instance has. Without knowing both the networks
+// and the instance, nothing is offered, so nothing changes.
+func (d *editDialog) showNetworks(listed []lima.Network, err error) {
+	d.networkChecks, d.networkNames, d.networksListed = nil, nil, false
+	d.primary, d.primaryNames, d.networkModes = nil, nil, nil
+	d.networksBox.Objects = nil
+	setProblem(d.networkProblem, "")
+	defer d.networksBox.Refresh()
+	switch {
+	case err != nil:
+		setProblem(d.networkProblem, networkReadFailure)
+		return
+	case !d.instance.NetworksKnown:
+		setProblem(d.networkProblem, unknownNetworksNote)
+		return
+	}
+	d.networkModes = map[string]lima.NetworkMode{}
+	for _, network := range listed {
+		d.networkModes[network.Name] = network.Mode
+	}
+	current, known := inventory.PrimaryNetwork(d.instance, d.networkModes)
+	if !known {
+		setProblem(d.networkProblem, unknownNetworksNote)
+		return
+	}
+	d.networksListed = true
+	d.initialPrimary = current
+	d.addPrimary(listed, current)
+
+	// With nothing selected, the changes are all the networks connected.
+	_, connected := inventory.NetworkChanges(d.instance, nil)
+	// The other networks are connected with the Lima CLI: they are only
+	// offered to be disconnected, for example when they keep the instance from
+	// starting.
+	var others []string
+	for _, name := range connected {
+		if name != current {
+			others = append(others, name)
+		}
+	}
+	if len(others) > 0 {
+		d.networksBox.Add(captionLabel(additionalNetworksLabel))
+	}
+	for _, name := range others {
+		label := name
+		switch mode, found := d.networkModes[name]; {
+		case !found:
+			label += " (missing)"
+		case mode == lima.NetworkModeUserV2:
+			label += " (another user-v2: Lima cannot start with it)"
+		default:
+			label += " (" + string(mode) + ")"
+		}
+		check := newKeyCheck(label, func(bool) { d.update() }, d.close)
+		check.SetChecked(true)
+		if lima.ValidateName(name) != nil {
+			check.Disable()
+		}
+		d.networkChecks = append(d.networkChecks, check)
+		d.networkNames = append(d.networkNames, name)
+		d.networksBox.Add(check)
+	}
+	note := captionLabel(networkEditNote)
+	note.Wrapping = fyne.TextWrapWord
+	d.networksBox.Add(note)
+}
+
+// addPrimary offers the networks that can be the connection of Lima: the default
+// user-mode one and each user-v2 network.
+func (d *editDialog) addPrimary(listed []lima.Network, current string) {
+	d.primaryNames = map[string]string{defaultUserModeNetwork: ""}
+	options := []string{defaultUserModeNetwork}
+	selected := defaultUserModeNetwork
+	for _, network := range listed {
+		if network.Mode != lima.NetworkModeUserV2 || lima.ValidateName(network.Name) != nil {
+			continue
+		}
+		// Every option is a user-v2 network: only the name and the subnet tell
+		// them apart.
+		label := network.Name + " (" + network.Subnet() + ")"
+		d.primaryNames[label] = network.Name
+		options = append(options, label)
+		if network.Name == current {
+			selected = label
+		}
+	}
+	d.primary = newKeySelect(nil, d.close)
+	d.primary.Options = options
+	d.primary.SetSelected(selected)
+	d.primary.OnChanged = func(string) { d.update() }
+	d.networksBox.Add(titled(captionLabel(limaConnectionLabel), d.primary))
+	note := captionLabel(limaConnectionNote)
+	note.Wrapping = fyne.TextWrapWord
+	d.networksBox.Add(note)
+}
+
+// selectedPrimary is the user-v2 network chosen for eth0, or "" for the default
+// user-mode network.
+func (d *editDialog) selectedPrimary() string {
+	if d.primary == nil {
+		return d.initialPrimary
+	}
+	return d.primaryNames[d.primary.Selected]
+}
+
+// additionalNetworks are the names of the other networks that the user keeps
+// connected.
+func (d *editDialog) additionalNetworks() []string {
+	var names []string
+	for i, check := range d.networkChecks {
+		if check.Checked {
+			names = append(names, d.networkNames[i])
+		}
+	}
+	return names
+}
+
+// selectedNetworks are all the networks that the user wants connected.
+func (d *editDialog) selectedNetworks() []string {
+	names := d.additionalNetworks()
+	if primary := d.selectedPrimary(); primary != "" {
+		names = append([]string{primary}, names...)
+	}
+	return names
+}
+
+// networkSelectionProblem explains a choice of networks that Lima would not
+// follow, or returns "".
+func (d *editDialog) networkSelectionProblem() string {
+	if !d.networksListed {
+		return ""
+	}
+	return inventory.PrimaryChangeProblem(d.instance, d.networkModes, d.selectedPrimary(), d.additionalNetworks())
+}
+
 // diskNote tells what is wrong with a disk, and whether it cannot be checked. A
 // disk already attached can always be detached.
 func (d *editDialog) diskNote(disk string, attached bool) (note string, blocked bool) {
@@ -260,6 +439,7 @@ func (d *editDialog) selectedDisks() []string {
 func (d *editDialog) fill(host inventory.HostResources) {
 	d.host = host
 	d.minDisk = inventory.MinimumDisk(d.instance.Resources.Disk)
+	d.rootDisk.SetText(rootDiskText(d.instance))
 	cpus, mem, disk := inventory.EditDefaults(d.instance, host)
 	d.name.SetText(d.instance.Name)
 	if d.instance.Protected {
@@ -328,7 +508,14 @@ func (d *editDialog) request() (
 			changed = true
 		}
 	}
-	return request, "", nil, disk, changed, changed
+	if d.networksListed && d.networkSelectionProblem() == "" {
+		attach, detach := inventory.NetworkChanges(d.instance, d.selectedNetworks())
+		if len(attach)+len(detach) > 0 {
+			request.AttachNetworks, request.DetachNetworks = attach, detach
+			changed = true
+		}
+	}
+	return request, "", nil, disk, changed && d.networkSelectionProblem() == "", changed
 }
 
 func (d *editDialog) update() {
@@ -344,10 +531,12 @@ func (d *editDialog) update() {
 		replaceWarning = replaceMountsNote
 	}
 	setProblem(d.replaceWarning, replaceWarning)
+	networkProblem := d.networkSelectionProblem()
+	setProblem(d.primaryProblem, networkProblem)
 
 	command := noChangesCommand
 	switch {
-	case nameProblem != "" || len(problems) > 0:
+	case nameProblem != "" || len(problems) > 0 || networkProblem != "":
 		command = incompleteCommand
 	case changed:
 		if formatted, ok := lima.EditCommand(request); ok {
@@ -394,6 +583,7 @@ func (w *Window) editInstance(request lima.EditRequest, original lima.Instance) 
 			return inventory.RecheckEdit(request, original, current)
 		},
 		Disks: w.creator.disks.List, RequireDisks: request.AttachDisks,
+		Networks: w.creator.networks.List, RequireNetworks: request.AttachNetworks,
 		Run: func(
 			ctx context.Context, _ lima.Action, _ string, progress lima.ProgressFunc,
 		) (lima.Diagnostic, error) {

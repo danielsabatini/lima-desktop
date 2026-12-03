@@ -79,9 +79,11 @@ type detailsView struct {
 	sshTitle    *widget.Label
 	// snapshots shows how many snapshots the instance has; the window sets it.
 	snapshots *widget.Label
-	// tabs switch the configuration frame between the overview and the storage.
+	// tabs switch the configuration frame between the overview, the storage and
+	// the network.
 	tabs    *detailTabs
 	storage *storageView
+	network *networkView
 	// notes answers what could be doubted about the instance.
 	notes *widget.Label
 	// problem shows what Lima reports about the instance, already redacted.
@@ -132,7 +134,8 @@ func newDetailsView(actions, shell, console, display, commands, reasons fyne.Can
 		container.New(thirds{}, view.detailField("Directory"), view.detailField("Display")),
 	)
 	view.storage = newStorageView(view.snapshots)
-	view.tabs = newDetailTabs(overview, view.storage.content)
+	view.network = newNetworkView()
+	view.tabs = newDetailTabs(overview, view.storage.content, view.network.content)
 	view.others = newFrame(compactBox(
 		view.tabs.bar,
 		// Room between the tabs and the first line of the current one.
@@ -160,7 +163,7 @@ func newDetailsView(actions, shell, console, display, commands, reasons fyne.Can
 	view.panel = container.NewBorder(view.body, nil, nil, nil, view.information)
 	view.instance = container.NewVScroll(container.NewPadded(view.panel))
 	view.content = container.NewStack(view.empty, view.instance)
-	view.show(nil, false)
+	view.show(nil, false, networkFacts{})
 	return view
 }
 
@@ -213,7 +216,9 @@ func (v *detailsView) showSnapshots(text string) {
 }
 
 // show displays an instance, or the empty state if it is nil.
-func (v *detailsView) show(instance *lima.Instance, noGraphics bool, warnings ...string) {
+func (v *detailsView) show(
+	instance *lima.Instance, noGraphics bool, facts networkFacts, warnings ...string,
+) {
 	if instance == nil {
 		v.instance.Hide()
 		v.empty.Show()
@@ -228,11 +233,9 @@ func (v *detailsView) show(instance *lima.Instance, noGraphics bool, warnings ..
 	}
 	setText(v.sshTitle, formatSSHTitle(*instance))
 	v.storage.show(*instance)
-	disks := 0
-	if instance.AdditionalDisksKnown {
-		disks = len(instance.AdditionalDisks)
-	}
-	v.tabs.countStorage(disks)
+	v.tabs.countStorage(storageCount(*instance))
+	v.network.show(*instance, facts)
+	v.tabs.countNetworks(networkCount(*instance, facts.modes))
 	v.state.SetResource(statusIcon(instance.State))
 	v.showProblems(*instance)
 	setText(v.notes, instanceNotes(*instance, noGraphics, warnings...))

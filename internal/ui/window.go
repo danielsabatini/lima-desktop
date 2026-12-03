@@ -103,8 +103,14 @@ type Window struct {
 	// disking and diskConfirm hold the Disk Manager and its confirmation, or nil.
 	disking     *diskDialog
 	diskConfirm *diskConfirmation
+	// networking and networkConfirm hold the Network Manager and its
+	// confirmation, or nil.
+	networking     *networkDialog
+	networkConfirm *networkConfirmation
 	// snapshotStatus holds how many snapshots the stopped instances have.
 	snapshotStatus snapshotState
+	// networkStatus holds what was read about the networks of the selection.
+	networkStatus networkState
 	// followUps are the actions still to run on instances being created.
 	followUps map[string]followUp
 
@@ -155,7 +161,7 @@ func newWindow(app fyne.App, services Services, dispatch dispatcher) *Window {
 	}
 	w.ctx, w.cancel = context.WithCancel(context.Background())
 	w.tracker = inventory.NewTracker(w.store, dispatch.now, nil, w.operationChanged)
-	w.bar = newEnvironmentBar(themeSelector, w.refresh, w.openDisks, w.openSettings, w.openHelp)
+	w.bar = newEnvironmentBar(themeSelector, w.refresh, w.openDisks, w.openNetworks, w.openSettings, w.openHelp)
 	w.setup = newSetupView(w.discover)
 	w.actions = newActionsPanel(w.request, w.showEdit, w.showClone, w.showSnapshots, w.showCommands)
 	w.activity = newActivityPanel(app.Preferences(), func(operation inventory.Operation, opener fyne.Focusable) {
@@ -234,6 +240,7 @@ func (w *Window) refresh() {
 	}
 	// The manual refresh reads the snapshots of the selection again.
 	w.snapshotStatus.forget(w.listing.selected)
+	w.networkStatus.forget()
 	w.setBusy(true)
 	if !w.store.Snapshot().Loaded {
 		w.showLoading(loadingMessage)
@@ -302,6 +309,12 @@ func (s Services) creator(env environment.Environment) creator {
 	if s.NewDisks != nil {
 		creating.disks = s.NewDisks(env)
 	}
+	if s.NewNetworks != nil {
+		creating.networks = s.NewNetworks(env)
+	}
+	if s.NewGuestAddresses != nil {
+		creating.guestAddresses = s.NewGuestAddresses(env)
+	}
 	return creating
 }
 
@@ -325,6 +338,7 @@ func (w *Window) showEnvironment(
 	// What was read from the previous environment is no longer valid.
 	w.creator, w.templates, w.readingTemplates = creating, nil, false
 	w.environments++
+	w.networkStatus.forget()
 	if w.creating != nil {
 		w.creating.close()
 	}
@@ -339,6 +353,9 @@ func (w *Window) showEnvironment(
 	}
 	if w.disking != nil {
 		w.disking.close()
+	}
+	if w.networking != nil {
+		w.networking.close()
 	}
 	w.logger.Info("environment discovered", "readiness", string(env.Readiness), "lima", env.LimaVersion)
 	w.setBusy(false)
@@ -599,14 +616,16 @@ func observedState(instances []lima.Instance) func(name string) (lima.State, boo
 // showSelection fills the details panel; instance is nil without a selection.
 func (w *Window) showSelection(instance *lima.Instance) {
 	if instance == nil {
-		w.details.show(nil, false)
+		w.details.show(nil, false, networkFacts{})
 		w.actions.show(nil, nil)
 		return
 	}
 	shown := *instance
 	shown.OS = w.system(*instance)
 	warnings := diskWarnings(*instance, w.store.Snapshot().Instances, w.env.LimaVersion)
-	w.details.show(&shown, w.noGraphics(*instance), warnings...)
+	facts := w.networkFacts(*instance)
+	warnings = append(warnings, networkNotes(*instance, facts.modes, w.env.HostOS, w.env.LimaVersion)...)
+	w.details.show(&shown, w.noGraphics(*instance), facts, warnings...)
 	w.actions.show(instance, func(action lima.Action) inventory.Availability {
 		return w.check(*instance, action)
 	})
@@ -756,7 +775,8 @@ func (w *Window) launch(request inventory.Request) {
 	w.logger.Info("operation requested",
 		operationAttributes(request.Target, request.Action, name, request.TargetName, request.Snapshot)...)
 	// The operation may change the system that runs in the instance.
-	if request.Target != inventory.TargetDisk && request.Action != lima.ActionProtect && request.Action != lima.ActionUnprotect &&
+	onInstance := request.Target == "" || request.Target == inventory.TargetInstance
+	if onInstance && request.Action != lima.ActionProtect && request.Action != lima.ActionUnprotect &&
 		request.Action != lima.ActionShell && request.Action != lima.ActionConsole &&
 		request.Action != lima.ActionDisplay {
 		w.guests.Forget(name)
@@ -774,8 +794,11 @@ func (w *Window) launch(request inventory.Request) {
 // operationAttributes names an operation in the log, including the new name of
 // a rename or a clone and the snapshot of a snapshot action.
 func operationAttributes(kind inventory.TargetType, action lima.Action, name, target, snapshot string) []any {
-	if kind == inventory.TargetDisk {
+	switch kind {
+	case inventory.TargetDisk:
 		return []any{"type", "disk", "action", string(action), "disk", name}
+	case inventory.TargetNetwork:
+		return []any{"type", "network", "action", string(action), "network", name}
 	}
 	attributes := []any{"type", "instance", "action", string(action), "instance", name}
 	if target != "" {
@@ -806,18 +829,18 @@ func (w *Window) operationChanged(operation inventory.Operation) {
 // showOperation displays a change of an operation. Deletion results appear in
 // the Activity panel instead of a redundant top banner.
 func (w *Window) showOperation(operation inventory.Operation) {
-	// A disk is not an instance: nothing below applies to what shares its name.
-	if operation.Type() == inventory.TargetDisk {
-		w.showOutcome(operation)
+	// A disk or a network is not an instance: nothing below applies to what
+	// shares its name.
+	if operation.Type() != inventory.TargetInstance {
+		w.showResourceOperation(operation)
 		return
 	}
-	deleted := operation.Action == lima.ActionDelete && operation.State == inventory.StateSucceeded
-	renamed := operation.Action == lima.ActionRename && operation.State == inventory.StateSucceeded
-	cloned := operation.Action == lima.ActionClone && operation.State == inventory.StateSucceeded
-	// The selection follows the instance to its new name, or to its copy.
-	if (renamed || cloned) && operation.TargetName != "" &&
-		(w.listing.selected == operation.InstanceName || w.listing.selected == "") {
-		w.listing.selected = operation.TargetName
+	succeeded := operation.State == inventory.StateSucceeded
+	deleted := operation.Action == lima.ActionDelete && succeeded
+	renamed := operation.Action == lima.ActionRename && succeeded
+	cloned := operation.Action == lima.ActionClone && succeeded
+	if renamed || cloned {
+		w.followToTarget(operation)
 	}
 	// Whatever its outcome, an operation may have changed the snapshots.
 	if operation.Result != nil && isSnapshotAction(operation.Action) {
@@ -835,6 +858,23 @@ func (w *Window) showOperation(operation inventory.Operation) {
 		w.startWatch(w.env)
 	}
 	w.continueCreation(operation)
+}
+
+// showResourceOperation shows a change of an operation on a disk or a network.
+func (w *Window) showResourceOperation(operation inventory.Operation) {
+	// A change of the networks may change what is said about the selection.
+	if operation.Type() == inventory.TargetNetwork && operation.Result != nil {
+		w.networkStatus.forget()
+	}
+	w.showOutcome(operation)
+}
+
+// followToTarget moves the selection to the new name of an instance, or to its
+// copy.
+func (w *Window) followToTarget(operation inventory.Operation) {
+	if operation.TargetName != "" && (w.listing.selected == operation.InstanceName || w.listing.selected == "") {
+		w.listing.selected = operation.TargetName
+	}
 }
 
 // showOutcome draws the operations again. Anything but success deserves
@@ -871,6 +911,10 @@ func (w *Window) openSettings() {
 
 func (w *Window) openDisks() {
 	w.showDisks(w.bar.disks)
+}
+
+func (w *Window) openNetworks() {
+	w.showNetworks(w.bar.networks)
 }
 
 func (w *Window) openHelp() {

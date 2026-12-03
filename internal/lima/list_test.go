@@ -50,7 +50,7 @@ func assertStoppedInstance(t *testing.T, got Instance) {
 	want := Instance{
 		Name: "default", State: StateStopped, Dir: "/home/user/.lima/default",
 		VMType: "qemu", Arch: "x86_64", OS: "Linux", MinimumLimaVersion: "2.0.0", MountsKnown: true,
-		AdditionalDisksKnown: true,
+		AdditionalDisksKnown: true, NetworksKnown: true,
 		Access: Access{
 			Hostname:      "lima-default",
 			SSHAddress:    "127.0.0.1",
@@ -206,6 +206,66 @@ func TestClientListDecodesAdditionalDisks(t *testing.T) {
 		t.Errorf("bare = %+v", instances[1])
 	}
 	if instances[2].AdditionalDisksKnown {
+		t.Errorf("unknown = %+v", instances[2])
+	}
+}
+
+func TestClientListNetworksContract(t *testing.T) {
+	want := []InstanceNetwork{
+		{Lima: "net1", Interface: "lima0", Metric: 100},
+		{Lima: "user-v2", Interface: "eth9", MACAddress: "52:55:55:12:34:56", Metric: 250},
+		// The listing redacts the home folder of the user.
+		{Socket: "~/socket_vmnet.sock", Interface: "lima2", Metric: 100},
+	}
+	for _, version := range contractVersions {
+		t.Run(version, func(t *testing.T) {
+			runner := &fakeRunner{result: Result{Stdout: fixture(t, version, "list-networks.jsonl")}}
+			instances, err := Client{Runner: runner, Redactor: NewRedactor("/home/user", "")}.List(context.Background())
+			if err != nil || len(instances) != 1 || !instances[0].NetworksKnown {
+				t.Fatalf("List() = (%+v, %v)", instances, err)
+			}
+			got := withoutPickedAddresses(t, instances[0].Networks)
+			if !reflect.DeepEqual(got, want) {
+				t.Errorf("networks = %+v, want %+v", got, want)
+			}
+		})
+	}
+}
+
+// withoutPickedAddresses clears the addresses that Lima picks, which differ
+// between the fixtures, after checking their prefix. The second network has its
+// own address in the configuration.
+func withoutPickedAddresses(t *testing.T, networks []InstanceNetwork) []InstanceNetwork {
+	t.Helper()
+	got := slices.Clone(networks)
+	for i := range got {
+		if i == 1 {
+			continue
+		}
+		if !strings.HasPrefix(got[i].MACAddress, "52:55:55:") {
+			t.Errorf("address of network %d = %q", i, got[i].MACAddress)
+		}
+		got[i].MACAddress = ""
+	}
+	return got
+}
+
+func TestClientListNetworksPresence(t *testing.T) {
+	line := `{"name":"vm","status":"Stopped","config":{"os":"Linux","networks":[{"vzNAT":true},{"vnl":"vde:///x"}]}}` +
+		"\n" + `{"name":"bare","status":"Stopped","config":{"os":"Linux"}}` + "\n" +
+		`{"name":"unknown","status":"Broken"}` + "\n"
+	instances, err := listWith(t, []byte(line))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := []InstanceNetwork{{VZNAT: true}, {VNL: "vde:///x"}}; !reflect.DeepEqual(instances[0].Networks, want) {
+		t.Errorf("networks = %+v", instances[0].Networks)
+	}
+	// No network is different from a configuration that was not reported.
+	if len(instances[1].Networks) != 0 || !instances[1].NetworksKnown {
+		t.Errorf("bare = %+v", instances[1])
+	}
+	if instances[2].NetworksKnown {
 		t.Errorf("unknown = %+v", instances[2])
 	}
 }

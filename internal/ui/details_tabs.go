@@ -18,11 +18,14 @@ type detailTab int
 const (
 	tabOverview detailTab = iota
 	tabStorage
+	tabNetwork
+	tabCount
 )
 
 const (
 	overviewLabel = "Overview"
 	storageLabel  = "Storage"
+	networkLabel  = "Network"
 	tabMarkHeight = 2
 )
 
@@ -31,20 +34,20 @@ const (
 // lasts as long as the window.
 type detailTabs struct {
 	selected detailTab
-	buttons  [2]*keyButton
+	buttons  [tabCount]*keyButton
 	// marks underline the current tab, which colour alone would not tell.
-	marks [2]*tabMark
-	parts [2]fyne.CanvasObject
+	marks [tabCount]*tabMark
+	parts [tabCount]fyne.CanvasObject
 	// bar is the row of tabs, and body shows the part of the current one.
 	bar, body *fyne.Container
 }
 
 // newDetailTabs builds the tabs. The frame always has the height of the
-// overview, so that nothing moves when the tab changes: the storage must scroll.
-func newDetailTabs(overview, storage fyne.CanvasObject) *detailTabs {
-	t := &detailTabs{parts: [2]fyne.CanvasObject{overview, storage}}
+// overview, so that nothing moves when the tab changes: the others must scroll.
+func newDetailTabs(overview, storage, network fyne.CanvasObject) *detailTabs {
+	t := &detailTabs{parts: [tabCount]fyne.CanvasObject{overview, storage, network}}
 	t.bar = container.NewHBox()
-	for i, label := range []string{overviewLabel, storageLabel} {
+	for i, label := range []string{overviewLabel, storageLabel, networkLabel} {
 		tab := detailTab(i)
 		button := newKeyButton(label, nil, func() { t.selectTab(tab) }, func() {
 			// There is nothing for Escape to cancel outside a dialog.
@@ -54,7 +57,7 @@ func newDetailTabs(overview, storage fyne.CanvasObject) *detailTabs {
 		t.marks[i] = newTabMark()
 		t.bar.Add(container.New(layout.NewCustomPaddedVBoxLayout(0), button, t.marks[i]))
 	}
-	t.body = container.New(heightOf{reference: overview}, overview, storage)
+	t.body = container.New(heightOf{reference: overview}, overview, storage, network)
 	t.selectTab(tabOverview)
 	return t
 }
@@ -73,14 +76,24 @@ func (t *detailTabs) selectTab(tab detailTab) {
 	t.body.Refresh()
 }
 
-// countStorage writes how many disks are attached in the title of the storage
-// tab, so that they are known without opening it.
+// countStorage writes how many disks the instance has, the root disk included,
+// in the title of the storage tab, so that they are known without opening it.
+// Zero, for what is unknown, shows no number.
 func (t *detailTabs) countStorage(disks int) {
-	label := storageLabel
-	if disks > 0 {
-		label += " (" + strconv.Itoa(disks) + ")"
+	t.count(tabStorage, storageLabel, disks)
+}
+
+// countNetworks does the same with the interfaces of the network tab, eth0
+// included.
+func (t *detailTabs) countNetworks(networks int) {
+	t.count(tabNetwork, networkLabel, networks)
+}
+
+func (t *detailTabs) count(tab detailTab, label string, count int) {
+	if count > 0 {
+		label += " (" + strconv.Itoa(count) + ")"
 	}
-	if button := t.buttons[tabStorage]; button.Text != label {
+	if button := t.buttons[tab]; button.Text != label {
 		button.SetText(label)
 		t.bar.Refresh()
 	}

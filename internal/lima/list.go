@@ -62,9 +62,29 @@ type Instance struct {
 	// configuration was not reported.
 	AdditionalDisks      []AdditionalDisk
 	AdditionalDisksKnown bool
+	// Networks are the ones the configuration adds to the default user-mode
+	// network. NetworksKnown tells an instance without any from one whose
+	// configuration was not reported.
+	Networks      []InstanceNetwork
+	NetworksKnown bool
 	// Message and Errors are already redacted.
 	Message string
 	Errors  []string
+}
+
+// InstanceNetwork is a network added by the configuration of an instance. Lima
+// is the name of a network of "limactl network"; Socket, VZNAT and VNL are the
+// other kinds, which the application only shows and preserves.
+type InstanceNetwork struct {
+	Lima string
+	// Socket and VNL are redacted: the home folder is written as "~".
+	Socket string
+	VZNAT  bool
+	VNL    string
+	// Interface is the name inside the guest.
+	Interface  string
+	MACAddress string
+	Metric     int
 }
 
 // AdditionalDisk is a Lima disk attached by the configuration of an instance.
@@ -140,6 +160,15 @@ type listEntry struct {
 			MountPoint string `json:"mountPoint"`
 			Mount      *bool  `json:"mount"`
 		} `json:"additionalDisks"`
+		Networks []struct {
+			Lima       string `json:"lima"`
+			Socket     string `json:"socket"`
+			VZNAT      bool   `json:"vzNAT"`
+			VNL        string `json:"vnl"`
+			Interface  string `json:"interface"`
+			MACAddress string `json:"macAddress"`
+			Metric     int    `json:"metric"`
+		} `json:"networks"`
 	} `json:"config"`
 }
 
@@ -196,6 +225,14 @@ func (c Client) parseInstance(line []byte) (Instance, error) {
 			AdditionalDisk{
 				Name: disk.Name, MountPoint: disk.MountPoint, NotMounted: disk.Mount != nil && !*disk.Mount,
 			})
+	}
+	instance.NetworksKnown = instance.MountsKnown
+	for _, network := range entry.Config.Networks {
+		instance.Networks = append(instance.Networks, InstanceNetwork{
+			Lima: network.Lima, Socket: c.Redactor.Redact(network.Socket), VZNAT: network.VZNAT,
+			VNL: c.Redactor.Redact(network.VNL), Interface: network.Interface,
+			MACAddress: network.MACAddress, Metric: network.Metric,
+		})
 	}
 	port := entry.SSHLocalPort
 	if port < 0 || port > 65535 {

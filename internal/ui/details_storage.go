@@ -5,6 +5,7 @@ import (
 
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/container"
+	"fyne.io/fyne/v2/layout"
 	"fyne.io/fyne/v2/widget"
 
 	"lima-desktop/internal/lima"
@@ -14,6 +15,7 @@ const (
 	noneText           = "None"
 	notMountedText     = "Not mounted"
 	additionalDisksTab = "Additional disks"
+	rootDiskTab        = "Root disk"
 	sharedFoldersTab   = "Shared folders"
 )
 
@@ -21,8 +23,8 @@ const (
 // folders of this computer that the instance reaches. It only shows what the
 // listing and the reading of snapshots already know.
 type storageView struct {
-	disks, folders *widget.Label
-	content        *container.Scroll
+	root, disks, folders *widget.Label
+	content              *container.Scroll
 	// instance is the one shown, to return to the top when it changes.
 	instance string
 }
@@ -38,12 +40,16 @@ func newStorageView(snapshots *widget.Label) *storageView {
 		label.Wrapping = fyne.TextWrapBreak
 		return label
 	}
-	view := &storageView{disks: value(), folders: value()}
-	// Two columns keep the usual content in view without scrolling.
-	view.content = container.NewVScroll(container.NewGridWithColumns(2,
-		container.NewVBox(tightBox(captionLabel(additionalDisksTab), view.disks)),
-		compactBox(
+	view := &storageView{root: value(), disks: value(), folders: value()}
+	// Three columns, read left to right like the Overview tab.
+	view.content = container.NewVScroll(compactBox(
+		container.NewGridWithColumns(3,
+			tightBox(captionLabel(rootDiskTab), view.root),
 			tightBox(captionLabel(snapshotsTitle), snapshots),
+			layout.NewSpacer(),
+		),
+		container.New(thirds{},
+			tightBox(captionLabel(additionalDisksTab), view.disks),
 			tightBox(captionLabel(sharedFoldersTab), view.folders),
 		),
 	))
@@ -51,6 +57,7 @@ func newStorageView(snapshots *widget.Label) *storageView {
 }
 
 func (v *storageView) show(instance lima.Instance) {
+	setText(v.root, bootDiskText(instance))
 	setText(v.disks, disksText(instance))
 	setText(v.folders, foldersText(instance))
 	if v.instance != instance.Name {
@@ -58,6 +65,33 @@ func (v *storageView) show(instance lima.Instance) {
 		v.content.ScrollToTop()
 	}
 	v.content.Refresh()
+}
+
+// rootDiskText names the boot disk with its allocated size. It is always
+// attached: Lima has no instance without it.
+func rootDiskText(instance lima.Instance) string {
+	if instance.Resources.Disk == nil {
+		return rootDiskLabel
+	}
+	return rootDiskLabel + fieldSeparator + FormatGiB(instance.Resources.Disk)
+}
+
+// storageCount is the number of disks of the instance: the root disk, always
+// there, and the additional ones. It is zero, and no number is shown, while the
+// additional disks are unknown.
+func storageCount(instance lima.Instance) int {
+	if !instance.AdditionalDisksKnown {
+		return 0
+	}
+	return 1 + len(instance.AdditionalDisks)
+}
+
+// bootDiskText is the root disk in the Storage tab, under its own title.
+func bootDiskText(instance lima.Instance) string {
+	if instance.Resources.Disk == nil {
+		return "Boot" + fieldSeparator + notAvailable
+	}
+	return "Boot" + fieldSeparator + FormatGiB(instance.Resources.Disk)
 }
 
 // disksText writes one line for each additional disk, with where the guest

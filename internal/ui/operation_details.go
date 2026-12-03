@@ -20,12 +20,15 @@ func (w *Window) showOperationDetails(operation inventory.Operation, opener fyne
 		content.Add(wrappedLabel(resultText(operation)))
 	}
 
-	state, listed := observedState(w.store.Snapshot().Instances)(operation.InstanceName)
-	reported := string(state)
-	if !listed {
-		reported = notAvailable
+	// Only an instance has a state; a disk or a network may share its name.
+	if operation.Type() == inventory.TargetInstance {
+		state, listed := observedState(w.store.Snapshot().Instances)(operation.InstanceName)
+		reported := string(state)
+		if !listed {
+			reported = notAvailable
+		}
+		content.Add(widget.NewLabel("Lima reports: " + reported))
 	}
-	content.Add(widget.NewLabel("Lima reports: " + reported))
 
 	if operation.Result != nil {
 		content.Add(sectionTitle("Diagnostic"))
@@ -35,7 +38,7 @@ func (w *Window) showOperationDetails(operation inventory.Operation, opener fyne
 		content.Add(diagnostic)
 	}
 
-	title := string(operation.Action) + " " + operation.InstanceName
+	title := string(operation.Action) + " " + targetLabel(operation)
 	area := dialog.NewCustom(title, "Close", container.NewVScroll(content), w.window)
 	showDialog(w.window, area, troubleshootHeight, opener, nil)
 }

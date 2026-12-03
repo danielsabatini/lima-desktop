@@ -37,6 +37,10 @@ type Services struct {
 	NewSnapshots func(environment.Environment) Snapshots
 	// NewDisks returns how to list and change the disks of Lima.
 	NewDisks func(environment.Environment) Disks
+	// NewNetworks returns how to list and change the networks of Lima.
+	NewNetworks func(environment.Environment) Networks
+	// NewGuestAddresses returns how to ask a running guest for its addresses.
+	NewGuestAddresses func(environment.Environment) GuestAddressesFunc
 	// OpenShell hands an interactive session to the host terminal.
 	OpenShell func(context.Context, environment.Environment, string) error
 	// OpenConsole hands a QEMU serial console session to the host terminal.
@@ -64,6 +68,10 @@ type Services struct {
 	// Logger may be nil.
 	Logger *slog.Logger
 }
+
+// GuestAddressesFunc asks a running guest for its IPv4 addresses, normally
+// lima.Client.GuestAddresses.
+type GuestAddressesFunc func(ctx context.Context, name string) ([]lima.GuestAddress, error)
 
 // GuestGraphicsFunc asks a guest whether it has a graphics device, normally
 // lima.Client.GuestGraphics.
@@ -106,8 +114,15 @@ type Disks struct {
 	Run  func(ctx context.Context, request lima.DiskRequest, progress lima.ProgressFunc) (lima.Diagnostic, error)
 }
 
+// Networks is how to list the networks of Lima and change them, normally
+// lima.Client.Networks and lima.Client.Network.
+type Networks struct {
+	List func(ctx context.Context) ([]lima.Network, error)
+	Run  func(ctx context.Context, request lima.NetworkRequest, progress lima.ProgressFunc) (lima.Diagnostic, error)
+}
+
 // creator is what a ready environment offers to create, edit and copy instances
-// and to manage their snapshots and disks.
+// and to manage their snapshots, disks and networks.
 type creator struct {
 	templates TemplatesFunc
 	create    CreateFunc
@@ -115,7 +130,10 @@ type creator struct {
 	clone     CloneFunc
 	snapshots Snapshots
 	disks     Disks
-	host      func(environment.Environment) inventory.HostResources
+	networks  Networks
+	// guestAddresses asks a running guest for its addresses.
+	guestAddresses GuestAddressesFunc
+	host           func(environment.Environment) inventory.HostResources
 }
 
 // dispatcher decides where and when work runs. Tests replace it to run

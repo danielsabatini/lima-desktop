@@ -84,6 +84,17 @@ type fakeServices struct {
 	diskRequests  []lima.DiskRequest
 	diskListings  int
 	onDiskListing func()
+	// networks are those of Lima. networkKeep ignores the changes.
+	networks        []lima.Network
+	networkListErr  error
+	networkErr      error
+	networkKeep     bool
+	networkRequests []lima.NetworkRequest
+	networkListings int
+	// addresses are what the guests answer about their addresses.
+	addresses        map[string][]lima.GuestAddress
+	addressesErr     error
+	addressQuestions int
 	// viewer tells whether the viewer of the display is installed.
 	viewer         bool
 	openedDisplays []lima.Instance
@@ -159,6 +170,15 @@ func (f *fakeServices) services() Services {
 		},
 		NewDisks: func(environment.Environment) Disks {
 			return Disks{List: f.listDisks, Run: f.disk}
+		},
+		NewNetworks: func(environment.Environment) Networks {
+			return Networks{List: f.listNetworks, Run: f.network}
+		},
+		NewGuestAddresses: func(environment.Environment) GuestAddressesFunc {
+			return func(_ context.Context, name string) ([]lima.GuestAddress, error) {
+				f.addressQuestions++
+				return f.addresses[name], f.addressesErr
+			}
 		},
 		DirSize: func(dir string) (uint64, bool) {
 			size, ok := f.sizes[dir]
@@ -282,6 +302,12 @@ func applyFakeEdit(instance *lima.Instance, request lima.EditRequest) {
 	instance.AdditionalDisks = slices.DeleteFunc(instance.AdditionalDisks, func(disk lima.AdditionalDisk) bool {
 		return slices.Contains(request.DetachDisks, disk.Name)
 	})
+	for _, name := range request.AttachNetworks {
+		instance.Networks = append(instance.Networks, lima.InstanceNetwork{Lima: name})
+	}
+	instance.Networks = slices.DeleteFunc(instance.Networks, func(network lima.InstanceNetwork) bool {
+		return slices.Contains(request.DetachNetworks, network.Lima)
+	})
 	if request.CPUs != nil {
 		instance.Resources.CPUs = pointer(*request.CPUs)
 	}
@@ -395,6 +421,7 @@ func sampleInstance(name string, state lima.State) lima.Instance {
 	return lima.Instance{
 		// A listing of Lima reports the disks of a readable configuration.
 		AdditionalDisksKnown: true,
+		NetworksKnown:        true,
 		Name:                 name, State: state, Dir: "/home/user/.lima/" + name, VMType: "qemu", Arch: "x86_64", OS: "Linux",
 		Resources: lima.Resources{
 			CPUs: pointer(4), Memory: pointer(int64(8 << 30)), Disk: pointer(int64(64 << 30)),

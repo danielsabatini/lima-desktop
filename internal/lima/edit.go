@@ -28,13 +28,17 @@ type EditRequest struct {
 	// stay as they are.
 	AttachDisks []string
 	DetachDisks []string
+	// AttachNetworks and DetachNetworks name the networks of Lima to add to and
+	// remove from networks, in the same way.
+	AttachNetworks []string
+	DetachNetworks []string
 }
 
-// validDiskChanges checks the disks to attach and detach. The names are written
-// into a yq expression, so only valid identifiers may enter, each at most once.
-func (r EditRequest) validDiskChanges() bool {
+// validNames checks what is attached and detached. The names are written into a
+// yq expression, so only valid identifiers may enter, each at most once.
+func validNames(attach, detach []string) bool {
 	seen := map[string]bool{}
-	for _, name := range slices.Concat(r.AttachDisks, r.DetachDisks) {
+	for _, name := range slices.Concat(attach, detach) {
 		if ValidateName(name) != nil || seen[name] {
 			return false
 		}
@@ -53,10 +57,11 @@ func (r EditRequest) validate() error {
 		return errors.New("the new instance name must be different")
 	case r.Display != "" && r.Display != displayVNC && r.Display != displayNone:
 		return errors.New("the display is not valid")
-	case !r.validDiskChanges():
+	case !validNames(r.AttachDisks, r.DetachDisks):
 		return errors.New("the disks to attach or detach are not valid")
-	case r.NewName == "" && r.CPUs == nil && r.MemoryGiB == nil && r.DiskGiB == nil && r.ShareHome == nil &&
-		r.Display == "" && len(r.AttachDisks) == 0 && len(r.DetachDisks) == 0:
+	case !validNames(r.AttachNetworks, r.DetachNetworks):
+		return errors.New("the networks to connect or disconnect are not valid")
+	case r.empty():
 		return errors.New("no changes were requested")
 	case r.CPUs != nil && *r.CPUs < 1:
 		return errors.New("an instance needs at least 1 CPU")
@@ -71,7 +76,19 @@ func (r EditRequest) validate() error {
 	}
 }
 
+// empty reports a request that changes nothing.
+func (r EditRequest) empty() bool {
+	return r.NewName == "" && r.CPUs == nil && r.MemoryGiB == nil && r.DiskGiB == nil && r.ShareHome == nil &&
+		r.Display == "" && len(r.AttachDisks)+len(r.DetachDisks) == 0 &&
+		len(r.AttachNetworks)+len(r.DetachNetworks) == 0
+}
+
 func (r EditRequest) flags(quoteHome bool) []string {
+	return append(r.resourceFlags(quoteHome), r.setFlags(quoteHome)...)
+}
+
+// resourceFlags are the flags of limactl for resources and shared folders.
+func (r EditRequest) resourceFlags(quoteHome bool) []string {
 	var flags []string
 	if r.CPUs != nil {
 		flags = append(flags, "--cpus="+strconv.Itoa(*r.CPUs))
@@ -82,32 +99,39 @@ func (r EditRequest) flags(quoteHome bool) []string {
 	if r.DiskGiB != nil {
 		flags = append(flags, "--disk="+strconv.Itoa(*r.DiskGiB))
 	}
-	if r.ShareHome != nil {
-		if *r.ShareHome {
-			home := r.Home
-			if quoteHome {
-				home = shellQuote(home)
-			}
-			flags = append(flags, "--mount-only="+home)
-		} else {
-			flags = append(flags, "--mount-none")
-		}
+	switch {
+	case r.ShareHome == nil:
+	case *r.ShareHome:
+		flags = append(flags, "--mount-only="+quoteIf(quoteHome, r.Home))
+	default:
+		flags = append(flags, "--mount-none")
 	}
+	return flags
+}
+
+// setFlags are the yq expressions, each after its "--set": the display, then
+// the disks and the networks attached and detached.
+func (r EditRequest) setFlags(quote bool) []string {
+	var expressions []string
 	if r.Display != "" {
 		// The value is one of two fixed words, so it needs no escaping.
-		expression := `.video.display="` + r.Display + `"`
-		if quoteHome {
-			expression = shellQuote(expression)
-		}
-		flags = append(flags, "--set", expression)
+		expressions = append(expressions, `.video.display="`+r.Display+`"`)
 	}
 	for _, name := range r.AttachDisks {
-		flags = append(flags, "--set", quoteIf(quoteHome,
-			`.additionalDisks = (.additionalDisks // []) + [{"name": "`+name+`"}]`))
+		expressions = append(expressions, `.additionalDisks = (.additionalDisks // []) + [{"name": "`+name+`"}]`)
 	}
 	for _, name := range r.DetachDisks {
-		flags = append(flags, "--set", quoteIf(quoteHome,
-			`del(.additionalDisks[] | select(. == "`+name+`" or .name == "`+name+`"))`))
+		expressions = append(expressions, `del(.additionalDisks[] | select(. == "`+name+`" or .name == "`+name+`"))`)
+	}
+	for _, name := range r.AttachNetworks {
+		expressions = append(expressions, `.networks = (.networks // []) + [{"lima": "`+name+`"}]`)
+	}
+	for _, name := range r.DetachNetworks {
+		expressions = append(expressions, `del(.networks[] | select(.lima == "`+name+`"))`)
+	}
+	flags := make([]string, 0, 2*len(expressions))
+	for _, expression := range expressions {
+		flags = append(flags, "--set", quoteIf(quote, expression))
 	}
 	return flags
 }

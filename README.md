@@ -6,7 +6,7 @@ Aplicação desktop open source para administração de máquinas virtuais geren
 ## Status
 
 Em desenvolvimento inicial, sem versão publicada. O gerenciamento, a criação, a edição, a clonagem e os
-snapshots de instâncias e o gerenciamento de discos do Lima estão implementados.
+snapshots de instâncias e o gerenciamento de discos e de redes do Lima estão implementados.
 
 ## Features
 
@@ -18,7 +18,9 @@ snapshots de instâncias e o gerenciamento de discos do Lima estão implementado
   quadro em abas. **Overview** mostra sistema operacional, arquitetura, driver, usuário do
   convidado, acesso SSH gerenciado pelo Lima, proteção contra exclusão, diretório e tela;
   **Storage** mostra snapshots, discos adicionais (com o caminho no convidado) e pastas do
-  computador compartilhadas. O título da aba informa quantos discos há.
+  computador compartilhadas, com o disco raiz; **Network** mostra cada interface da instância, a conexão
+  do Lima (`eth0`) primeiro, com a rede, a sub-rede, o IP (lido do convidado enquanto ligada) e o
+  gateway, e como alcançá-la. Os títulos informam quantos discos (com o raiz) e interfaces de rede (com a `eth0`) há.
 - Criar instâncias pelo botão **New instance**, a partir dos modelos do Lima que o computador pode
   executar, com nome, CPUs, memória e disco. Por padrão a instância não acessa pastas do
   computador; a pasta pessoal pode ser compartilhada somente para leitura. O local da instância e o
@@ -56,6 +58,13 @@ snapshots de instâncias e o gerenciamento de discos do Lima estão implementado
   adicionais quando a versão do Lima é anterior à 2.3.0 ou desconhecida. Em versões anteriores à
   2.3.0, o nome de um disco é limitado a 11 caracteres, porque o convidado formataria um disco
   de nome maior a cada inicialização.
+- Gerenciar redes do Lima (`limactl network`) pelo botão **Networks** da barra superior: listar e
+  criar redes `user-v2` (VMs na mesma rede se alcançam como `lima-<nome>.internal`, sem root) e
+  excluir. O gateway é validado e não
+  pode sobrepor outra rede do Lima. As redes padrão e as redes ligadas a alguma instância não são
+  excluídas; a exclusão exige digitar o nome. No **Edit** da instância desligada, **Lima connection
+  (eth0)** escolhe entre a rede *user-mode* padrão e uma `user-v2`; redes de outros modos conectadas
+  pela CLI só podem ser desconectadas. As outras entradas de `networks` não são alteradas.
 - Proteger instâncias contra exclusão, na criação ou depois (**Protect** e **Unprotect**).
 - Iniciar, desligar, reiniciar e excluir instâncias. A exclusão é confirmada pela digitação do nome
   e nunca é forçada.
@@ -140,6 +149,12 @@ computador, em `$XDG_STATE_HOME/lima-desktop/` ou `~/.local/state/lima-desktop/`
   pessoal; opções avançadas e modelos próprios continuam pela CLI do Lima.
 - Discos: não importa discos existentes (`limactl disk import`), não escolhe o formato na criação
   e só anexa discos ao editar instâncias existentes, não ao criá-las.
+- Redes: cria e conecta somente redes `user-v2`, uma por instância. Os modos `shared`, `host` e
+  `bridged` exigem root e são configurados pela CLI do Lima (no Linux, Lima 2.3.0 ou posterior, onde
+  são experimentais). O Lima não liga uma instância com duas redes `user-v2`. Não edita uma rede
+  existente (o Lima não oferece o comando), só conecta redes ao editar instâncias existentes e não
+  configura encaminhamento de portas. Se uma rede usada por uma instância for excluída fora da aplicação, o Lima deixa
+  de informar a configuração dela, e a correção é feita pela CLI do Lima.
 - Não escolhe o local das instâncias: elas ficam no diretório do Lima (`~/.lima`, ou o indicado pela
   variável `LIMA_HOME`).
 - Com o pacote oficial do Lima 2.0.0, que vem incompleto, não é possível criar instâncias; atualize
