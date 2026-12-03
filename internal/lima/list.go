@@ -77,6 +77,19 @@ type AdditionalDisk struct {
 	NotMounted bool
 }
 
+// MountPath returns the configured or default guest path. NotMounted indicates
+// separately whether the guest mounts the disk there.
+func (d AdditionalDisk) MountPath() string {
+	if d.MountPoint != "" {
+		return d.MountPoint
+	}
+	return defaultDiskMountPoint(d.Name)
+}
+
+func defaultDiskMountPoint(name string) string {
+	return "/mnt/lima-" + name
+}
+
 // RequiresNewerLima reports whether the instance needs a newer Lima than the
 // installed one. A requirement that cannot be understood counts as newer.
 func (i Instance) RequiresNewerLima(installed string) bool {
