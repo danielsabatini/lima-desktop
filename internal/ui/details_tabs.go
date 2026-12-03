@@ -46,8 +46,9 @@ func newDetailTabs(overview, storage fyne.CanvasObject) *detailTabs {
 	t.bar = container.NewHBox()
 	for i, label := range []string{overviewLabel, storageLabel} {
 		tab := detailTab(i)
-		// There is nothing for Escape to cancel outside a dialog.
-		button := newKeyButton(label, nil, func() { t.selectTab(tab) }, func() {})
+		button := newKeyButton(label, nil, func() { t.selectTab(tab) }, func() {
+			// There is nothing for Escape to cancel outside a dialog.
+		})
 		button.Importance = widget.LowImportance
 		t.buttons[i] = button
 		t.marks[i] = newTabMark()
