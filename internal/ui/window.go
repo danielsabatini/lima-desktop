@@ -807,11 +807,7 @@ func (w *Window) operationChanged(operation inventory.Operation) {
 func (w *Window) showOperation(operation inventory.Operation) {
 	// A disk is not an instance: nothing below applies to what shares its name.
 	if operation.Type() == inventory.TargetDisk {
-		w.render()
-		// Anything but success deserves attention (FR-015).
-		if operation.Result != nil && operation.State != inventory.StateSucceeded {
-			w.activity.reveal()
-		}
+		w.showOutcome(operation)
 		return
 	}
 	deleted := operation.Action == lima.ActionDelete && operation.State == inventory.StateSucceeded
@@ -826,11 +822,7 @@ func (w *Window) showOperation(operation inventory.Operation) {
 	if operation.Result != nil && isSnapshotAction(operation.Action) {
 		w.snapshotStatus.forget(operation.InstanceName)
 	}
-	w.render()
-	// Anything but success deserves attention (FR-015).
-	if operation.Result != nil && operation.State != inventory.StateSucceeded {
-		w.activity.reveal()
-	}
+	w.showOutcome(operation)
 	// Only after rendering, which needs to know who removed or renamed the instance.
 	if deleted || renamed {
 		w.tracker.Forget(operation.InstanceName)
@@ -842,6 +834,15 @@ func (w *Window) showOperation(operation inventory.Operation) {
 		w.startWatch(w.env)
 	}
 	w.continueCreation(operation)
+}
+
+// showOutcome draws the operations again. Anything but success deserves
+// attention (FR-015).
+func (w *Window) showOutcome(operation inventory.Operation) {
+	w.render()
+	if operation.Result != nil && operation.State != inventory.StateSucceeded {
+		w.activity.reveal()
+	}
 }
 
 // scheduleTick refreshes the elapsed times every second while operations run.

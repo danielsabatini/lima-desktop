@@ -27,7 +27,9 @@ const (
 func (w *Window) troubleshootContent(operation *inventory.Operation, onClose func()) fyne.CanvasObject {
 	escape := onClose
 	if escape == nil {
-		escape = func() {}
+		escape = func() {
+			// Without a way to close there is nothing to do on Escape.
+		}
 	}
 	content := container.NewVBox(sectionTitle("Log file"))
 	if w.services.LogFile == "" {
