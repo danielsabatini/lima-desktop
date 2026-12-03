@@ -386,7 +386,9 @@ func sampleInstance(name string, state lima.State) lima.Instance {
 		port = 44585
 	}
 	return lima.Instance{
-		Name: name, State: state, Dir: "/home/user/.lima/" + name, VMType: "qemu", Arch: "x86_64", OS: "Linux",
+		// A listing of Lima reports the disks of a readable configuration.
+		AdditionalDisksKnown: true,
+		Name:                 name, State: state, Dir: "/home/user/.lima/" + name, VMType: "qemu", Arch: "x86_64", OS: "Linux",
 		Resources: lima.Resources{
 			CPUs: pointer(4), Memory: pointer(int64(8 << 30)), Disk: pointer(int64(64 << 30)),
 		},

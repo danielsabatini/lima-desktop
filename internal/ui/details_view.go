@@ -213,7 +213,7 @@ func (v *detailsView) showSnapshots(text string) {
 }
 
 // show displays an instance, or the empty state if it is nil.
-func (v *detailsView) show(instance *lima.Instance, noGraphics bool) {
+func (v *detailsView) show(instance *lima.Instance, noGraphics bool, warnings ...string) {
 	if instance == nil {
 		v.instance.Hide()
 		v.empty.Show()
@@ -235,7 +235,7 @@ func (v *detailsView) show(instance *lima.Instance, noGraphics bool) {
 	v.tabs.countStorage(disks)
 	v.state.SetResource(statusIcon(instance.State))
 	v.showProblems(*instance)
-	setText(v.notes, instanceNotes(*instance, noGraphics))
+	setText(v.notes, instanceNotes(*instance, noGraphics, warnings...))
 	v.empty.Hide()
 	v.instance.Show()
 }

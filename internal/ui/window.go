@@ -605,7 +605,8 @@ func (w *Window) showSelection(instance *lima.Instance) {
 	}
 	shown := *instance
 	shown.OS = w.system(*instance)
-	w.details.show(&shown, w.noGraphics(*instance))
+	warnings := diskWarnings(*instance, w.store.Snapshot().Instances, w.env.LimaVersion)
+	w.details.show(&shown, w.noGraphics(*instance), warnings...)
 	w.actions.show(instance, func(action lima.Action) inventory.Availability {
 		return w.check(*instance, action)
 	})

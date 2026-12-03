@@ -1,8 +1,10 @@
 package ui
 
 import (
+	"slices"
 	"strings"
 
+	"lima-desktop/internal/inventory"
 	"lima-desktop/internal/lima"
 )
 
@@ -35,9 +37,10 @@ var experimentalGuests = []struct{ system, since string }{
 
 // instanceNotes returns the notes that apply to an instance, one for each line.
 // The system of the instance is the one shown to the user.
-// noGraphics reports that the guest has no graphics device.
-func instanceNotes(instance lima.Instance, noGraphics bool) string {
-	notes := sharingNotes(instance)
+// noGraphics reports that the guest has no graphics device. The warnings, which
+// depend on the other instances, come first.
+func instanceNotes(instance lima.Instance, noGraphics bool, warnings ...string) string {
+	notes := append(slices.Clone(warnings), sharingNotes(instance)...)
 	if instance.State == lima.StateBroken {
 		notes = append(notes, brokenNote)
 	}
@@ -88,4 +91,20 @@ func sharingNotes(instance lima.Instance) []string {
 		notes = append(notes, writeNote+strings.Join(write, ", ")+".")
 	}
 	return notes
+}
+
+// diskWarnings tells what is unsafe about the additional disks of an instance.
+func diskWarnings(instance lima.Instance, instances []lima.Instance, limaVersion string) []string {
+	var warnings []string
+	for _, disk := range instance.AdditionalDisks {
+		if others := inventory.AttachedElsewhere(disk.Name, instance.Name, instances); len(others) > 0 {
+			warnings = append(warnings, "The disk "+disk.Name+" is also attached to "+strings.Join(others, ", ")+
+				". Detach it in Edit: a disk should belong to one instance.")
+		}
+		if inventory.DiskNameRisky(disk.Name, limaVersion) {
+			warnings = append(warnings, "Lima before 2.3.0 can format the disk "+disk.Name+
+				" at every boot, because its name is too long. Do not keep data in it.")
+		}
+	}
+	return warnings
 }

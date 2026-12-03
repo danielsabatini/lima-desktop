@@ -84,7 +84,7 @@ func (d *diskDialog) showCreate() {
 // createRequest returns the creation asked for and what is wrong with it.
 func (d *diskDialog) createRequest() (request lima.DiskRequest, nameProblem, sizeProblem string, valid bool) {
 	name := strings.TrimSpace(d.createName.Text)
-	nameProblem = inventory.CheckDiskName(name, d.disks)
+	nameProblem = inventory.CheckDiskName(name, d.disks, d.window.env.LimaVersion)
 	size, sizeProblem := inventory.ParseDiskSize(d.createSize.Text, lima.MinimumDiskSizeGiB)
 	request = lima.DiskRequest{Name: name, Action: lima.ActionCreate, SizeGiB: size}
 	return request, nameProblem, sizeProblem, d.listed && name != "" && nameProblem == "" && sizeProblem == ""
