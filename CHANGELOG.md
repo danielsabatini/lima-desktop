@@ -16,6 +16,7 @@ O formato segue [Keep a Changelog 1.1](https://keepachangelog.com/en/1.1.0/), e 
 
 ### Fixed
 
+- Os detalhes de uma operação de disco não mostram mais o estado de uma instância de mesmo nome.
 - Um disco só pode ser anexado a uma instância pelo **Edit**; discos já compartilhados são
   sinalizados e podem ser desanexados.
 - Com Lima anterior à 2.3.0, a aplicação não cria nem anexa discos com mais de 11 caracteres no
@@ -25,6 +26,16 @@ O formato segue [Keep a Changelog 1.1](https://keepachangelog.com/en/1.1.0/), e 
 
 ### Added
 
+- Gerenciamento de redes do Lima pelo botão **Networks** da barra superior: lista, cria redes `user-v2`
+  (sem sobreposição de sub-redes, sem root) e exclui redes de `limactl network`, com comando equivalente da CLI. As redes padrão e as redes em uso não são
+  excluídas.
+- Seção **Networks** no **Edit** de instâncias desligadas: **Lima connection (eth0)** escolhe entre
+  a rede *user-mode* padrão e uma `user-v2`; redes de outros modos conectadas pela CLI podem ser
+  desconectadas. As outras entradas e opções de `networks` não são alteradas.
+- O disco raiz aparece fixo na seção **Disks** do **Edit** e na aba **Storage**.
+- Aba **Network** no painel de detalhes, com cada interface da instância (a conexão do Lima, `eth0`,
+  primeiro), a rede, a sub-rede, o IP informado pelo convidado, o gateway e o acesso à instância, e avisos sobre redes em **Instance information**.
+- Operações de rede na área **Activity**, com o tipo Network.
 - Abas **Overview** e **Storage** no painel de detalhes da instância. **Storage** reúne snapshots,
   discos adicionais (inclusive os anexados sem montagem) e pastas compartilhadas, e o título informa
   a quantidade de discos. As abas funcionam pelo teclado.
