@@ -57,9 +57,21 @@ type Instance struct {
 	DisplayActive bool
 	// Access holds the guest user and SSH metadata reported by Lima.
 	Access Access
+	// AdditionalDisks are the Lima disks the configuration attaches.
+	// AdditionalDisksKnown tells an instance without any from one whose
+	// configuration was not reported.
+	AdditionalDisks      []AdditionalDisk
+	AdditionalDisksKnown bool
 	// Message and Errors are already redacted.
 	Message string
 	Errors  []string
+}
+
+// AdditionalDisk is a Lima disk attached by the configuration of an instance.
+type AdditionalDisk struct {
+	Name string
+	// MountPoint is the one configured, or "" for the default of Lima.
+	MountPoint string
 }
 
 // RequiresNewerLima reports whether the instance needs a newer Lima than the
@@ -107,6 +119,10 @@ type listEntry struct {
 			Location string `json:"location"`
 			Writable bool   `json:"writable"`
 		} `json:"mounts"`
+		AdditionalDisks []struct {
+			Name       string `json:"name"`
+			MountPoint string `json:"mountPoint"`
+		} `json:"additionalDisks"`
 	} `json:"config"`
 }
 
@@ -157,6 +173,11 @@ func (c Client) parseInstance(line []byte) (Instance, error) {
 	}
 	// A configuration always names the system; without it nothing is known.
 	instance.MountsKnown = entry.Config.OS != ""
+	instance.AdditionalDisksKnown = instance.MountsKnown
+	for _, disk := range entry.Config.AdditionalDisks {
+		instance.AdditionalDisks = append(instance.AdditionalDisks,
+			AdditionalDisk{Name: disk.Name, MountPoint: disk.MountPoint})
+	}
 	port := entry.SSHLocalPort
 	if port < 0 || port > 65535 {
 		port = 0

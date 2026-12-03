@@ -35,6 +35,8 @@ type Services struct {
 	NewCloner func(environment.Environment) CloneFunc
 	// NewSnapshots returns how to list and change snapshots.
 	NewSnapshots func(environment.Environment) Snapshots
+	// NewDisks returns how to list and change the disks of Lima.
+	NewDisks func(environment.Environment) Disks
 	// OpenShell hands an interactive session to the host terminal.
 	OpenShell func(context.Context, environment.Environment, string) error
 	// OpenConsole hands a QEMU serial console session to the host terminal.
@@ -97,14 +99,22 @@ type Snapshots struct {
 	) (lima.Diagnostic, error)
 }
 
+// Disks is how to list the disks of Lima and change them, normally
+// lima.Client.Disks and lima.Client.Disk.
+type Disks struct {
+	List func(ctx context.Context) ([]lima.Disk, error)
+	Run  func(ctx context.Context, request lima.DiskRequest, progress lima.ProgressFunc) (lima.Diagnostic, error)
+}
+
 // creator is what a ready environment offers to create, edit and copy instances
-// and to manage their snapshots.
+// and to manage their snapshots and disks.
 type creator struct {
 	templates TemplatesFunc
 	create    CreateFunc
 	edit      EditFunc
 	clone     CloneFunc
 	snapshots Snapshots
+	disks     Disks
 	host      func(environment.Environment) inventory.HostResources
 }
 

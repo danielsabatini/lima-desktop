@@ -6,7 +6,7 @@ Aplicação desktop open source para administração de máquinas virtuais geren
 ## Status
 
 Em desenvolvimento inicial, sem versão publicada. O gerenciamento, a criação, a edição, a clonagem e os
-snapshots de instâncias estão implementados.
+snapshots de instâncias e o gerenciamento de discos do Lima estão implementados.
 
 ## Features
 
@@ -39,6 +39,13 @@ snapshots de instâncias estão implementados.
   Snapshots ficam dentro do disco da instância e não são cópia de segurança. Os detalhes da
   instância desligada mostram quantos snapshots ela tem (**Snapshots**), e o botão fica destacado
   quando há algum.
+- Gerenciar discos do Lima (`limactl disk`) pelo botão **Disks** da barra superior: listar, criar
+  (em GiB inteiros), redimensionar (somente aumentar), excluir e destravar. Disco travado por uma
+  instância não é redimensionado nem excluído; **Unlock** só vale para travas deixadas por uma
+  instância parada, e **Delete** exige digitar o nome e é bloqueado enquanto alguma instância
+  ainda anexa o disco. Anexar e desanexar discos adicionais é feito no **Edit** da instância
+  desligada, e **Instance information** lista os discos anexados. O formato do disco é o que o
+  Lima informa.
 - Proteger instâncias contra exclusão, na criação ou depois (**Protect** e **Unprotect**).
 - Iniciar, desligar, reiniciar e excluir instâncias. A exclusão é confirmada pela digitação do nome
   e nunca é forçada.
@@ -121,6 +128,8 @@ computador, em `$XDG_STATE_HOME/lima-desktop/` ou `~/.local/state/lima-desktop/`
 - Sem suporte a leitor de tela: o recurso do Fyne ainda é experimental.
 - Na edição de instâncias existentes, altera CPUs, memória, disco e compartilhamento da pasta
   pessoal; opções avançadas e modelos próprios continuam pela CLI do Lima.
+- Discos: não importa discos existentes (`limactl disk import`), não escolhe o formato na criação
+  e só anexa discos ao editar instâncias existentes, não ao criá-las.
 - Não escolhe o local das instâncias: elas ficam no diretório do Lima (`~/.lima`, ou o indicado pela
   variável `LIMA_HOME`).
 - Com o pacote oficial do Lima 2.0.0, que vem incompleto, não é possível criar instâncias; atualize

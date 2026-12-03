@@ -81,6 +81,7 @@ func (r *activityRow) stepRows(now time.Time) []fyne.CanvasObject {
 // stepRow is the line of one step of an operation.
 type stepRow struct {
 	started  *widget.Label
+	kind     *widget.Label
 	instance *widget.Label
 	action   *widget.Label
 	icon     *widget.Icon
@@ -92,13 +93,13 @@ type stepRow struct {
 
 func newStepRow() *stepRow {
 	row := &stepRow{
-		started: captionLabel(""), instance: captionLabel(""), action: captionLabel(""),
+		started: captionLabel(""), kind: captionLabel(""), instance: captionLabel(""), action: captionLabel(""),
 		icon: widget.NewIcon(nil), text: captionLabel(""), duration: captionLabel(""),
 	}
 	row.instance.Truncation = fyne.TextTruncateEllipsis
 	row.text.Truncation = fyne.TextTruncateEllipsis
 	status := container.NewBorder(nil, nil, container.NewCenter(row.icon), nil, row.text)
-	columns := newActivityColumns(row.started, row.instance, row.action, status, row.duration, captionLabel(""))
+	columns := newActivityColumns(row.started, row.kind, row.instance, row.action, status, row.duration, captionLabel(""))
 	row.content = container.NewBorder(nil, widget.NewSeparator(), nil, nil, columns)
 	return row
 }
@@ -108,6 +109,7 @@ func (r *stepRow) show(operation inventory.Operation, step inventory.Step, mark 
 		now = step.FinishedAt
 	}
 	setText(r.started, step.StartedAt.Format(timeLayout))
+	setText(r.kind, string(operation.Type()))
 	setText(r.instance, operation.InstanceName)
 	setText(r.action, string(operation.Action))
 	setText(r.text, step.Text)

@@ -102,3 +102,15 @@ func TestFormatElapsed(t *testing.T) {
 		})
 	}
 }
+
+func TestFormatDiskSize(t *testing.T) {
+	const mib, gib = int64(1) << 20, int64(1) << 30
+	for size, want := range map[int64]string{
+		-1: notAvailable, 0: "0 B", 512: "512 B", mib: "1 MiB", 512 * mib: "512 MiB", 1023 * mib: "1023 MiB",
+		gib: "1 GiB", 2 * gib: "2 GiB", 3 * gib / 2: "1.5 GiB", 20 * gib: "20 GiB", 20*gib + gib/10: "20.1 GiB",
+	} {
+		if got := FormatDiskSize(size); got != want {
+			t.Errorf("FormatDiskSize(%d) = %q, want %q", size, got, want)
+		}
+	}
+}

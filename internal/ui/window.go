@@ -100,6 +100,9 @@ type Window struct {
 	// snapshotting and snapshotConfirm hold the snapshot dialogs, or nil.
 	snapshotting    *snapshotDialog
 	snapshotConfirm *snapshotConfirmation
+	// disking and diskConfirm hold the Disk Manager and its confirmation, or nil.
+	disking     *diskDialog
+	diskConfirm *diskConfirmation
 	// snapshotStatus holds how many snapshots the stopped instances have.
 	snapshotStatus snapshotState
 	// followUps are the actions still to run on instances being created.
@@ -152,7 +155,7 @@ func newWindow(app fyne.App, services Services, dispatch dispatcher) *Window {
 	}
 	w.ctx, w.cancel = context.WithCancel(context.Background())
 	w.tracker = inventory.NewTracker(w.store, dispatch.now, nil, w.operationChanged)
-	w.bar = newEnvironmentBar(themeSelector, w.refresh, w.openSettings, w.openHelp)
+	w.bar = newEnvironmentBar(themeSelector, w.refresh, w.openDisks, w.openSettings, w.openHelp)
 	w.setup = newSetupView(w.discover)
 	w.actions = newActionsPanel(w.request, w.showEdit, w.showClone, w.showSnapshots, w.showCommands)
 	w.activity = newActivityPanel(app.Preferences(), func(operation inventory.Operation, opener fyne.Focusable) {
@@ -296,6 +299,9 @@ func (s Services) creator(env environment.Environment) creator {
 	if s.NewSnapshots != nil {
 		creating.snapshots = s.NewSnapshots(env)
 	}
+	if s.NewDisks != nil {
+		creating.disks = s.NewDisks(env)
+	}
 	return creating
 }
 
@@ -330,6 +336,9 @@ func (w *Window) showEnvironment(
 	}
 	if w.snapshotting != nil {
 		w.snapshotting.close()
+	}
+	if w.disking != nil {
+		w.disking.close()
 	}
 	w.logger.Info("environment discovered", "readiness", string(env.Readiness), "lima", env.LimaVersion)
 	w.setBusy(false)
@@ -744,9 +753,9 @@ func (w *Window) launch(request inventory.Request) {
 		return
 	}
 	w.logger.Info("operation requested",
-		operationAttributes(request.Action, name, request.TargetName, request.Snapshot)...)
+		operationAttributes(request.Target, request.Action, name, request.TargetName, request.Snapshot)...)
 	// The operation may change the system that runs in the instance.
-	if request.Action != lima.ActionProtect && request.Action != lima.ActionUnprotect &&
+	if request.Target != inventory.TargetDisk && request.Action != lima.ActionProtect && request.Action != lima.ActionUnprotect &&
 		request.Action != lima.ActionShell && request.Action != lima.ActionConsole &&
 		request.Action != lima.ActionDisplay {
 		w.guests.Forget(name)
@@ -763,8 +772,11 @@ func (w *Window) launch(request inventory.Request) {
 
 // operationAttributes names an operation in the log, including the new name of
 // a rename or a clone and the snapshot of a snapshot action.
-func operationAttributes(action lima.Action, name, target, snapshot string) []any {
-	attributes := []any{"action", string(action), "instance", name}
+func operationAttributes(kind inventory.TargetType, action lima.Action, name, target, snapshot string) []any {
+	if kind == inventory.TargetDisk {
+		return []any{"type", "disk", "action", string(action), "disk", name}
+	}
+	attributes := []any{"type", "instance", "action", string(action), "instance", name}
 	if target != "" {
 		attributes = append(attributes, "target", target)
 	}
@@ -778,7 +790,7 @@ func operationAttributes(action lima.Action, name, target, snapshot string) []an
 func (w *Window) operationChanged(operation inventory.Operation) {
 	if result := operation.Result; result != nil {
 		attributes := operationAttributes(
-			operation.Action, operation.InstanceName, operation.TargetName, operation.Snapshot)
+			operation.Type(), operation.Action, operation.InstanceName, operation.TargetName, operation.Snapshot)
 		w.logger.Info("operation finished",
 			append(attributes, "state", string(operation.State), "result", result.Message)...)
 	}
@@ -793,6 +805,11 @@ func (w *Window) operationChanged(operation inventory.Operation) {
 // showOperation displays a change of an operation. Deletion results appear in
 // the Activity panel instead of a redundant top banner.
 func (w *Window) showOperation(operation inventory.Operation) {
+	// A disk is not an instance: nothing below applies to what shares its name.
+	if operation.Type() == inventory.TargetDisk {
+		w.showOutcome(operation)
+		return
+	}
 	deleted := operation.Action == lima.ActionDelete && operation.State == inventory.StateSucceeded
 	renamed := operation.Action == lima.ActionRename && operation.State == inventory.StateSucceeded
 	cloned := operation.Action == lima.ActionClone && operation.State == inventory.StateSucceeded
@@ -805,11 +822,7 @@ func (w *Window) showOperation(operation inventory.Operation) {
 	if operation.Result != nil && isSnapshotAction(operation.Action) {
 		w.snapshotStatus.forget(operation.InstanceName)
 	}
-	w.render()
-	// Anything but success deserves attention (FR-015).
-	if operation.Result != nil && operation.State != inventory.StateSucceeded {
-		w.activity.reveal()
-	}
+	w.showOutcome(operation)
 	// Only after rendering, which needs to know who removed or renamed the instance.
 	if deleted || renamed {
 		w.tracker.Forget(operation.InstanceName)
@@ -821,6 +834,15 @@ func (w *Window) showOperation(operation inventory.Operation) {
 		w.startWatch(w.env)
 	}
 	w.continueCreation(operation)
+}
+
+// showOutcome draws the operations again. Anything but success deserves
+// attention (FR-015).
+func (w *Window) showOutcome(operation inventory.Operation) {
+	w.render()
+	if operation.Result != nil && operation.State != inventory.StateSucceeded {
+		w.activity.reveal()
+	}
 }
 
 // scheduleTick refreshes the elapsed times every second while operations run.
@@ -844,6 +866,10 @@ func (w *Window) openSettings() {
 		return
 	}
 	w.showSettings(nil, w.bar.settings)
+}
+
+func (w *Window) openDisks() {
+	w.showDisks(w.bar.disks)
 }
 
 func (w *Window) openHelp() {

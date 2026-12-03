@@ -45,6 +45,10 @@ func progressLabel(action lima.Action) string {
 		return "Stopping…"
 	case lima.ActionDelete:
 		return "Deleting…"
+	case lima.ActionDiskResize:
+		return "Resizing…"
+	case lima.ActionDiskUnlock:
+		return "Unlocking…"
 	default:
 		return "Restarting…"
 	}
@@ -72,6 +76,15 @@ func doneLabel(operation inventory.Operation) string {
 		return operation.Snapshot + " " + verbs[1]
 	}
 	return pastTense(operation.Action)
+}
+
+// targetLabel names what an operation acts on. A disk is told from an instance
+// of the same name.
+func targetLabel(operation inventory.Operation) string {
+	if operation.Type() == inventory.TargetDisk {
+		return "Disk " + operation.InstanceName
+	}
+	return operation.InstanceName
 }
 
 // progressText is the progress of an active operation with its elapsed time.
@@ -143,6 +156,10 @@ func pastTense(action lima.Action) string {
 		return "Stopped"
 	case lima.ActionDelete:
 		return "Deleted"
+	case lima.ActionDiskResize:
+		return "Resized"
+	case lima.ActionDiskUnlock:
+		return "Unlocked"
 	default:
 		return "Restarted"
 	}

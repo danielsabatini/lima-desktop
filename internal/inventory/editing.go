@@ -121,10 +121,45 @@ func BuildEditRequest(
 	return request, changed
 }
 
+// DiskChanges compares the disks the user wants attached with those the
+// configuration of the instance attaches. Only the differences are returned, so
+// the other entries and their options are never rewritten. Nothing is returned
+// when Lima did not report the disks of the instance.
+func DiskChanges(instance lima.Instance, selected []string) (attach, detach []string) {
+	if !instance.AdditionalDisksKnown {
+		return nil, nil
+	}
+	current := attachedNames(instance)
+	for _, name := range selected {
+		if !slices.Contains(current, name) {
+			attach = append(attach, name)
+		}
+	}
+	for _, name := range current {
+		if !slices.Contains(selected, name) {
+			detach = append(detach, name)
+		}
+	}
+	return attach, detach
+}
+
+func attachedNames(instance lima.Instance) []string {
+	names := make([]string, 0, len(instance.AdditionalDisks))
+	for _, disk := range instance.AdditionalDisks {
+		names = append(names, disk.Name)
+	}
+	return names
+}
+
 // RecheckEdit protects changes whose safety depends on the latest listing.
 func RecheckEdit(request lima.EditRequest, original, current lima.Instance) error {
 	if err := recheckDisplay(request, original, current); err != nil {
 		return err
+	}
+	changesDisks := len(request.AttachDisks) > 0 || len(request.DetachDisks) > 0
+	if changesDisks && (!current.AdditionalDisksKnown ||
+		!slices.Equal(attachedNames(original), attachedNames(current))) {
+		return errors.New("the attached disks changed; reopen Edit to review the current disks")
 	}
 	if request.ShareHome != nil && (!current.MountsKnown || !slices.Equal(original.Mounts, current.Mounts)) {
 		return errors.New("shared folders changed; reopen Edit to review the current folders")
@@ -150,7 +185,8 @@ func ConfirmEdit(request lima.EditRequest) func(lima.Instance, bool) bool {
 			matchesGiB(request.MemoryGiB, instance.Resources.Memory) &&
 			matchesGiB(request.DiskGiB, instance.Resources.Disk) &&
 			matchesHomeSharing(request.ShareHome, instance) &&
-			matchesDisplay(request.Display, instance)
+			matchesDisplay(request.Display, instance) &&
+			matchesDisks(request, instance)
 	}
 }
 
@@ -169,4 +205,18 @@ func matchesHomeSharing(requested *bool, instance lima.Instance) bool {
 	default:
 		return len(instance.Mounts) == 1 && instance.Mounts[0] == (lima.Mount{Location: "~"})
 	}
+}
+
+// matchesDisks reports that every disk to attach is attached and every disk to
+// detach is gone.
+func matchesDisks(request lima.EditRequest, instance lima.Instance) bool {
+	if len(request.AttachDisks) == 0 && len(request.DetachDisks) == 0 {
+		return true
+	}
+	if !instance.AdditionalDisksKnown {
+		return false
+	}
+	names := attachedNames(instance)
+	return !slices.ContainsFunc(request.AttachDisks, func(name string) bool { return !slices.Contains(names, name) }) &&
+		!slices.ContainsFunc(request.DetachDisks, func(name string) bool { return slices.Contains(names, name) })
 }

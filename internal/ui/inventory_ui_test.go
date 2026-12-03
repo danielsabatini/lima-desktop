@@ -76,6 +76,14 @@ type fakeServices struct {
 	// onSnapshotList runs at each listing of snapshots, which snapshotListings counts.
 	onSnapshotList   func()
 	snapshotListings int
+	// disks are those of Lima. diskKeep ignores the changes.
+	disks         []lima.Disk
+	diskListErr   error
+	diskErr       error
+	diskKeep      bool
+	diskRequests  []lima.DiskRequest
+	diskListings  int
+	onDiskListing func()
 	// viewer tells whether the viewer of the display is installed.
 	viewer         bool
 	openedDisplays []lima.Instance
@@ -148,6 +156,9 @@ func (f *fakeServices) services() Services {
 		NewGuestGraphics: func(environment.Environment) GuestGraphicsFunc { return f.askGraphics },
 		NewSnapshots: func(environment.Environment) Snapshots {
 			return Snapshots{List: f.listSnapshots, Run: f.snapshot}
+		},
+		NewDisks: func(environment.Environment) Disks {
+			return Disks{List: f.listDisks, Run: f.disk}
 		},
 		DirSize: func(dir string) (uint64, bool) {
 			size, ok := f.sizes[dir]
@@ -258,6 +269,12 @@ func applyFakeEdit(instance *lima.Instance, request lima.EditRequest) {
 		instance.Name = request.NewName
 		instance.Dir = "/home/user/.lima/" + request.NewName
 	}
+	for _, name := range request.AttachDisks {
+		instance.AdditionalDisks = append(instance.AdditionalDisks, lima.AdditionalDisk{Name: name})
+	}
+	instance.AdditionalDisks = slices.DeleteFunc(instance.AdditionalDisks, func(disk lima.AdditionalDisk) bool {
+		return slices.Contains(request.DetachDisks, disk.Name)
+	})
 	if request.CPUs != nil {
 		instance.Resources.CPUs = pointer(*request.CPUs)
 	}
@@ -832,4 +849,41 @@ func TestNothingOverlapsAfterPartsAppear(t *testing.T) {
 	if count := strings.Count(visibleText(window), "Another operation is in progress"); count != 1 {
 		t.Errorf("the shared reason is shown %d times", count)
 	}
+}
+
+func (f *fakeServices) listDisks(context.Context) ([]lima.Disk, error) {
+	f.diskListings++
+	if f.onDiskListing != nil {
+		f.onDiskListing()
+	}
+	return slices.Clone(f.disks), f.diskListErr
+}
+
+// disk simulates the commands on the disks.
+func (f *fakeServices) disk(
+	_ context.Context, request lima.DiskRequest, progress lima.ProgressFunc,
+) (lima.Diagnostic, error) {
+	f.diskRequests = append(f.diskRequests, request)
+	f.report(progress)
+	switch {
+	case f.diskErr != nil:
+		return f.diagnostic, f.diskErr
+	case f.diskKeep:
+	case request.Action == lima.ActionCreate:
+		f.disks = append(f.disks, lima.Disk{Name: request.Name, Size: int64(request.SizeGiB) << 30, Format: "qcow2"})
+	case request.Action == lima.ActionDelete:
+		f.disks = slices.DeleteFunc(f.disks, func(d lima.Disk) bool { return d.Name == request.Name })
+	default:
+		for i := range f.disks {
+			if f.disks[i].Name != request.Name {
+				continue
+			}
+			if request.Action == lima.ActionDiskResize {
+				f.disks[i].Size = int64(request.SizeGiB) << 30
+			} else {
+				f.disks[i].Instance, f.disks[i].InstanceDir = "", ""
+			}
+		}
+	}
+	return f.diagnostic, nil
 }
