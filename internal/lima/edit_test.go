@@ -70,6 +70,32 @@ func TestClientEditArguments(t *testing.T) {
 				` --set '.additionalDisks = (.additionalDisks // []) + [{"name": "b"}]'` +
 				` --set 'del(.additionalDisks[] | select(. == "c" or .name == "c"))' dev staging`,
 		},
+		"attach network": {
+			EditRequest{Name: "dev", AttachNetworks: []string{"net1"}},
+			[]string{"edit", "--set", `.networks = (.networks // []) + [{"lima": "net1"}]`, "--", "dev"},
+			`limactl edit --set '.networks = (.networks // []) + [{"lima": "net1"}]' dev`,
+		},
+		"detach network": {
+			EditRequest{Name: "dev", DetachNetworks: []string{"user-v2"}},
+			[]string{"edit", "--set", `del(.networks[] | select(.lima == "user-v2"))`, "--", "dev"},
+			`limactl edit --set 'del(.networks[] | select(.lima == "user-v2"))' dev`,
+		},
+		"disks and networks with rename": {
+			EditRequest{
+				Name: "dev", NewName: "staging", AttachDisks: []string{"same"},
+				AttachNetworks: []string{"same"}, DetachNetworks: []string{"old"},
+			},
+			[]string{
+				"rename",
+				"--set", `.additionalDisks = (.additionalDisks // []) + [{"name": "same"}]`,
+				"--set", `.networks = (.networks // []) + [{"lima": "same"}]`,
+				"--set", `del(.networks[] | select(.lima == "old"))`,
+				"--", "dev", "staging",
+			},
+			`limactl rename --set '.additionalDisks = (.additionalDisks // []) + [{"name": "same"}]'` +
+				` --set '.networks = (.networks // []) + [{"lima": "same"}]'` +
+				` --set 'del(.networks[] | select(.lima == "old"))' dev staging`,
+		},
 		"rename only": {
 			EditRequest{Name: "dev", NewName: "staging"},
 			[]string{"rename", "--", "dev", "staging"},
@@ -120,9 +146,14 @@ func TestClientEditRefusesUnsafeOrEmptyInput(t *testing.T) {
 		"bad home":      {Name: "dev", ShareHome: boolPtr(true), Home: "/home/ana:w"},
 		"relative home": {Name: "dev", ShareHome: boolPtr(true), Home: "ana"},
 		// The names are written into a yq expression: only valid names may enter.
-		"attach injection": {Name: "dev", AttachDisks: []string{`a"}] | .x = [{"y": "b`}},
-		"detach flag":      {Name: "dev", DetachDisks: []string{"--force"}},
-		"attach twice":     {Name: "dev", AttachDisks: []string{"a", "a"}},
+		"attach injection":  {Name: "dev", AttachDisks: []string{`a"}] | .x = [{"y": "b`}},
+		"detach flag":       {Name: "dev", DetachDisks: []string{"--force"}},
+		"attach twice":      {Name: "dev", AttachDisks: []string{"a", "a"}},
+		"network injection": {Name: "dev", AttachNetworks: []string{`a"}] | .x = [{"y": "b`}},
+		"network flag":      {Name: "dev", DetachNetworks: []string{"--force"}},
+		"network colon":     {Name: "dev", AttachNetworks: []string{"lima:a"}},
+		"network twice":     {Name: "dev", AttachNetworks: []string{"a", "a"}},
+		"network both ways": {Name: "dev", AttachNetworks: []string{"a"}, DetachNetworks: []string{"a"}},
 		"attach and detach same": {
 			Name: "dev", AttachDisks: []string{"a"}, DetachDisks: []string{"a"},
 		},
