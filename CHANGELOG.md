@@ -26,6 +26,10 @@ O formato segue [Keep a Changelog 1.1](https://keepachangelog.com/en/1.1.0/), e 
 
 ### Added
 
+- Exibição ao vivo das portas encaminhadas pelo Lima (**Forwarded ports**) na aba **Network** de
+  instâncias em execução (a partir do Lima 2.1.0, usando `limactl watch`), em formato compacto
+  (`8080:8080(tcp), 5353:5353(udp)`), com falhas de encaminhamento e aviso em **Instance information**
+  quando uma porta está exposta para a rede local (`0.0.0.0` / `[::]`).
 - Gerenciamento de redes do Lima pelo botão **Networks** da barra superior: lista, cria redes `user-v2`
   (sem sobreposição de sub-redes, sem root) e exclui redes de `limactl network`, com comando equivalente da CLI. As redes padrão e as redes em uso não são
   excluídas.
