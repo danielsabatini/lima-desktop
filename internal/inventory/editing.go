@@ -129,7 +129,29 @@ func DiskChanges(instance lima.Instance, selected []string) (attach, detach []st
 	if !instance.AdditionalDisksKnown {
 		return nil, nil
 	}
-	current := attachedNames(instance)
+	return changes(attachedNames(instance), selected)
+}
+
+func attachedNames(instance lima.Instance) []string {
+	names := make([]string, 0, len(instance.AdditionalDisks))
+	for _, disk := range instance.AdditionalDisks {
+		names = append(names, disk.Name)
+	}
+	return names
+}
+
+// NetworkChanges compares the networks of Lima the user wants connected with
+// those the configuration of the instance connects, as DiskChanges does.
+func NetworkChanges(instance lima.Instance, selected []string) (attach, detach []string) {
+	if !instance.NetworksKnown {
+		return nil, nil
+	}
+	return changes(networkNames(instance), selected)
+}
+
+// changes returns what is selected and not current, and what is current and no
+// longer selected.
+func changes(current, selected []string) (attach, detach []string) {
 	for _, name := range selected {
 		if !slices.Contains(current, name) {
 			attach = append(attach, name)
@@ -143,14 +165,6 @@ func DiskChanges(instance lima.Instance, selected []string) (attach, detach []st
 	return attach, detach
 }
 
-func attachedNames(instance lima.Instance) []string {
-	names := make([]string, 0, len(instance.AdditionalDisks))
-	for _, disk := range instance.AdditionalDisks {
-		names = append(names, disk.Name)
-	}
-	return names
-}
-
 // RecheckEdit protects changes whose safety depends on the latest listing.
 func RecheckEdit(request lima.EditRequest, original, current lima.Instance) error {
 	if err := recheckDisplay(request, original, current); err != nil {
@@ -160,6 +174,11 @@ func RecheckEdit(request lima.EditRequest, original, current lima.Instance) erro
 	if changesDisks && (!current.AdditionalDisksKnown ||
 		!slices.Equal(attachedNames(original), attachedNames(current))) {
 		return errors.New("the attached disks changed; reopen Edit to review the current disks")
+	}
+	changesNetworks := len(request.AttachNetworks) > 0 || len(request.DetachNetworks) > 0
+	if changesNetworks && (!current.NetworksKnown ||
+		!slices.Equal(networkNames(original), networkNames(current))) {
+		return errors.New("the networks changed; reopen Edit to review the current networks")
 	}
 	if request.ShareHome != nil && (!current.MountsKnown || !slices.Equal(original.Mounts, current.Mounts)) {
 		return errors.New("shared folders changed; reopen Edit to review the current folders")
@@ -186,7 +205,8 @@ func ConfirmEdit(request lima.EditRequest) func(lima.Instance, bool) bool {
 			matchesGiB(request.DiskGiB, instance.Resources.Disk) &&
 			matchesHomeSharing(request.ShareHome, instance) &&
 			matchesDisplay(request.Display, instance) &&
-			matchesDisks(request, instance)
+			matchesDisks(request, instance) &&
+			matchesNetworks(request, instance)
 	}
 }
 
@@ -207,16 +227,28 @@ func matchesHomeSharing(requested *bool, instance lima.Instance) bool {
 	}
 }
 
+// matchesNetworks reports that every network to connect is connected and every
+// network to disconnect is gone.
+func matchesNetworks(request lima.EditRequest, instance lima.Instance) bool {
+	if len(request.AttachNetworks) == 0 && len(request.DetachNetworks) == 0 {
+		return true
+	}
+	return instance.NetworksKnown &&
+		includesAll(networkNames(instance), request.AttachNetworks, request.DetachNetworks)
+}
+
+// includesAll reports that names has every one attached and none detached.
+func includesAll(names, attached, detached []string) bool {
+	return !slices.ContainsFunc(attached, func(name string) bool { return !slices.Contains(names, name) }) &&
+		!slices.ContainsFunc(detached, func(name string) bool { return slices.Contains(names, name) })
+}
+
 // matchesDisks reports that every disk to attach is attached and every disk to
 // detach is gone.
 func matchesDisks(request lima.EditRequest, instance lima.Instance) bool {
 	if len(request.AttachDisks) == 0 && len(request.DetachDisks) == 0 {
 		return true
 	}
-	if !instance.AdditionalDisksKnown {
-		return false
-	}
-	names := attachedNames(instance)
-	return !slices.ContainsFunc(request.AttachDisks, func(name string) bool { return !slices.Contains(names, name) }) &&
-		!slices.ContainsFunc(request.DetachDisks, func(name string) bool { return slices.Contains(names, name) })
+	return instance.AdditionalDisksKnown &&
+		includesAll(attachedNames(instance), request.AttachDisks, request.DetachDisks)
 }

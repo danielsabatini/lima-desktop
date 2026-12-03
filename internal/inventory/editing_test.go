@@ -333,3 +333,61 @@ func TestRequireDisksBeforeRunning(t *testing.T) {
 		h.tracker.Forget("dev")
 	}
 }
+
+func TestNetworkChanges(t *testing.T) {
+	known := func(names ...string) lima.Instance { return withNetworks("dev", lima.StateStopped, names...) }
+	for name, test := range map[string]struct {
+		instance       lima.Instance
+		selected       []string
+		attach, detach []string
+	}{
+		"nothing":    {known("a"), []string{"a"}, nil, nil},
+		"attach":     {known("a"), []string{"a", "b"}, []string{"b"}, nil},
+		"detach":     {known("a", "b"), []string{"b"}, nil, []string{"a"}},
+		"repeated":   {known("a", "a"), nil, nil, []string{"a"}},
+		"other kind": {lima.Instance{NetworksKnown: true, Networks: []lima.InstanceNetwork{{VZNAT: true}}}, nil, nil, nil},
+		"unknown":    {lima.Instance{Name: "dev", Networks: connected("a")}, nil, nil, nil},
+	} {
+		attach, detach := NetworkChanges(test.instance, test.selected)
+		if !slicesEqual(attach, test.attach) || !slicesEqual(detach, test.detach) {
+			t.Errorf("%s: attach = %v, detach = %v", name, attach, detach)
+		}
+	}
+}
+
+func TestRecheckEditNetworks(t *testing.T) {
+	original := withNetworks("dev", lima.StateStopped, "a")
+	request := lima.EditRequest{Name: "dev", AttachNetworks: []string{"b"}}
+	if err := RecheckEdit(request, original, original); err != nil {
+		t.Errorf("unchanged: %v", err)
+	}
+	for name, current := range map[string]lima.Instance{
+		"another one connected outside": withNetworks("dev", lima.StateStopped, "a", "c"),
+		"disconnected outside":          withNetworks("dev", lima.StateStopped),
+		"no longer reported":            {Name: "dev", Networks: connected("a")},
+	} {
+		if err := RecheckEdit(request, original, current); err == nil || !strings.Contains(err.Error(), "reopen Edit") {
+			t.Errorf("%s: error = %v", name, err)
+		}
+	}
+	other := lima.EditRequest{Name: "dev", CPUs: ptr(2)}
+	if err := RecheckEdit(other, original, lima.Instance{Name: "dev"}); err != nil {
+		t.Errorf("no network change: %v", err)
+	}
+}
+
+func TestConfirmEditNetworks(t *testing.T) {
+	confirm := ConfirmEdit(lima.EditRequest{Name: "dev", AttachNetworks: []string{"b"}, DetachNetworks: []string{"a"}})
+	if !confirm(withNetworks("dev", lima.StateStopped, "b", "keep"), true) {
+		t.Error("the expected networks were not confirmed")
+	}
+	for name, got := range map[string]lima.Instance{
+		"not connected": withNetworks("dev", lima.StateStopped, "keep"),
+		"still there":   withNetworks("dev", lima.StateStopped, "a", "b"),
+		"not reported":  {Name: "dev", Networks: connected("b")},
+	} {
+		if confirm(got, true) {
+			t.Errorf("%s was confirmed", name)
+		}
+	}
+}
