@@ -62,11 +62,25 @@ type OperationResult struct {
 	Diagnostic lima.Diagnostic
 }
 
-// Operation is an action requested by the user on an instance.
+// TargetType is the kind of resource an operation acts on.
+type TargetType string
+
+// Possible values of TargetType. An empty one means an instance.
+const (
+	TargetInstance TargetType = "Instance"
+	TargetDisk     TargetType = "Disk"
+)
+
+// Operation is an action requested by the user on an instance or on a disk.
 type Operation struct {
 	// ID tells the operations of a session apart.
-	ID           uint64
-	Action       lima.Action
+	ID     uint64
+	Action lima.Action
+	// Target says what InstanceName names. Instances and disks have separate
+	// names: a disk and an instance may be called the same.
+	Target TargetType
+	// InstanceName is the name of the instance, or of the disk if Target is
+	// TargetDisk.
 	InstanceName string
 	// TargetName holds the new name of an ActionRename operation, or the name
 	// of the copy of an ActionClone one.
@@ -87,6 +101,18 @@ type Operation struct {
 	Interrupted bool
 }
 
+// Type is the kind of resource the operation acts on.
+func (o Operation) Type() TargetType {
+	if o.Target == TargetDisk {
+		return TargetDisk
+	}
+	return TargetInstance
+}
+
+func (o Operation) onDisk() bool {
+	return o.Target == TargetDisk
+}
+
 // Active reports an operation that has not ended.
 func (o Operation) Active() bool {
 	return o.State == StateRequested || o.State == StateRunning || o.State == StateConfirming
@@ -102,6 +128,10 @@ func (o Operation) Elapsed(now time.Time) time.Duration {
 
 // SlowThreshold is the duration expected for the action.
 func (o Operation) SlowThreshold() time.Duration {
+	// Disks are created, resized, deleted and unlocked in moments.
+	if o.onDisk() {
+		return slowStopThreshold
+	}
 	switch o.Action {
 	case lima.ActionStop, lima.ActionDelete, lima.ActionProtect, lima.ActionUnprotect,
 		lima.ActionEdit, lima.ActionRename, lima.ActionShell, lima.ActionConsole, lima.ActionDisplay:
@@ -137,12 +167,23 @@ type Request struct {
 	Action     lima.Action
 	Name       string
 	TargetName string
-	List       ListFunc
-	Run        RunFunc
+	// Target is what Name names; an instance if empty.
+	Target TargetType
+	List   ListFunc
+	Run    RunFunc
 	// Snapshot and Snapshots are required by the snapshot actions: the name, and
 	// how to list those of the instance.
 	Snapshot  string
 	Snapshots SnapshotListFunc
+	// Disks lists the disks of Lima. It is required by the operations on a
+	// disk, and by RequireDisks.
+	Disks DiskListFunc
+	// DiskSizeGiB is the size asked by a resize, to be larger than the observed
+	// one.
+	DiskSizeGiB int
+	// RequireDisks names disks that must exist in a new listing before the
+	// action runs, such as those an edit attaches.
+	RequireDisks []string
 	// Recheck validates action-specific prerequisites against the new listing.
 	Recheck func(instance lima.Instance) error
 	// Confirm overrides the default post-action state check when non-nil.
@@ -230,6 +271,7 @@ func (t *Tracker) Start(request Request) (execute func(context.Context), err err
 	operation := Operation{
 		ID:           t.lastID,
 		Action:       request.Action,
+		Target:       request.Target,
 		InstanceName: request.Name,
 		TargetName:   request.TargetName,
 		Snapshot:     request.Snapshot,
@@ -243,6 +285,10 @@ func (t *Tracker) Start(request Request) (execute func(context.Context), err err
 }
 
 func (t *Tracker) execute(ctx context.Context, id uint64, request Request) {
+	if request.Target == TargetDisk {
+		t.executeDisk(ctx, id, request)
+		return
+	}
 	what := strings.ToLower(string(request.Action)) + " instance " + request.Name
 	if isSnapshotChange(request.Action) {
 		what = strings.ToLower(string(request.Action)) + " of instance " + request.Name
@@ -268,6 +314,9 @@ func (t *Tracker) execute(ctx context.Context, id uint64, request Request) {
 	err = request.check(instance, activeAction, instances)
 	if err == nil && isSnapshotChange(request.Action) {
 		err = checkSnapshot(ctx, request)
+	}
+	if err == nil && len(request.RequireDisks) > 0 {
+		err = requireDisks(ctx, request)
 	}
 	if err != nil {
 		if t.wasInterrupted(id) {
@@ -434,7 +483,7 @@ func (t *Tracker) confirm(ctx context.Context, id uint64, request Request, what 
 		if !t.now().Before(deadline) {
 			t.finish(id, StateUnconfirmed, OperationResult{
 				Outcome: OutcomeUnconfirmed, Context: what, Retryable: true,
-				Message:    unconfirmedMessage(request.Action, instance, found, err),
+				Message:    unconfirmedMessage(request, instance, found, err),
 				Diagnostic: diagnostic.WithInstance(instance),
 			})
 			return
@@ -449,6 +498,10 @@ func (t *Tracker) confirm(ctx context.Context, id uint64, request Request, what 
 func (t *Tracker) observeResult(
 	ctx context.Context, request Request,
 ) (instance lima.Instance, found, confirmed bool, err error) {
+	if request.Target == TargetDisk {
+		confirmed, err = diskConfirmed(ctx, request)
+		return lima.Instance{}, false, confirmed, err
+	}
 	if isSnapshotChange(request.Action) {
 		confirmed, err = snapshotConfirmed(ctx, request)
 		return lima.Instance{}, false, confirmed, err
@@ -498,7 +551,11 @@ func expectedState(action lima.Action, instance lima.Instance, found bool) bool 
 	}
 }
 
-func unconfirmedMessage(action lima.Action, instance lima.Instance, found bool, err error) string {
+func unconfirmedMessage(request Request, instance lima.Instance, found bool, err error) string {
+	action := request.Action
+	if request.Target == TargetDisk {
+		return unconfirmedDiskMessage(action, err)
+	}
 	switch {
 	case err != nil:
 		return "Completed, but the state could not be confirmed"
@@ -581,6 +638,10 @@ func (t *Tracker) finish(id uint64, state State, result OperationResult) {
 // settle records when an operation of the application that changes whether an
 // instance exists, its name or whether it runs ended. Call it with mu held.
 func (t *Tracker) settle(operation Operation) {
+	// A disk does not change whether an instance of that name exists or runs.
+	if operation.onDisk() {
+		return
+	}
 	switch operation.Action {
 	case lima.ActionStart, lima.ActionStop, lima.ActionRestart,
 		lima.ActionCreate, lima.ActionDelete, lima.ActionRename, lima.ActionClone:
@@ -626,7 +687,8 @@ func (t *Tracker) canStart(request Request) bool {
 	}
 	var active []Operation
 	for _, operation := range t.operations {
-		if operation.Active() && (operation.InstanceName == request.Name || operation.TargetName == request.Name) {
+		if operation.Active() && operation.onDisk() == (request.Target == TargetDisk) &&
+			(operation.InstanceName == request.Name || operation.TargetName == request.Name) {
 			active = append(active, operation)
 		}
 	}
@@ -638,7 +700,8 @@ func (t *Tracker) canStart(request Request) bool {
 
 func (t *Tracker) interruptStarts(name string) {
 	for id, operation := range t.operations {
-		if operation.InstanceName == name && operation.Active() && operation.Action == lima.ActionStart {
+		if !operation.onDisk() && operation.InstanceName == name && operation.Active() &&
+			operation.Action == lima.ActionStart {
 			operation.Interrupted = true
 			t.operations[id] = operation
 			t.revise(operation)
@@ -666,7 +729,8 @@ func (t *Tracker) otherActiveAction(self uint64, name string) lima.Action {
 	for id, operation := range t.operations {
 		// The second name of an operation is just as busy: a copy is listed
 		// before it is complete.
-		if id != self && operation.Active() && (operation.InstanceName == name || operation.TargetName == name) {
+		if id != self && !operation.onDisk() && operation.Active() &&
+			(operation.InstanceName == name || operation.TargetName == name) {
 			if found != "" {
 				return lima.ActionRestart
 			}
@@ -684,21 +748,43 @@ func (t *Tracker) ActiveAction(name string) lima.Action {
 
 func (t *Tracker) hasActive(name string) bool {
 	for _, operation := range t.operations {
-		if operation.Active() && (operation.InstanceName == name || operation.TargetName == name) {
+		if !operation.onDisk() && operation.Active() &&
+			(operation.InstanceName == name || operation.TargetName == name) {
 			return true
 		}
 	}
 	return false
 }
 
+// ActiveDisk reports whether the disk has an operation in progress.
+func (t *Tracker) ActiveDisk(name string) bool {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	for _, operation := range t.operations {
+		if operation.onDisk() && operation.Active() && operation.InstanceName == name {
+			return true
+		}
+	}
+	return false
+}
+
+// DiskOperation returns the latest operation of a disk.
+func (t *Tracker) DiskOperation(name string) (Operation, bool) {
+	return t.latest(name, true)
+}
+
 // Operation returns the latest operation of an instance.
 func (t *Tracker) Operation(name string) (Operation, bool) {
+	return t.latest(name, false)
+}
+
+func (t *Tracker) latest(name string, onDisk bool) (Operation, bool) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	var latest Operation
 	found := false
 	for _, operation := range t.operations {
-		if operation.InstanceName != name {
+		if operation.InstanceName != name || operation.onDisk() != onDisk {
 			continue
 		}
 		if !found || operation.ID > latest.ID {
@@ -714,7 +800,7 @@ func (t *Tracker) Forget(name string) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	for id, operation := range t.operations {
-		if operation.InstanceName == name && !operation.Active() {
+		if !operation.onDisk() && operation.InstanceName == name && !operation.Active() {
 			delete(t.operations, id)
 		}
 	}

@@ -228,3 +228,107 @@ func TestRenameOperationConfirmsAndRejectsConflict(t *testing.T) {
 		}
 	})
 }
+
+func attached(names ...string) []lima.AdditionalDisk {
+	var disks []lima.AdditionalDisk
+	for _, name := range names {
+		disks = append(disks, lima.AdditionalDisk{Name: name})
+	}
+	return disks
+}
+
+func TestDiskChanges(t *testing.T) {
+	known := func(names ...string) lima.Instance {
+		return lima.Instance{Name: "dev", AdditionalDisksKnown: true, AdditionalDisks: attached(names...)}
+	}
+	for name, test := range map[string]struct {
+		instance       lima.Instance
+		selected       []string
+		attach, detach []string
+	}{
+		"nothing":       {known("a"), []string{"a"}, nil, nil},
+		"attach":        {known("a"), []string{"a", "b"}, []string{"b"}, nil},
+		"detach":        {known("a", "b"), []string{"b"}, nil, []string{"a"}},
+		"both":          {known("a"), []string{"b"}, []string{"b"}, []string{"a"}},
+		"detach all":    {known("a"), nil, nil, []string{"a"}},
+		"order kept":    {known(), []string{"z", "b"}, []string{"z", "b"}, nil},
+		"unknown disks": {lima.Instance{Name: "dev", AdditionalDisks: attached("a")}, nil, nil, nil},
+	} {
+		attach, detach := DiskChanges(test.instance, test.selected)
+		if !slicesEqual(attach, test.attach) || !slicesEqual(detach, test.detach) {
+			t.Errorf("%s: attach = %v, detach = %v", name, attach, detach)
+		}
+	}
+}
+
+func slicesEqual(a, b []string) bool {
+	return len(a) == len(b) && (len(a) == 0 || strings.Join(a, "\x00") == strings.Join(b, "\x00"))
+}
+
+func TestRecheckEditDisks(t *testing.T) {
+	original := lima.Instance{Name: "dev", AdditionalDisksKnown: true, AdditionalDisks: attached("a")}
+	request := lima.EditRequest{Name: "dev", AttachDisks: []string{"b"}}
+	if err := RecheckEdit(request, original, original); err != nil {
+		t.Errorf("unchanged: %v", err)
+	}
+	for name, current := range map[string]lima.Instance{
+		"another disk attached outside": {Name: "dev", AdditionalDisksKnown: true, AdditionalDisks: attached("a", "c")},
+		"disk detached outside":         {Name: "dev", AdditionalDisksKnown: true},
+		"no longer reported":            {Name: "dev", AdditionalDisks: attached("a")},
+	} {
+		if err := RecheckEdit(request, original, current); err == nil || !strings.Contains(err.Error(), "reopen Edit") {
+			t.Errorf("%s: error = %v", name, err)
+		}
+	}
+	// Without a change of disks, what happens to them does not matter.
+	other := lima.EditRequest{Name: "dev", CPUs: ptr(2)}
+	if err := RecheckEdit(other, original, lima.Instance{Name: "dev"}); err != nil {
+		t.Errorf("no disk change: %v", err)
+	}
+}
+
+func TestConfirmEditDisks(t *testing.T) {
+	request := lima.EditRequest{Name: "dev", AttachDisks: []string{"b"}, DetachDisks: []string{"a"}}
+	confirm := ConfirmEdit(request)
+	instance := func(names ...string) lima.Instance {
+		return lima.Instance{Name: "dev", AdditionalDisksKnown: true, AdditionalDisks: attached(names...)}
+	}
+	if !confirm(instance("b", "keep"), true) {
+		t.Error("the expected disks were not confirmed")
+	}
+	for name, got := range map[string]lima.Instance{
+		"not attached": instance("keep"),
+		"still there":  instance("a", "b"),
+		"not reported": {Name: "dev", AdditionalDisks: attached("b")},
+	} {
+		if confirm(got, true) {
+			t.Errorf("%s was confirmed", name)
+		}
+	}
+}
+
+func TestRequireDisksBeforeRunning(t *testing.T) {
+	h := newHarness()
+	fake := newFakeLima(lima.StateStopped)
+	existing := []lima.Disk{{Name: "present"}}
+	for name, test := range map[string]struct {
+		disks   DiskListFunc
+		want    State
+		wantRun bool
+	}{
+		"exists":  {func(context.Context) ([]lima.Disk, error) { return existing, nil }, StateSucceeded, true},
+		"deleted": {func(context.Context) ([]lima.Disk, error) { return nil, nil }, StateDiscarded, false},
+		"unread":  {func(context.Context) ([]lima.Disk, error) { return nil, errDown }, StateDiscarded, false},
+	} {
+		fake.ran = nil
+		fake.effect = func(*lima.Instance, lima.Action) {}
+		request := h.request(fake, lima.ActionEdit)
+		request.Disks, request.RequireDisks = test.disks, []string{"present"}
+		request.Confirm = func(lima.Instance, bool) bool { return true }
+		got := h.perform(t, request)
+		if got.State != test.want || (len(fake.ran) == 1) != test.wantRun {
+			t.Errorf("%s: state = %s, ran = %v", name, got.State, fake.ran)
+		}
+		h.tracker.Forget("dev")
+	}
+}
