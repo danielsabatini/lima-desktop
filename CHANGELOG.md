@@ -9,6 +9,9 @@ O formato segue [Keep a Changelog 1.1](https://keepachangelog.com/en/1.1.0/), e 
 
 ### Added
 
+- Abas **Overview** e **Storage** no painel de detalhes da instância. **Storage** reúne snapshots,
+  discos adicionais (inclusive os anexados sem montagem) e pastas compartilhadas, e o título informa
+  a quantidade de discos. As abas funcionam pelo teclado.
 - Gerenciamento de discos do Lima pelo botão **Disks** da barra superior: lista, cria, redimensiona
   (somente para aumentar), exclui e destrava (somente travas deixadas por uma instância parada)
   discos de `limactl disk`, com comando equivalente da CLI. Discos em uso ou ainda anexados a uma

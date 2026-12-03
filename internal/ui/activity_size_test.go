@@ -183,7 +183,8 @@ func TestInvalidStoredHeight(t *testing.T) {
 }
 
 // Everything above the information is on screen with the area collapsed or open,
-// in the default height. Only the information may need scrolling (004, FR-028).
+// in the default height. Only the information may need scrolling (004, FR-028),
+// except in the smallest window with the area open (019, FR-008).
 func TestDetailsFitWithTheActivity(t *testing.T) {
 	fake := runningAndStopped()
 	fake.guests = map[string]string{"web": "Debian GNU/Linux 13 (trixie)"}
@@ -197,6 +198,10 @@ func TestDetailsFitWithTheActivity(t *testing.T) {
 		window.activity.setOpen(false)
 		assertDetailsFit(t, window, "collapsed")
 		window.activity.setOpen(true)
+		if size.Width == minimumWidth {
+			assertDetailsScrollALittle(t, window, "open in the smallest window")
+			continue
+		}
 		assertDetailsFit(t, window, "open")
 	}
 }

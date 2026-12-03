@@ -38,9 +38,6 @@ var experimentalGuests = []struct{ system, since string }{
 // noGraphics reports that the guest has no graphics device.
 func instanceNotes(instance lima.Instance, noGraphics bool) string {
 	notes := sharingNotes(instance)
-	if note := diskNotes(instance); note != "" {
-		notes = append(notes, note)
-	}
 	if instance.State == lima.StateBroken {
 		notes = append(notes, brokenNote)
 	}
@@ -91,21 +88,4 @@ func sharingNotes(instance lima.Instance) []string {
 		notes = append(notes, writeNote+strings.Join(write, ", ")+".")
 	}
 	return notes
-}
-
-// diskNotes names the Lima disks that the configuration of the instance
-// attaches, with the folder of the guest where each one is mounted.
-func diskNotes(instance lima.Instance) string {
-	if len(instance.AdditionalDisks) == 0 {
-		return ""
-	}
-	disks := make([]string, 0, len(instance.AdditionalDisks))
-	for _, disk := range instance.AdditionalDisks {
-		mount := disk.MountPoint
-		if mount == "" {
-			mount = "/mnt/lima-" + disk.Name
-		}
-		disks = append(disks, disk.Name+" ("+mount+")")
-	}
-	return "Additional disks: " + strings.Join(disks, ", ") + "."
 }

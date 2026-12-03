@@ -72,6 +72,9 @@ type AdditionalDisk struct {
 	Name string
 	// MountPoint is the one configured, or "" for the default of Lima.
 	MountPoint string
+	// NotMounted reports a disk attached with "mount: false", which Lima 2.3.0
+	// or later does not mount in the guest.
+	NotMounted bool
 }
 
 // RequiresNewerLima reports whether the instance needs a newer Lima than the
@@ -122,6 +125,7 @@ type listEntry struct {
 		AdditionalDisks []struct {
 			Name       string `json:"name"`
 			MountPoint string `json:"mountPoint"`
+			Mount      *bool  `json:"mount"`
 		} `json:"additionalDisks"`
 	} `json:"config"`
 }
@@ -176,7 +180,9 @@ func (c Client) parseInstance(line []byte) (Instance, error) {
 	instance.AdditionalDisksKnown = instance.MountsKnown
 	for _, disk := range entry.Config.AdditionalDisks {
 		instance.AdditionalDisks = append(instance.AdditionalDisks,
-			AdditionalDisk{Name: disk.Name, MountPoint: disk.MountPoint})
+			AdditionalDisk{
+				Name: disk.Name, MountPoint: disk.MountPoint, NotMounted: disk.Mount != nil && !*disk.Mount,
+			})
 	}
 	port := entry.SSHLocalPort
 	if port < 0 || port > 65535 {

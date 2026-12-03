@@ -14,9 +14,11 @@ snapshots de instâncias e o gerenciamento de discos do Lima estão implementado
   aplicação não instala nada nem altera o sistema.
 - Lista das instâncias, atualizada automaticamente, inclusive com as mudanças feitas pela CLI do
   Lima.
-- Detalhes de cada instância: estado, sistema operacional, recursos alocados, arquitetura, driver,
-  usuário do convidado, acesso SSH gerenciado pelo Lima, diretório, proteção contra exclusão e
-  problemas reportados pelo Lima.
+- Detalhes de cada instância: estado, recursos alocados e problemas reportados pelo Lima, com um
+  quadro em abas. **Overview** mostra sistema operacional, arquitetura, driver, usuário do
+  convidado, acesso SSH gerenciado pelo Lima, proteção contra exclusão, diretório e tela;
+  **Storage** mostra snapshots, discos adicionais (com o caminho no convidado) e pastas do
+  computador compartilhadas. O título da aba informa quantos discos há.
 - Criar instâncias pelo botão **New instance**, a partir dos modelos do Lima que o computador pode
   executar, com nome, CPUs, memória e disco. Por padrão a instância não acessa pastas do
   computador; a pasta pessoal pode ser compartilhada somente para leitura. O local da instância e o
@@ -37,14 +39,14 @@ snapshots de instâncias e o gerenciamento de discos do Lima estão implementado
 - Criar, aplicar e excluir snapshots de instâncias desligadas pelo botão **Snapshots** (recurso
   experimental do Lima). **Apply** e **Delete** pedem confirmação e exigem instância desprotegida.
   Snapshots ficam dentro do disco da instância e não são cópia de segurança. Os detalhes da
-  instância desligada mostram quantos snapshots ela tem (**Snapshots**), e o botão fica destacado
+  instância desligada mostram, na aba **Storage**, quantos snapshots ela tem (**Snapshots**), e o botão fica destacado
   quando há algum.
 - Gerenciar discos do Lima (`limactl disk`) pelo botão **Disks** da barra superior: listar, criar
   (em GiB inteiros), redimensionar (somente aumentar), excluir e destravar. Disco travado por uma
   instância não é redimensionado nem excluído; **Unlock** só vale para travas deixadas por uma
   instância parada, e **Delete** exige digitar o nome e é bloqueado enquanto alguma instância
   ainda anexa o disco. Anexar e desanexar discos adicionais é feito no **Edit** da instância
-  desligada, e **Instance information** lista os discos anexados. O formato do disco é o que o
+  desligada, e a aba **Storage** dos detalhes lista os discos anexados. O formato do disco é o que o
   Lima informa.
 - Proteger instâncias contra exclusão, na criação ou depois (**Protect** e **Unprotect**).
 - Iniciar, desligar, reiniciar e excluir instâncias. A exclusão é confirmada pela digitação do nome

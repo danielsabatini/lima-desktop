@@ -23,12 +23,12 @@ A primeira análise do SonarQube reprovou por três apontamentos novos (texto re
 `TestStopWhileStartingInterruptsTheStart`, intermitente antes desta funcionalidade, foi corrigido: o
 teste encerrava o início antes de o desligamento verificar o estado observado.
 
-## Known Limitation
+## Correction (2026-12-03)
 
-No Lima 2.0.0, `limactl list --json` não informa o `mountPoint` de uma entrada de
-`additionalDisks`. Em um disco com ponto de montagem personalizado, **Instance information** mostra o
-caminho padrão `/mnt/lima-<nome>` (afeta o FR-017). A opção é preservada no `lima.yaml` ao anexar e
-desanexar outros discos.
+Este registro apontava como limitação o fato de o Lima 2.0.0 não informar o `mountPoint` de um disco
+anexado. Estava errado: o `mountPoint` e o `mount` só existem a partir do Lima 2.3.0, então antes
+disso o caminho padrão `/mnt/lima-<nome>` é o correto. A
+[019](../019-instance-tabs/research.md) passou a tratar o `mount: false` do 2.3.0.
 
 ## Manual Validation
 

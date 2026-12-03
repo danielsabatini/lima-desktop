@@ -180,6 +180,7 @@ func TestSnapshotFieldIgnoresAnotherInstance(t *testing.T) {
 		t.Errorf("web shows %q, highlighted = %t", snapshotField(window), highlighted(window))
 	}
 	selectInstance(t, window, "db")
+	openStorage(window)
 	if !slices.Contains(visibleTexts(window), "Reading…") && snapshotField(window) != "1" {
 		t.Errorf("db shows %q", snapshotField(window))
 	}

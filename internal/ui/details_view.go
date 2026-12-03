@@ -41,12 +41,25 @@ var detailFields = []struct {
 	{"Guest user", func(i lima.Instance) string { return orNotAvailable(i.Access.User) }},
 	{"SSH access", formatSSHAccess},
 	{"Directory", func(i lima.Instance) string { return orNotAvailable(i.Dir) }},
+	{"Display", formatDisplay},
 	{"Deletion protection", func(i lima.Instance) string {
 		if i.Protected {
 			return "Protected"
 		}
 		return "Not protected"
 	}},
+}
+
+// formatDisplay writes the graphical display of the configuration.
+func formatDisplay(instance lima.Instance) string {
+	switch instance.Display {
+	case "", "none":
+		return "None"
+	case "vnc":
+		return "VNC"
+	default:
+		return instance.Display
+	}
 }
 
 // detailsView shows the selected instance. It is read only.
@@ -66,6 +79,9 @@ type detailsView struct {
 	sshTitle    *widget.Label
 	// snapshots shows how many snapshots the instance has; the window sets it.
 	snapshots *widget.Label
+	// tabs switch the configuration frame between the overview and the storage.
+	tabs    *detailTabs
+	storage *storageView
 	// notes answers what could be doubted about the instance.
 	notes *widget.Label
 	// problem shows what Lima reports about the instance, already redacted.
@@ -101,18 +117,26 @@ func newDetailsView(actions, shell, console, display, commands, reasons fyne.Can
 	view.snapshots.SizeName = sizeDetailText
 	view.snapshots.TextStyle = fyne.TextStyle{Bold: true}
 	view.snapshots.Truncation = fyne.TextTruncateEllipsis
+	view.snapshots.Selectable = true
 	view.sshTitle = captionLabel("SSH")
 	sshValue := view.values["SSH access"]
 	sshValue.SizeName = sizeDetailText
 	sshValue.TextStyle = fyne.TextStyle{Bold: true}
 	sshValue.Truncation = fyne.TextTruncateEllipsis
-	view.others = newFrame(compactBox(
+	overview := compactBox(
 		container.NewGridWithColumns(3,
 			view.detailField("Guest OS"), view.detailField("Architecture"), view.detailField("Virtualization driver")),
 		container.NewGridWithColumns(3,
 			view.detailField("Guest user"), tightBox(view.sshTitle, sshValue), view.detailField("Deletion protection")),
-		// The directory may be long: it takes two columns, and the snapshots the third.
-		container.New(thirds{}, view.detailField("Directory"), tightBox(captionLabel(snapshotsTitle), view.snapshots)),
+		// The directory may be long: it takes two columns, and the display the third.
+		container.New(thirds{}, view.detailField("Directory"), view.detailField("Display")),
+	)
+	view.storage = newStorageView(view.snapshots)
+	view.tabs = newDetailTabs(overview, view.storage.content)
+	view.others = newFrame(compactBox(
+		view.tabs.bar,
+		// Room between the tabs and the first line of the current one.
+		container.New(layout.NewCustomPaddedLayout(theme.InnerPadding(), 0, 0, 0), view.tabs.body),
 		container.New(layout.NewCustomPaddedLayout(theme.InnerPadding(), 0, 0, 0),
 			container.NewGridWithColumns(4, shell, console, display, commands)),
 	))
@@ -203,6 +227,12 @@ func (v *detailsView) show(instance *lima.Instance, noGraphics bool) {
 		}
 	}
 	setText(v.sshTitle, formatSSHTitle(*instance))
+	v.storage.show(*instance)
+	disks := 0
+	if instance.AdditionalDisksKnown {
+		disks = len(instance.AdditionalDisks)
+	}
+	v.tabs.countStorage(disks)
 	v.state.SetResource(statusIcon(instance.State))
 	v.showProblems(*instance)
 	setText(v.notes, instanceNotes(*instance, noGraphics))
