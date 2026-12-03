@@ -33,6 +33,10 @@ snapshots de instâncias e o gerenciamento de discos do Lima estão implementado
 - Clonar instâncias desligadas pelo botão **Clone**, escolhendo o nome da cópia e, se desejar,
   iniciando-a em seguida. A cópia leva o disco inteiro, com os snapshots, e nasce sem proteção
   contra exclusão; a original não é alterada, e há aviso quando o espaço livre pode não bastar.
+  No Lima 2.3.0 ou posterior, cada disco adicional ganha uma cópia independente, com os dados e o
+  mesmo ponto de montagem no convidado. Imagens que dependem de outros arquivos não são copiadas.
+  O diálogo mostra os nomes, os pontos de montagem e os comandos equivalentes. A **Activity** acompanha as etapas e
+  orienta como remover as cópias que ficaram após uma falha.
   Em convidados Linux, **Reset guest identity on first start** dá à cópia um novo identificador de
   máquina e novas chaves de host SSH. Não é um `sysprep` completo: usuários, arquivos e credenciais
   continuam copiados.
@@ -46,11 +50,12 @@ snapshots de instâncias e o gerenciamento de discos do Lima estão implementado
   instância não é redimensionado nem excluído; **Unlock** só vale para travas deixadas por uma
   instância parada, e **Delete** exige digitar o nome e é bloqueado enquanto alguma instância
   ainda anexa o disco. Anexar e desanexar discos adicionais é feito no **Edit** da instância
-  desligada, e a aba **Storage** dos detalhes lista os discos anexados. O formato do disco é o que o
-  Lima informa.
-- Um disco pertence a uma instância por vez. **Clone** fica indisponível enquanto a instância tem
-  discos adicionais, e, com Lima anterior à 2.3.0, o nome de um disco é limitado a 11 caracteres,
-  porque o convidado formataria um disco de nome maior a cada inicialização.
+  desligada. **Disks** e a aba **Storage** da instância mostram o ponto de montagem configurado.
+  O formato do disco é o que o Lima informa.
+- Um disco pertence a uma instância por vez. **Clone** fica indisponível para instâncias com discos
+  adicionais quando a versão do Lima é anterior à 2.3.0 ou desconhecida. Em versões anteriores à
+  2.3.0, o nome de um disco é limitado a 11 caracteres, porque o convidado formataria um disco
+  de nome maior a cada inicialização.
 - Proteger instâncias contra exclusão, na criação ou depois (**Protect** e **Unprotect**).
 - Iniciar, desligar, reiniciar e excluir instâncias. A exclusão é confirmada pela digitação do nome
   e nunca é forçada.
