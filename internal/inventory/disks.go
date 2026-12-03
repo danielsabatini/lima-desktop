@@ -15,6 +15,17 @@ const invalidDiskName = "Use letters and numbers, separated by single dots, hyph
 // diskInUse starts the reasons that name the instance holding a disk.
 const diskInUse = "The disk is in use by "
 
+const (
+	// maxPortableDiskName is the longest name whose filesystem label, "lima-"
+	// and the name, fits the 16 characters of ext4.
+	maxPortableDiskName = 11
+	// diskLabelFixVersion is the first Lima that does not format at every boot a
+	// disk whose label does not match its name.
+	diskLabelFixVersion = "2.3.0"
+	longDiskName        = "Use 11 characters at most: Lima before " + diskLabelFixVersion +
+		" formats a disk with a longer name at every boot."
+)
+
 // DiskListFunc returns the disks of Lima, normally from lima.Client.Disks.
 type DiskListFunc func(ctx context.Context) ([]lima.Disk, error)
 
@@ -58,13 +69,15 @@ func MinimumDiskResizeGiB(sizeBytes int64) int {
 
 // CheckDiskName explains why a name cannot be used for a new disk, or returns
 // "" if it can. An empty name is not explained, since nothing was typed yet.
-func CheckDiskName(typed string, existing []lima.Disk) string {
+func CheckDiskName(typed string, existing []lima.Disk, limaVersion string) string {
 	name := strings.TrimSpace(typed)
 	switch {
 	case name == "":
 		return ""
 	case lima.ValidateName(name) != nil:
 		return invalidDiskName
+	case DiskNameRisky(name, limaVersion):
+		return longDiskName
 	case slices.ContainsFunc(existing, func(d lima.Disk) bool { return d.Name == name }):
 		return "A disk named " + name + " already exists."
 	default:
@@ -184,5 +197,47 @@ func StatusOfDisk(disk lima.Disk, view DiskView) DiskStatus {
 		return DiskOrphaned
 	default:
 		return DiskInUse
+	}
+}
+
+// DiskNameRisky reports a disk that the guest would format at every boot. An
+// unknown version is treated as an old one.
+func DiskNameRisky(name, limaVersion string) bool {
+	if len(name) <= maxPortableDiskName {
+		return false
+	}
+	fixed, err := lima.AtLeast(limaVersion, diskLabelFixVersion)
+	return err != nil || !fixed
+}
+
+// AttachedElsewhere returns, sorted, the other instances that attach the disk.
+func AttachedElsewhere(disk, instance string, instances []lima.Instance) []string {
+	return slices.DeleteFunc(ReferencingInstances(disk, instances), func(name string) bool { return name == instance })
+}
+
+// AttachBlock explains why a disk cannot be attached to an instance, or returns
+// "". A disk belongs to one instance: an instance whose disks are unknown may
+// already have it.
+func AttachBlock(disk, instance string, instances []lima.Instance, instancesKnown bool, limaVersion string) string {
+	if !instancesKnown {
+		return "the instances could not be read"
+	}
+	if others := AttachedElsewhere(disk, instance, instances); len(others) > 0 {
+		return "attached to " + strings.Join(others, ", ")
+	}
+	var unknown []string
+	for _, other := range instances {
+		if other.Name != instance && !other.AdditionalDisksKnown {
+			unknown = append(unknown, other.Name)
+		}
+	}
+	switch {
+	case len(unknown) > 0:
+		slices.Sort(unknown)
+		return "may be attached to " + strings.Join(unknown, ", ")
+	case DiskNameRisky(disk, limaVersion):
+		return "name too long for Lima before " + diskLabelFixVersion
+	default:
+		return ""
 	}
 }

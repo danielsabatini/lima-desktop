@@ -197,9 +197,13 @@ func (d *editDialog) showDisks(listed []lima.Disk, err error) {
 		attached[disk.Name] = true
 	}
 	add := func(name, label string) {
+		note, blocked := d.diskNote(name, attached[name])
+		if note != "" {
+			label += " (" + note + ")"
+		}
 		check := newKeyCheck(label, func(bool) { d.update() }, d.close)
 		check.SetChecked(attached[name])
-		if !d.instance.AdditionalDisksKnown {
+		if blocked || !d.instance.AdditionalDisksKnown {
 			check.Disable()
 		}
 		d.diskChecks = append(d.diskChecks, check)
@@ -221,6 +225,25 @@ func (d *editDialog) showDisks(listed []lima.Disk, err error) {
 		return
 	}
 	d.disksBox.Add(captionLabel(diskFormatNote))
+}
+
+// diskNote tells what is wrong with a disk, and whether it cannot be checked. A
+// disk already attached can always be detached.
+func (d *editDialog) diskNote(disk string, attached bool) (note string, blocked bool) {
+	w := d.window
+	snapshot := w.store.Snapshot()
+	known := snapshot.Loaded && snapshot.Err == nil
+	reason := inventory.AttachBlock(disk, d.instance.Name, snapshot.Instances, known, w.env.LimaVersion)
+	if !attached {
+		return reason, reason != ""
+	}
+	if others := inventory.AttachedElsewhere(disk, d.instance.Name, snapshot.Instances); len(others) > 0 {
+		return "also attached to " + strings.Join(others, ", "), false
+	}
+	if inventory.DiskNameRisky(disk, w.env.LimaVersion) {
+		return reason, false
+	}
+	return "", false
 }
 
 // selectedDisks are the names of the disks that the user wants attached.

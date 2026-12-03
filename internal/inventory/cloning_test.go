@@ -18,6 +18,8 @@ func resources(cpus int, memoryGiB, diskGiB int64) lima.Resources {
 func clonable(state lima.State) *fakeLima {
 	fake := newFakeLima(state)
 	fake.instances[0].Resources = resources(2, 4, 20)
+	// A listing of Lima reports the disks of a readable configuration.
+	fake.instances[0].AdditionalDisksKnown = true
 	return fake
 }
 
@@ -61,7 +63,9 @@ func TestCloneAvailability(t *testing.T) {
 		"broken":    {state: lima.StateBroken},
 		"busy":      {state: lima.StateStopped, active: lima.ActionEdit},
 	} {
-		instance := lima.Instance{Name: "dev", State: test.state, Protected: test.protected}
+		instance := lima.Instance{
+			Name: "dev", State: test.state, Protected: test.protected, AdditionalDisksKnown: true,
+		}
 		got := CheckAction(readyEnv(), instance, test.active, lima.ActionClone)
 		if got.Allowed != test.allowed || got.Allowed == (got.Reason != "") {
 			t.Errorf("%s: %+v", name, got)

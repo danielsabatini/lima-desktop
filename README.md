@@ -48,6 +48,9 @@ snapshots de instâncias e o gerenciamento de discos do Lima estão implementado
   ainda anexa o disco. Anexar e desanexar discos adicionais é feito no **Edit** da instância
   desligada, e a aba **Storage** dos detalhes lista os discos anexados. O formato do disco é o que o
   Lima informa.
+- Um disco pertence a uma instância por vez. **Clone** fica indisponível enquanto a instância tem
+  discos adicionais, e, com Lima anterior à 2.3.0, o nome de um disco é limitado a 11 caracteres,
+  porque o convidado formataria um disco de nome maior a cada inicialização.
 - Proteger instâncias contra exclusão, na criação ou depois (**Protect** e **Unprotect**).
 - Iniciar, desligar, reiniciar e excluir instâncias. A exclusão é confirmada pela digitação do nome
   e nunca é forçada.

@@ -86,7 +86,9 @@ type Operation struct {
 	// of the copy of an ActionClone one.
 	TargetName string
 	// Snapshot is the name of the snapshot of a snapshot operation.
-	Snapshot  string
+	Snapshot string
+	// Attaching are the disks that the operation attaches.
+	Attaching []string
 	StartedAt time.Time
 	// FinishedAt is zero while the operation is active.
 	FinishedAt time.Time
@@ -275,6 +277,7 @@ func (t *Tracker) Start(request Request) (execute func(context.Context), err err
 		InstanceName: request.Name,
 		TargetName:   request.TargetName,
 		Snapshot:     request.Snapshot,
+		Attaching:    request.RequireDisks,
 		StartedAt:    t.now(),
 		State:        StateRequested,
 	}
@@ -316,7 +319,10 @@ func (t *Tracker) execute(ctx context.Context, id uint64, request Request) {
 		err = checkSnapshot(ctx, request)
 	}
 	if err == nil && len(request.RequireDisks) > 0 {
-		err = requireDisks(ctx, request)
+		err = t.attachedByAnother(id, request.RequireDisks)
+		if err == nil {
+			err = requireDisks(ctx, request, instances)
+		}
 	}
 	if err != nil {
 		if t.wasInterrupted(id) {
@@ -738,6 +744,24 @@ func (t *Tracker) otherActiveAction(self uint64, name string) lima.Action {
 		}
 	}
 	return found
+}
+
+// attachedByAnother refuses a disk that an earlier active operation is
+// attaching: no listing shows it yet.
+func (t *Tracker) attachedByAnother(self uint64, disks []string) error {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	for id, operation := range t.operations {
+		if id >= self || !operation.Active() {
+			continue
+		}
+		for _, disk := range disks {
+			if slices.Contains(operation.Attaching, disk) {
+				return errors.New("another operation is attaching the disk " + disk)
+			}
+		}
+	}
+	return nil
 }
 
 // ActiveAction returns the action in progress on name, "" if none, or
