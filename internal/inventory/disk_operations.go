@@ -119,9 +119,9 @@ func unconfirmedDiskMessage(action lima.Action, err error) string {
 	}
 }
 
-// requireDisks verifies against a new listing that the disks an action needs
-// still exist.
-func requireDisks(ctx context.Context, request Request) error {
+// requireDisks verifies against new listings that the disks an edit attaches
+// still exist and are still free for the instance.
+func requireDisks(ctx context.Context, request Request, instances []lima.Instance) error {
 	if request.Disks == nil {
 		return errors.New("the disks cannot be listed")
 	}
@@ -132,6 +132,10 @@ func requireDisks(ctx context.Context, request Request) error {
 	for _, name := range request.RequireDisks {
 		if _, found := findDisk(disks, name); !found {
 			return errors.New("the disk " + name + " no longer exists")
+		}
+		reason := AttachBlock(name, request.Name, instances, true, request.Env.LimaVersion)
+		if reason != "" {
+			return errors.New("the disk " + name + " cannot be attached: " + reason)
 		}
 	}
 	return nil

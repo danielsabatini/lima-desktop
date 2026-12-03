@@ -74,8 +74,28 @@ func CheckAction(
 		reason = "Instance is not protected"
 	case !slices.Contains(eligibleStates(action), instance.State):
 		reason = notAvailableWhile(instance.State)
+	case action == lima.ActionClone:
+		reason = cloneReason(instance)
 	}
 	return Availability{Allowed: reason == "", Reason: reason}
+}
+
+// The reasons why an instance cannot be cloned: Lima copies the references to
+// the additional disks and not the disks, so the copy would share them.
+const (
+	CloneDisksReason        = "The copy would share the additional disks. Detach them in Edit to clone"
+	CloneDisksUnknownReason = "The additional disks of this instance are unknown"
+)
+
+func cloneReason(instance lima.Instance) string {
+	switch {
+	case !instance.AdditionalDisksKnown:
+		return CloneDisksUnknownReason
+	case len(instance.AdditionalDisks) > 0:
+		return CloneDisksReason
+	default:
+		return ""
+	}
 }
 
 // notAvailableWhile explains an action that the state of the instance rules out.

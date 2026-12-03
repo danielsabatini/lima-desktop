@@ -310,6 +310,7 @@ func TestConfirmEditDisks(t *testing.T) {
 func TestRequireDisksBeforeRunning(t *testing.T) {
 	h := newHarness()
 	fake := newFakeLima(lima.StateStopped)
+	fake.instances[0].AdditionalDisksKnown = true
 	existing := []lima.Disk{{Name: "present"}}
 	for name, test := range map[string]struct {
 		disks   DiskListFunc

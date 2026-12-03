@@ -48,7 +48,7 @@ func TestCheckDiskName(t *testing.T) {
 		"ação":                  invalidDiskName,
 		strings.Repeat("a", 77): invalidDiskName,
 	} {
-		if got := CheckDiskName(typed, existing); got != want {
+		if got := CheckDiskName(typed, existing, "2.3.0"); got != want {
 			t.Errorf("CheckDiskName(%q) = %q, want %q", typed, got, want)
 		}
 	}
