@@ -1,8 +1,10 @@
 package ui
 
 import (
+	"net"
 	"net/netip"
 	"strconv"
+	"strings"
 
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/container"
@@ -24,6 +26,8 @@ const (
 	routeFieldTitle        = "Route"
 	hostSSHTitle           = "Host SSH access"
 	guestHostnameTitle     = "Guest hostname"
+	forwardedPortsTitle    = "Forwarded ports"
+	forwardedPortsFrom210  = "Shown from Lima " + lima.WatchMinimumVersion
 	defaultUserModeName    = "Default user-mode"
 	defaultUserModeSubnet  = "192.168.5.0/24"
 	defaultUserModeNetwork = "Default user-mode (192.168.5.0/24)"
@@ -50,108 +54,63 @@ type networkEntry struct {
 	route   string
 }
 
-// networkBlock holds the widgets of one interface in three columns, read left
-// to right like the Overview tab. Automatic updates reuse it so text
-// selections stay.
-type networkBlock struct {
-	nic, name, subnet, ip, gateway, route *widget.Label
-	subnetBox, gatewayBox, routeBox       fyne.CanvasObject
-	content                               *fyne.Container
-}
-
-func newNetworkBlock(withSeparator bool) *networkBlock {
-	value := func() *widget.Label {
-		label := widget.NewLabel("")
-		label.Selectable = true
-		label.SizeName = sizeDetailText
-		label.TextStyle = fyne.TextStyle{Bold: true}
-		label.Wrapping = fyne.TextWrapWord
-		return label
-	}
-	b := &networkBlock{
-		nic: value(), name: value(), subnet: value(), ip: value(), gateway: value(), route: value(),
-	}
-	b.subnetBox = tightBox(captionLabel(networkAddressTitle), b.subnet)
-	b.gatewayBox = tightBox(captionLabel(gatewayFieldTitle), b.gateway)
-	b.routeBox = tightBox(captionLabel(routeFieldTitle), b.route)
-	rows := compactBox(
-		container.NewGridWithColumns(3,
-			tightBox(captionLabel(nicTitle), b.nic),
-			tightBox(captionLabel(networkNameTitle), b.name),
-			b.subnetBox),
-		container.NewGridWithColumns(3,
-			tightBox(captionLabel(ipAddressTitle), b.ip),
-			b.gatewayBox,
-			b.routeBox),
-	)
-	if withSeparator {
-		b.content = container.NewVBox(widget.NewSeparator(), rows)
-	} else {
-		b.content = container.NewVBox(rows)
-	}
-	return b
-}
-
-func (b *networkBlock) show(entry networkEntry) {
-	setText(b.nic, entry.nic)
-	setText(b.name, entry.name)
-	setText(b.subnet, entry.subnet)
-	setVisible(b.subnetBox, entry.subnet != "")
-	setText(b.ip, entry.ip)
-	setText(b.gateway, entry.gateway)
-	setVisible(b.gatewayBox, entry.gateway != "")
-	setText(b.route, entry.route)
-	setVisible(b.routeBox, entry.route != "")
-	b.content.Show()
+type labeledField struct {
+	title string
+	value string
 }
 
 // networkView is the Network tab: the networks of the configuration of the
-// instance and how it is reached.
+// instance and how it is reached, laid out in a three-column sequence with no
+// skipped cells.
 type networkView struct {
-	statusBox     fyne.CanvasObject
-	status        *widget.Label
-	blocksBox     *fyne.Container
-	blocks        []*networkBlock
-	ssh, hostname *widget.Label
-	content       *container.Scroll
+	rows     *fyne.Container
+	fields   []*detailCell
+	ports    *widget.Label
+	portsBox fyne.CanvasObject
+	content  *container.Scroll
+	// layoutKey tracks the field titles so automatic updates reuse the widgets
+	// without rebuilding or dropping text selections.
+	layoutKey string
 	// instance is the one shown, to return to the top when it changes.
 	instance string
 }
 
+type detailCell struct {
+	caption *widget.Label
+	value   *widget.Label
+	content fyne.CanvasObject
+}
+
+func newDetailCell() *detailCell {
+	value := newNetworkValueLabel()
+	caption := detailCaptionLabel("")
+	return &detailCell{caption: caption, value: value, content: tightBox(caption, value)}
+}
+
+func newNetworkValueLabel() *widget.Label {
+	label := widget.NewLabel("")
+	label.Selectable = true
+	label.SizeName = sizeDetailText
+	label.TextStyle = fyne.TextStyle{Bold: true}
+	label.Wrapping = fyne.TextWrapWord
+	return label
+}
+
 func newNetworkView() *networkView {
-	value := func() *widget.Label {
-		label := widget.NewLabel("")
-		label.Selectable = true
-		label.SizeName = sizeDetailText
-		label.TextStyle = fyne.TextStyle{Bold: true}
-		label.Wrapping = fyne.TextWrapBreak
-		return label
-	}
-	status := value()
-	status.Wrapping = fyne.TextWrapWord
+	ports := newNetworkValueLabel()
 	view := &networkView{
-		status:    status,
-		statusBox: tightBox(captionLabel(networksTitle), status),
-		blocksBox: container.NewVBox(),
-		ssh:       value(),
-		hostname:  value(),
+		rows:     compactBox(),
+		ports:    ports,
+		portsBox: tightBox(detailCaptionLabel(forwardedPortsTitle), ports),
 	}
-	access := container.NewGridWithColumns(3,
-		tightBox(captionLabel(hostSSHTitle), view.ssh),
-		tightBox(captionLabel(guestHostnameTitle), view.hostname),
-		layout.NewSpacer(),
-	)
-	view.content = container.NewVScroll(compactBox(view.statusBox, view.blocksBox, access))
+	view.content = container.NewVScroll(view.rows)
 	return view
 }
 
 func (v *networkView) show(instance lima.Instance, facts networkFacts) {
-	entries, status := networkEntries(instance, facts)
-	setText(v.status, status)
-	setVisible(v.statusBox, status != "")
-	v.showEntries(entries)
-	setText(v.ssh, formatSSHAccess(instance))
-	setText(v.hostname, orNotAvailable(instance.Access.Hostname))
+	cells, key := networkCells(instance, facts)
+	v.showCells(cells, key)
+	setText(v.ports, forwardedPortsText(instance, facts))
 	if v.instance != instance.Name {
 		v.instance = instance.Name
 		v.content.ScrollToTop()
@@ -159,25 +118,84 @@ func (v *networkView) show(instance lima.Instance, facts networkFacts) {
 	v.content.Refresh()
 }
 
-func (v *networkView) showEntries(entries []networkEntry) {
-	changed := false
-	for len(v.blocks) < len(entries) {
-		block := newNetworkBlock(len(v.blocks) > 0)
-		v.blocks = append(v.blocks, block)
-		v.blocksBox.Add(block.content)
-		changed = true
+func (v *networkView) showCells(cells []labeledField, key string) {
+	for len(v.fields) < len(cells) {
+		v.fields = append(v.fields, newDetailCell())
 	}
-	for i, block := range v.blocks {
-		if i < len(entries) {
-			block.show(entries[i])
-		} else {
-			block.content.Hide()
+	for i, field := range cells {
+		setText(v.fields[i].caption, field.title)
+		setText(v.fields[i].value, field.value)
+	}
+	if v.layoutKey == key {
+		return
+	}
+	v.layoutKey = key
+	v.rows.Objects = buildNetworkRows(v.fields[:len(cells)], v.portsBox)
+	v.rows.Refresh()
+}
+
+// buildNetworkRows places cells left-to-right in three-column rows without
+// gaps, appending portsBox at the end (taking two columns when it follows a
+// single cell on the last row, or a full row when starting a new one).
+func buildNetworkRows(cells []*detailCell, portsBox fyne.CanvasObject) []fyne.CanvasObject {
+	var rows []fyne.CanvasObject
+	i := 0
+	for len(cells)-i >= 3 {
+		rows = append(rows, container.NewGridWithColumns(3,
+			cells[i].content, cells[i+1].content, cells[i+2].content))
+		i += 3
+	}
+	switch len(cells) - i {
+	case 0:
+		rows = append(rows, portsBox)
+	case 1:
+		// One cell on the left (1/3) and Forwarded ports on the right (2/3).
+		rows = append(rows, container.New(rightTwoThirds{}, cells[i].content, portsBox))
+	case 2:
+		rows = append(rows, container.NewGridWithColumns(3,
+			cells[i].content, cells[i+1].content, layout.NewSpacer()))
+		rows = append(rows, portsBox)
+	}
+	return rows
+}
+
+func networkCells(instance lima.Instance, facts networkFacts) (cells []labeledField, key string) {
+	entries, status := networkEntries(instance, facts)
+	if status != "" {
+		cells = append(cells, labeledField{title: networksTitle, value: status})
+	} else {
+		for _, entry := range entries {
+			cells = appendEntryFields(cells, entry)
 		}
 	}
-	setVisible(v.blocksBox, len(entries) > 0)
-	if changed {
-		v.blocksBox.Refresh()
+	cells = append(cells,
+		labeledField{title: hostSSHTitle, value: formatSSHAccess(instance)},
+		labeledField{title: guestHostnameTitle, value: orNotAvailable(instance.Access.Hostname)},
+	)
+	var titles strings.Builder
+	for _, cell := range cells {
+		titles.WriteString(cell.title)
+		titles.WriteByte('\x00')
 	}
+	return cells, titles.String()
+}
+
+func appendEntryFields(cells []labeledField, entry networkEntry) []labeledField {
+	cells = append(cells,
+		labeledField{title: nicTitle, value: entry.nic},
+		labeledField{title: networkNameTitle, value: entry.name},
+	)
+	if entry.subnet != "" {
+		cells = append(cells, labeledField{title: networkAddressTitle, value: entry.subnet})
+	}
+	cells = append(cells, labeledField{title: ipAddressTitle, value: entry.ip})
+	if entry.gateway != "" {
+		cells = append(cells, labeledField{title: gatewayFieldTitle, value: entry.gateway})
+	}
+	if entry.route != "" {
+		cells = append(cells, labeledField{title: routeFieldTitle, value: entry.route})
+	}
+	return cells
 }
 
 // wrappedCaption is a small explanation that wraps.
@@ -345,4 +363,51 @@ func interfaceIP(instance lima.Instance, facts networkFacts, iface string) strin
 		}
 		return notAvailable
 	}
+}
+
+func forwardedPortsText(instance lima.Instance, facts networkFacts) string {
+	switch {
+	case !facts.portsSupported:
+		return forwardedPortsFrom210
+	case instance.State != lima.StateRunning:
+		return addressWhileStopped
+	case len(facts.ports) == 0:
+		return noneText
+	}
+	parts := make([]string, 0, len(facts.ports))
+	for _, port := range facts.ports {
+		parts = append(parts, formatForwardedPort(port))
+	}
+	return strings.Join(parts, ", ")
+}
+
+// formatForwardedPort writes a compact mapping: "hostPort:guestPort(proto)"
+// when bound to loopback (the common case), keeping the host IP when exposed
+// beyond loopback (for example "0.0.0.0:8080:8080(tcp)").
+func formatForwardedPort(port inventory.ForwardedPort) string {
+	mapping := portMapping(port)
+	if !port.Failed {
+		return mapping + "(" + port.Protocol + ")"
+	}
+	if port.Error == "" {
+		return mapping + "(" + port.Protocol + ", failed)"
+	}
+	return mapping + "(" + port.Protocol + ", failed: " + port.Error + ")"
+}
+
+func portMapping(port inventory.ForwardedPort) string {
+	if port.HostAddr == "" {
+		return port.GuestPort
+	}
+	if port.Protocol == "unix" {
+		return port.HostAddr + ":" + port.GuestPort
+	}
+	host, hostPort, err := net.SplitHostPort(port.HostAddr)
+	if err != nil || hostPort == "" {
+		return port.HostAddr + ":" + port.GuestPort
+	}
+	if addr, err := netip.ParseAddr(host); err == nil && addr.IsLoopback() {
+		return hostPort + ":" + port.GuestPort
+	}
+	return port.HostAddr + ":" + port.GuestPort
 }

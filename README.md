@@ -19,8 +19,10 @@ snapshots de instâncias e o gerenciamento de discos e de redes do Lima estão i
   convidado, acesso SSH gerenciado pelo Lima, proteção contra exclusão, diretório e tela;
   **Storage** mostra snapshots, discos adicionais (com o caminho no convidado) e pastas do
   computador compartilhadas, com o disco raiz; **Network** mostra cada interface da instância, a conexão
-  do Lima (`eth0`) primeiro, com a rede, a sub-rede, o IP (lido do convidado enquanto ligada) e o
-  gateway, e como alcançá-la. Os títulos informam quantos discos (com o raiz) e interfaces de rede (com a `eth0`) há.
+  do Lima (`eth0`) primeiro, com a rede, a sub-rede, o IP (lido do convidado enquanto ligada), o
+  gateway, o acesso SSH, o *hostname* e, a partir do Lima 2.1.0, as portas encaminhadas ao vivo pelo
+  Lima (**Forwarded ports**, com aviso em **Instance information** quando alguma porta está exposta
+  fora de `127.0.0.1`). Os títulos informam quantos discos (com o raiz) e interfaces de rede (com a `eth0`) há.
 - Criar instâncias pelo botão **New instance**, a partir dos modelos do Lima que o computador pode
   executar, com nome, CPUs, memória e disco. Por padrão a instância não acessa pastas do
   computador; a pasta pessoal pode ser compartilhada somente para leitura. O local da instância e o

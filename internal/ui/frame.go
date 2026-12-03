@@ -95,6 +95,30 @@ func (thirds) MinSize(objects []fyne.CanvasObject) fyne.Size {
 	return size
 }
 
+// rightTwoThirds gives one third of the width to the first object and two to
+// the second, aligned with the same three-column grid as thirds.
+type rightTwoThirds struct{}
+
+func (rightTwoThirds) Layout(objects []fyne.CanvasObject, size fyne.Size) {
+	if len(objects) != 2 {
+		return
+	}
+	width := (size.Width - theme.Padding()*2) / 3
+	objects[0].Move(fyne.NewPos(0, 0))
+	objects[0].Resize(fyne.NewSize(width, size.Height))
+	objects[1].Move(fyne.NewPos(width+theme.Padding(), 0))
+	objects[1].Resize(fyne.NewSize(width*2+theme.Padding(), size.Height))
+}
+
+func (rightTwoThirds) MinSize(objects []fyne.CanvasObject) fyne.Size {
+	var size fyne.Size
+	for _, object := range objects {
+		size.Width += object.MinSize().Width
+		size.Height = max(size.Height, object.MinSize().Height)
+	}
+	return size
+}
+
 type columns struct{}
 
 // Layout shares the width among the objects.

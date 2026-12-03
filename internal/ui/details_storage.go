@@ -44,13 +44,13 @@ func newStorageView(snapshots *widget.Label) *storageView {
 	// Three columns, read left to right like the Overview tab.
 	view.content = container.NewVScroll(compactBox(
 		container.NewGridWithColumns(3,
-			tightBox(captionLabel(rootDiskTab), view.root),
-			tightBox(captionLabel(snapshotsTitle), snapshots),
+			tightBox(detailCaptionLabel(rootDiskTab), view.root),
+			tightBox(detailCaptionLabel(snapshotsTitle), snapshots),
 			layout.NewSpacer(),
 		),
 		container.New(thirds{},
-			tightBox(captionLabel(additionalDisksTab), view.disks),
-			tightBox(captionLabel(sharedFoldersTab), view.folders),
+			tightBox(detailCaptionLabel(additionalDisksTab), view.disks),
+			tightBox(detailCaptionLabel(sharedFoldersTab), view.folders),
 		),
 	))
 	return view
