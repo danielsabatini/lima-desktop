@@ -254,6 +254,13 @@ func (f *fakeServices) clone(
 		if instance.Name == request.Name {
 			instance.Name, instance.Protected = request.NewName, false
 			instance.Dir = "/home/user/.lima/" + request.NewName
+			if len(request.Disks) > 0 {
+				instance.AdditionalDisks = slices.Clone(instance.AdditionalDisks)
+				for i, disk := range request.Disks {
+					instance.AdditionalDisks[i].Name = disk.Target
+					instance.AdditionalDisks[i].MountPoint = disk.MountPoint
+				}
+			}
 			f.instances = append(f.instances, instance)
 			break
 		}

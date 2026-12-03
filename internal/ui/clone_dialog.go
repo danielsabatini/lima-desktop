@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/hex"
+	"errors"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -33,10 +34,17 @@ const (
 
 // cloneDialog copies a stopped instance under a new name.
 type cloneDialog struct {
-	window *Window
-	source lima.Instance
-	shown  *dialog.CustomDialog
-	form   *fyne.Container
+	window      *Window
+	source      lima.Instance
+	shown       *dialog.CustomDialog
+	form        *fyne.Container
+	disks       []lima.Disk
+	disksReady  bool
+	diskProblem string
+	diskPlan    *widget.Label
+	used        uint64
+	sizeKnown   bool
+	host        inventory.HostResources
 
 	name         *confirmEntry
 	nameProblem  *widget.Label
@@ -84,6 +92,7 @@ func (d *cloneDialog) newForm() *fyne.Container {
 
 	diskNote := problemLabel(widget.MediumImportance)
 	setProblem(diskNote, copyDiskNote)
+	d.diskPlan = problemLabel(widget.MediumImportance)
 	protection := problemLabel(widget.MediumImportance)
 	text := copyProtectionNote
 	if d.source.Protected {
@@ -112,6 +121,7 @@ func (d *cloneDialog) newForm() *fyne.Container {
 		titled(captionLabel("Name"), d.name),
 		d.nameProblem,
 		diskNote,
+		d.diskPlan,
 		protection,
 		d.spaceWarning,
 		d.reset,
@@ -130,38 +140,86 @@ func (d *cloneDialog) newForm() *fyne.Container {
 func (d *cloneDialog) measure() {
 	w := d.window
 	env, host, size := w.env, w.creator.host, w.services.DirSize
-	if host == nil || size == nil {
+	list := w.creator.disks.List
+	needsDisks := len(d.source.AdditionalDisks) > 0
+	if !needsDisks && (host == nil || size == nil) {
 		return
 	}
 	dir := d.source.Dir
-	w.run(func(context.Context) func() {
-		measured := host(env)
-		used, known := size(dir)
+	w.run(func(ctx context.Context) func() {
+		measured := inventory.HostResources{FreeDiskGiB: inventory.UnknownDisk}
+		var used uint64
+		var known bool
+		if host != nil && size != nil {
+			measured = host(env)
+			used, known = size(dir)
+		}
+		var disks []lima.Disk
+		var problem string
+		if needsDisks {
+			problem = "The disks could not be listed."
+			if list != nil {
+				if observed, err := list(ctx); err == nil {
+					disks, problem = observed, ""
+				}
+			}
+		}
 		return func() {
 			if w.cloning == d {
-				setProblem(d.spaceWarning, inventory.CloneSpaceWarning(used, known, measured))
-				d.form.Refresh()
+				d.used, d.sizeKnown, d.host = used, known, measured
+				d.disks, d.diskProblem, d.disksReady = disks, problem, true
+				d.update()
 			}
 		}
 	})
 }
 
 // request returns the clone asked for, or the problem of its name.
-func (d *cloneDialog) request() (lima.CloneRequest, string) {
+func (d *cloneDialog) request() (lima.CloneRequest, string, int64) {
 	name := strings.TrimSpace(d.name.Text)
-	problem := inventory.CheckCloneName(name, d.window.store.Snapshot().Instances, d.window.tracker.Active(name))
+	snapshot := d.window.store.Snapshot()
+	problem := inventory.CheckCloneName(name, snapshot.Instances, d.window.tracker.Active(name))
 	request := lima.CloneRequest{Name: d.source.Name, NewName: name}
 	if d.reset.Checked {
 		// Lima keeps every instance in a directory with its name.
 		request.ResetToken = d.token
 		request.CopyDir = filepath.Join(filepath.Dir(d.source.Dir), name)
 	}
-	return request, problem
+	if problem != "" || len(d.source.AdditionalDisks) == 0 {
+		return request, problem, 0
+	}
+	switch {
+	case !d.disksReady:
+		return request, readingDisks, 0
+	case d.diskProblem != "":
+		return request, d.diskProblem, 0
+	case !snapshot.Loaded || snapshot.Err != nil:
+		return request, "The instances could not be listed.", 0
+	}
+	if !filepath.IsAbs(d.window.env.LimaHome) {
+		return request, "The Lima home directory is unavailable.", 0
+	}
+	copies, size, problem := inventory.CloneDisks(d.source, name, d.disks, snapshot.Instances)
+	request.Disks, request.DisksDir = copies, filepath.Join(d.window.env.LimaHome, "_disks")
+	return request, problem, size
 }
 
 func (d *cloneDialog) update() {
-	request, problem := d.request()
+	request, problem, diskSize := d.request()
 	setProblem(d.nameProblem, problem)
+	var plan []string
+	for i, disk := range request.Disks {
+		plan = append(plan, disk.Source+" → "+disk.Target+fieldSeparator+diskMountText(d.source.AdditionalDisks[i]))
+	}
+	if len(plan) > 0 {
+		plan = append([]string{"Additional disks and their data will be copied:"}, plan...)
+	}
+	setProblem(d.diskPlan, strings.Join(plan, "\n"))
+	used := d.used
+	if diskSize > 0 {
+		used += min(^uint64(0)-used, uint64(diskSize))
+	}
+	setProblem(d.spaceWarning, inventory.CloneSpaceWarning(used, d.sizeKnown || diskSize > 0, d.host))
 	command, valid := lima.CloneCommand(request)
 	valid = valid && problem == ""
 	if !valid {
@@ -178,7 +236,7 @@ func (d *cloneDialog) close() {
 }
 
 func (d *cloneDialog) submit() {
-	request, problem := d.request()
+	request, problem, _ := d.request()
 	if _, ok := lima.CloneCommand(request); !ok || problem != "" {
 		return
 	}
@@ -207,7 +265,14 @@ func (w *Window) cloneInstance(request lima.CloneRequest, source lima.Instance, 
 	}
 	w.launch(inventory.Request{
 		Env: w.env, Action: lima.ActionClone, Name: request.Name, TargetName: request.NewName, List: w.list,
-		Confirm: inventory.ConfirmClone(source),
+		Disks: w.creator.disks.List, CloneDisks: request.Disks,
+		Confirm: inventory.ConfirmClone(source, request.Disks...),
+		Recheck: func(current lima.Instance) error {
+			if !slices.Equal(source.AdditionalDisks, current.AdditionalDisks) {
+				return errors.New("the attached disks changed; reopen Clone to review them")
+			}
+			return nil
+		},
 		Run: func(
 			ctx context.Context, _ lima.Action, _ string, progress lima.ProgressFunc,
 		) (lima.Diagnostic, error) {

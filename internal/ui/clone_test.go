@@ -62,6 +62,23 @@ func TestCloneDialogCancelsWithoutRunning(t *testing.T) {
 	}
 }
 
+func TestCloneDialogCopiesAdditionalDisks(t *testing.T) {
+	fake := diskServices()
+	fake.instances[0].AdditionalDisks[0].MountPoint = "/srv/cache"
+	window := openWindow(t, fake)
+	d := openClone(t, window, "db")
+	assertShows(t, window, "Additional disks and their data will be copied:", "cache → cache-db-copy | /srv/cache")
+	d.name.SetText("lab-3")
+	assertShows(t, window, "cache → cache-lab-3", "limactl disk import cache-lab-3")
+	if d.confirm.Disabled() {
+		t.Fatal("Clone disabled for a valid clone")
+	}
+	d.submit()
+	if len(fake.cloned) != 1 || len(fake.cloned[0].Disks) != 1 || fake.cloned[0].Disks[0].Target != "cache-lab-3" {
+		t.Fatalf("cloned = %+v", fake.cloned)
+	}
+}
+
 func TestCloneRunsTracksAndSelectsTheCopy(t *testing.T) {
 	var log bytes.Buffer
 	fake := editableServices()
@@ -215,30 +232,42 @@ func TestStartAfterCloning(t *testing.T) {
 }
 
 func TestCloneDialogFitsWindowSizes(t *testing.T) {
-	for _, size := range []fyne.Size{
-		fyne.NewSize(minimumWidth, minimumHeight), fyne.NewSize(windowWidth, windowHeight),
-	} {
-		fake := editableServices()
-		fake.instances[0].Protected = true
-		fake.sizes = map[string]uint64{fake.instances[0].Dir: 200 << 30}
-		window := openWindow(t, fake)
-		window.window.Resize(size)
-		d := openClone(t, window, "db")
-		d.reset.SetChecked(true)
-
-		overlay := window.window.Canvas().Overlays().Top()
-		if got := overlay.MinSize(); got.Width > size.Width || got.Height > size.Height {
-			t.Errorf("%v: dialog needs %v", size, got)
-		}
-		for _, button := range []fyne.CanvasObject{d.cancel, d.confirm} {
-			position := fyne.CurrentApp().Driver().AbsolutePositionForObject(button)
-			if position.X < 0 || position.Y < 0 || position.X+button.Size().Width > size.Width ||
-				position.Y+button.Size().Height > size.Height {
-				t.Errorf("%v: button outside at %v", size, position)
+	for _, choice := range []themeChoice{themeLight, themeDark} {
+		t.Run(string(choice), func(t *testing.T) {
+			for _, size := range []fyne.Size{
+				fyne.NewSize(minimumWidth, minimumHeight), fyne.NewSize(windowWidth, windowHeight),
+			} {
+				checkCloneDialogSize(t, choice, size)
 			}
-		}
-		window.Close()
+		})
 	}
+}
+
+func checkCloneDialogSize(t *testing.T, choice themeChoice, size fyne.Size) {
+	t.Helper()
+	fake := diskServices()
+	fake.instances[0].AdditionalDisks = append(fake.instances[0].AdditionalDisks, lima.AdditionalDisk{Name: "data"})
+	fake.instances[0].Protected = true
+	fake.sizes = map[string]uint64{fake.instances[0].Dir: 200 << 30}
+	window := openWindow(t, fake)
+	test.Tap(window.bar.theme.button(choice))
+	window.window.Resize(size)
+	d := openClone(t, window, "db")
+	d.reset.SetChecked(true)
+	assertShows(t, window, "cache → cache-db-copy", "data → data-db-copy")
+
+	overlay := window.window.Canvas().Overlays().Top()
+	if got := overlay.MinSize(); got.Width > size.Width || got.Height > size.Height {
+		t.Errorf("%v: dialog needs %v", size, got)
+	}
+	for _, button := range []fyne.CanvasObject{d.cancel, d.confirm} {
+		position := fyne.CurrentApp().Driver().AbsolutePositionForObject(button)
+		if position.X < 0 || position.Y < 0 || position.X+button.Size().Width > size.Width ||
+			position.Y+button.Size().Height > size.Height {
+			t.Errorf("%v: button outside at %v", size, position)
+		}
+	}
+	window.Close()
 }
 
 func TestCloneResetIdentityIsOptional(t *testing.T) {
