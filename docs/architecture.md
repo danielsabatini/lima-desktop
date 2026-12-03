@@ -29,9 +29,9 @@ verdade, consultada pela CLI oficial `limactl`.
 | Package | Responsibility |
 |---|---|
 | `cmd/lima-desktop` | Liga os pacotes; sem regra de negócio |
-| `internal/lima` | Único ponto de contato com o `limactl`: execução sem shell, informações, listagem, discos (`limactl disk`) e discos adicionais das instâncias, modelos e requisitos de imagem local, criação, edição, ações, etapas das operações, observação de eventos (`watch`), sistema convidado, validação de nomes, versões, diagnóstico e redação |
+| `internal/lima` | Único ponto de contato com o `limactl`: execução sem shell, informações, listagem, discos (`limactl disk`) e discos adicionais das instâncias, redes (`limactl network`) e redes das instâncias, modelos e requisitos de imagem local, criação, edição, ações, etapas das operações, observação de eventos (`watch`), sistema convidado, validação de nomes, versões, diagnóstico e redação |
 | `internal/environment` | Descoberta do ambiente, pré-requisitos e orientação de instalação; somente leitura |
-| `internal/inventory` | Estado observado em memória, atualização automática, operações, limites de criação, edição e clonagem, regras de snapshots, de discos e da tela gráfica, operações sobre instâncias e discos separadas por tipo de alvo, disponibilidade das ações, fases observadas, reconhecimento de operações e redescoberta |
+| `internal/inventory` | Estado observado em memória, atualização automática, operações, limites de criação, edição e clonagem, regras de snapshots, de discos, de redes e da tela gráfica, operações sobre instâncias, discos e redes separadas por tipo de alvo, disponibilidade das ações, fases observadas, reconhecimento de operações e redescoberta |
 | `internal/platform` | Diferenças entre sistemas operacionais: diretórios, permissões, grupo de processos, terminal externo, console serial (`serial.sock` e TTY), binário do driver, memória, espaço livre, tamanho de diretórios, inspeção de arquivos locais e visualizador da tela gráfica |
 | `internal/applog` | Log local com rotação e redação |
 | `internal/singleinstance` | Canal local que mantém uma única cópia da aplicação por usuário |
@@ -87,6 +87,6 @@ platform         → `golang.org/x/sys/unix` (no Linux; demais SOs somente bibli
 
 | Command | Content |
 |---|---|
-| `make check` | `gofmt`, `go vet` (inclusive para macOS e Windows nos pacotes sem Fyne), `golangci-lint`, testes com `-race`, integração no Lima 2.0.0 e 2.3.0 e `govulncheck` |
+| `make check` | `gofmt`, `go vet` (inclusive para macOS e Windows nos pacotes sem Fyne), `golangci-lint`, testes com `-race` (no pacote `ui`, só os que usam goroutines reais), integração no Lima 2.0.0 e 2.3.0 e `govulncheck` |
 | `make sonar` | Análise no SonarQube do projeto e quality gate |
 | `make verify` | `check` seguido de `sonar` |

@@ -11,6 +11,8 @@ vendor/
 
 # Relatórios de qualidade gerados por `make check` e `make sonar`
 coverage.out
+# Partial coverage of make test, removed when it succeeds.
+coverage-*.out
 govet-report.out
 golangci-lint-report.xml
 .scannerwork/

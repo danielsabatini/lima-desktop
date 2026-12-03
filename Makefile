@@ -43,8 +43,19 @@ endif
 lint:
 	$(GOLANGCI_LINT) run
 
+# The interface tests run on one goroutine: their dispatcher calls the work at
+# once. The race detector makes them about eight times slower and finds nothing
+# there, so they run without it, except those that start real goroutines.
+# Every other package keeps it. Decision: specs/018-network-management/research.md (R14).
+UI_PKG := ./internal/ui
+UI_RACE_TESTS := ^TestNewWindowRunsInTheBackground$$
+
 test:
-	$(GO) test -race -covermode=atomic -coverprofile=coverage.out ./...
+	$(GO) test -race -covermode=atomic -coverprofile=coverage-race.out $$($(GO) list ./... | grep -vx 'lima-desktop/internal/ui')
+	$(GO) test -race -run '$(UI_RACE_TESTS)' $(UI_PKG)
+	$(GO) test -covermode=atomic -coverprofile=coverage-ui.out $(UI_PKG)
+	{ cat coverage-race.out; tail -n +2 coverage-ui.out; } > coverage.out
+	rm -f coverage-race.out coverage-ui.out
 
 # -count=1 disables the test cache, because the Lima binary is not a Go input.
 test-integration:
