@@ -12,6 +12,9 @@ import (
 
 const invalidDiskName = "Use letters and numbers, separated by single dots, hyphens or underscores (76 at most)."
 
+// diskInUse starts the reasons that name the instance holding a disk.
+const diskInUse = "The disk is in use by "
+
 // DiskListFunc returns the disks of Lima, normally from lima.Client.Disks.
 type DiskListFunc func(ctx context.Context) ([]lima.Disk, error)
 
@@ -111,7 +114,7 @@ func CheckDiskAction(env environment.Environment, disk lima.Disk, view DiskView,
 func resizeReason(disk lima.Disk) string {
 	switch {
 	case disk.Locked():
-		return "The disk is in use by " + disk.Instance + ". It can only be resized while unlocked"
+		return diskInUse + disk.Instance + ". It can only be resized while unlocked"
 	case MinimumDiskResizeGiB(disk.Size) > lima.MaximumDiskGiB:
 		return "The disk already has the largest size"
 	default:
@@ -125,7 +128,7 @@ func resizeReason(disk lima.Disk) string {
 func deleteReason(disk lima.Disk, view DiskView) string {
 	switch {
 	case disk.Locked():
-		return "The disk is in use by " + disk.Instance
+		return diskInUse + disk.Instance
 	case !view.InstancesKnown:
 		return "The instances could not be read, so it is not known whether the disk is attached"
 	}
@@ -150,7 +153,7 @@ func unlockReason(disk lima.Disk, view DiskView) string {
 	index := slices.IndexFunc(view.Instances, func(i lima.Instance) bool { return i.Name == disk.Instance })
 	if index >= 0 {
 		if state := view.Instances[index].State; state != lima.StateStopped && state != lima.StateBroken {
-			return "The disk is in use by " + disk.Instance + ", which is " + string(state)
+			return diskInUse + disk.Instance + ", which is " + string(state)
 		}
 	}
 	return ""
