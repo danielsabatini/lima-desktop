@@ -48,3 +48,26 @@ func FormatElapsed(elapsed time.Duration) string {
 	}
 	return fmt.Sprintf("%02d:%02d", minutes, seconds)
 }
+
+// FormatDiskSize formats the size of a Lima disk in the largest unit that keeps
+// it above one, with at most one decimal. Disks made by the command line may
+// have sizes that are not whole GiB.
+func FormatDiskSize(size int64) string {
+	const kib, mib = int64(1) << 10, int64(1) << 20
+	switch {
+	case size < 0:
+		return notAvailable
+	case size >= bytesPerGiB:
+		return trimDecimal(float64(size)/bytesPerGiB) + " GiB"
+	case size >= mib:
+		return trimDecimal(float64(size)/float64(mib)) + " MiB"
+	case size >= kib:
+		return trimDecimal(float64(size)/float64(kib)) + " KiB"
+	default:
+		return strconv.FormatInt(size, 10) + " B"
+	}
+}
+
+func trimDecimal(value float64) string {
+	return strings.TrimSuffix(fmt.Sprintf("%.1f", value), ".0")
+}

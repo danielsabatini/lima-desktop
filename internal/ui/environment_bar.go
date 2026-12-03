@@ -14,11 +14,24 @@ import (
 	"lima-desktop/internal/lima"
 )
 
+// disksGlyph is a hard disk drive drawn for this project: the case, the platter
+// with its hub and the arm of the head.
+const disksGlyph = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path fill="#000" ` +
+	`d="M5 2h14a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2z` +
+	`M12 4a7 7 0 1 0 0 14a7 7 0 1 0 0-14z` +
+	`M12 9a2 2 0 1 1 0 4a2 2 0 1 1 0-4z` +
+	`M5.6 18.4l4.6-5.2 1.6 1.4-4.6 5.2z"/></svg>`
+
+func disksIcon() fyne.Resource {
+	return theme.NewThemedResource(fyne.NewStaticResource("disks.svg", []byte(disksGlyph)))
+}
+
 // environmentBar displays the application header, theme switcher, utility icon
 // controls and any non-blocking environment warnings.
 type environmentBar struct {
 	warnings *widget.Label
 	refresh  *widget.Button
+	disks    *widget.Button
 	settings *widget.Button
 	help     *widget.Button
 	theme    *themeSwitcher
@@ -26,7 +39,7 @@ type environmentBar struct {
 }
 
 func newEnvironmentBar(
-	themeSwitcher *themeSwitcher, onRefresh, onSettings, onHelp func(),
+	themeSwitcher *themeSwitcher, onRefresh, onDisks, onSettings, onHelp func(),
 ) *environmentBar {
 	iconButton := func(icon fyne.Resource, onTapped func()) *widget.Button {
 		button := widget.NewButtonWithIcon("", icon, onTapped)
@@ -37,6 +50,7 @@ func newEnvironmentBar(
 		theme:    themeSwitcher,
 		warnings: widget.NewLabel(""),
 		refresh:  iconButton(theme.ViewRefreshIcon(), onRefresh),
+		disks:    iconButton(disksIcon(), onDisks),
 		settings: iconButton(theme.SettingsIcon(), onSettings),
 		help:     iconButton(theme.HelpIcon(), onHelp),
 	}
@@ -50,13 +64,18 @@ func newEnvironmentBar(
 	title := widget.NewLabelWithStyle(windowTitle, fyne.TextAlignLeading, fyne.TextStyle{Bold: true})
 	brand := container.NewHBox(container.NewCenter(logo), title)
 
-	utilities := container.New(fixedRow{size: fyne.NewSize(topBarButtonSize, topBarButtonSize)},
-		bar.refresh, bar.settings, bar.help)
+	// The theme, the disks and the utilities are groups of their own.
+	size := fyne.NewSize(topBarButtonSize, topBarButtonSize)
+	divider := func() fyne.CanvasObject {
+		return container.New(layout.NewCustomPaddedLayout(0, 0, theme.Padding(), theme.Padding()),
+			container.NewCenter(newBarDivider()))
+	}
 	controls := container.NewHBox(
 		container.NewCenter(bar.theme.content),
-		container.New(layout.NewCustomPaddedLayout(0, 0, theme.Padding(), theme.Padding()),
-			container.NewCenter(newBarDivider())),
-		container.NewCenter(utilities),
+		divider(),
+		container.NewCenter(container.New(fixedRow{size: size}, bar.disks)),
+		divider(),
+		container.NewCenter(container.New(fixedRow{size: size}, bar.refresh, bar.settings, bar.help)),
 	)
 	header := container.New(
 		layout.NewCustomPaddedLayout(theme.Padding()/2, theme.Padding()/2, theme.Padding(), theme.Padding()),
@@ -76,6 +95,8 @@ func (b *environmentBar) show(env environment.Environment, home string, applicat
 				"Operations started outside Lima Desktop are followed since Lima "+lima.WatchMinimumVersion+".")
 		}
 	}
+	// Disks are managed through Lima, which has to be ready.
+	setEnabled(b.disks, env.Readiness == environment.Ready)
 	b.warnings.SetText(strings.Join(warnings, "\n"))
 	setVisible(b.warnings, len(warnings) > 0)
 

@@ -68,7 +68,7 @@ func newActivityPanel(preferences fyne.Preferences, onDetails func(inventory.Ope
 	panel.toggle.Importance = widget.LowImportance
 	panel.handle = newResizeHandle(panel.resize, panel.storeHeight)
 	panel.titles = newActivityColumns(
-		boldCaption("Time"), boldCaption("Instance"), boldCaption("Action"),
+		boldCaption("Time"), boldCaption("Type"), boldCaption("Name"), boldCaption("Action"),
 		boldCaption("Status"), boldCaption("Duration"), captionLabel(""),
 	)
 	panel.scroll = container.NewVScroll(container.NewStack(panel.rows))
@@ -196,7 +196,7 @@ func activitySummary(history []inventory.Operation) string {
 		case operation.Active():
 			active++
 			if last := len(operation.Steps) - 1; last >= 0 {
-				current = operation.InstanceName + ": " + operation.Steps[last].Text
+				current = targetLabel(operation) + ": " + operation.Steps[last].Text
 			}
 		case operation.Result != nil && (latest == nil || operation.FinishedAt.After(latest.FinishedAt)):
 			latest = &history[i]
@@ -211,7 +211,7 @@ func activitySummary(history []inventory.Operation) string {
 	case active > 1:
 		return strconv.Itoa(active) + " operations in progress"
 	case latest != nil:
-		return latest.InstanceName + " " + statusText(*latest, latest.FinishedAt)
+		return targetLabel(*latest) + " " + statusText(*latest, latest.FinishedAt)
 	default:
 		return noActivity
 	}
@@ -219,7 +219,9 @@ func activitySummary(history []inventory.Operation) string {
 
 // activityRow is one operation of the area.
 type activityRow struct {
-	started   *widget.Label
+	started *widget.Label
+	// kind is the type of the target, and instance its name.
+	kind      *widget.Label
 	instance  *widget.Label
 	action    *widget.Label
 	icon      *widget.Icon
@@ -242,7 +244,7 @@ type activityRow struct {
 
 func newActivityRow(onDetails func(inventory.Operation, fyne.Focusable)) *activityRow {
 	row := &activityRow{
-		started: captionLabel(""), instance: captionLabel(""), action: captionLabel(""),
+		started: captionLabel(""), kind: captionLabel(""), instance: captionLabel(""), action: captionLabel(""),
 		icon: widget.NewIcon(nil), status: captionLabel(""),
 		duration: captionLabel(""),
 	}
@@ -252,7 +254,7 @@ func newActivityRow(onDetails func(inventory.Operation, fyne.Focusable)) *activi
 	status := container.NewBorder(nil, nil, container.NewCenter(row.icon), nil, row.status)
 	row.toggle = widget.NewButton(showStepsLabel, row.toggleSteps)
 	row.toggle.Hide()
-	columns := newActivityColumns(row.started, row.instance, row.action, status, row.duration,
+	columns := newActivityColumns(row.started, row.kind, row.instance, row.action, status, row.duration,
 		container.NewCenter(container.NewStack(row.details, row.toggle)))
 	row.content = container.NewBorder(nil, widget.NewSeparator(), nil, nil, columns)
 	return row
@@ -266,6 +268,7 @@ func (r *activityRow) toggleSteps() {
 func (r *activityRow) show(operation inventory.Operation, now time.Time) {
 	r.operation = operation
 	setText(r.started, operation.StartedAt.Format(timeLayout))
+	setText(r.kind, string(operation.Type()))
 	setText(r.instance, operation.InstanceName)
 	setText(r.action, string(operation.Action))
 	setText(r.duration, FormatElapsed(operation.Elapsed(now)))
@@ -295,7 +298,7 @@ func setText(label *widget.Label, text string) {
 }
 
 // columnWidths are the fixed widths of the items; the status takes the rest.
-var columnWidths = [...]float32{70, 110, 110, statusColumn, 65, 115}
+var columnWidths = [...]float32{70, 68, 110, 110, statusColumn, 65, 115}
 
 const (
 	statusColumn      = 0

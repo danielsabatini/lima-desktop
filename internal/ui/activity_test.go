@@ -34,9 +34,9 @@ func TestActivityStartsCollapsedAndEmpty(t *testing.T) {
 	window := openWindow(t, runningAndStopped())
 
 	assertShows(t, window, "Activity", noActivity)
-	assertHides(t, window, "Instance", "Duration")
+	assertHides(t, window, "Type", "Duration")
 	openActivity(window)
-	assertShows(t, window, "Time", "Instance", "Action", "Status", "Duration", noActivity)
+	assertShows(t, window, "Time", "Type", "Name", "Action", "Status", "Duration", noActivity)
 }
 
 // Every operation is listed, whatever is selected (FR-002, SC-002).

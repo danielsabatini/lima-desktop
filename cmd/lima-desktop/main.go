@@ -115,6 +115,9 @@ func main() {
 		NewSnapshots: func(env environment.Environment) ui.Snapshots {
 			return ui.Snapshots{List: client(env).Snapshots, Run: client(env).Snapshot}
 		},
+		NewDisks: func(env environment.Environment) ui.Disks {
+			return ui.Disks{List: client(env).Disks, Run: client(env).Disk}
+		},
 		OpenShell: func(ctx context.Context, env environment.Environment, name string) error {
 			args, err := (lima.ShellRequest{Name: name, LimaPath: env.LimactlPath}).Args()
 			if err != nil {
