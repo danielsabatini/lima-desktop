@@ -34,7 +34,7 @@ func TestDetailsStartOnTheOverview(t *testing.T) {
 	window := openWindow(t, tabServices())
 	selectInstance(t, window, "db")
 
-	assertShows(t, window, "Overview", "Storage (3)", "Guest OS", "Architecture", "Virtualization driver",
+	assertShows(t, window, "Overview", "Storage (4)", "Guest OS", "Architecture", "Virtualization driver",
 		"Guest user", "Deletion protection", "Directory", "Display", "Shell", "Console", "CLI")
 	assertHides(t, window, "Additional disks", "Shared folders")
 	if window.details.tabs.selected != tabOverview {
@@ -58,7 +58,7 @@ func TestStorageTabShowsDisksFoldersAndSnapshots(t *testing.T) {
 	selectInstance(t, window, "db")
 	openStorage(window)
 
-	assertShows(t, window, "Snapshots", "Additional disks",
+	assertShows(t, window, "Root disk", "Boot | 64.0 GiB", "Snapshots", "Additional disks",
 		"data | /mnt/lima-data", "logs | /srv/logs", "raw | Not mounted",
 		"Shared folders", "~ | Read only", "/tmp/lima | Read and write", "Shell", "CLI")
 	assertHides(t, window, "Guest OS", "Virtualization driver")
@@ -79,7 +79,9 @@ func TestStorageTabIsKeptAcrossInstances(t *testing.T) {
 		t.Fatal("the tab changed with the selection")
 	}
 	assertShows(t, window, "Additional disks", noneText)
-	assertHides(t, window, "data |", "Storage (")
+	// The root disk is always there.
+	assertShows(t, window, "Storage (1)")
+	assertHides(t, window, "data |")
 	window.refresh()
 	if window.details.tabs.selected != tabStorage {
 		t.Error("an update changed the tab")

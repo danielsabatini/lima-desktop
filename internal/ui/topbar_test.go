@@ -19,6 +19,7 @@ func TestTopBarIconsAndOrder(t *testing.T) {
 		window.bar.theme.button(themeLight),
 		window.bar.theme.button(themeDark),
 		window.bar.disks,
+		window.bar.networks,
 		window.bar.refresh,
 		window.bar.settings,
 		window.bar.help,
@@ -38,7 +39,10 @@ func TestTopBarIconsAndOrder(t *testing.T) {
 	if window.bar.disks.Icon.Name() != disksIcon().Name() {
 		t.Errorf("disks icon = %q, want %q", window.bar.disks.Icon.Name(), disksIcon().Name())
 	}
-	// A divider separates Disks from the other utilities.
+	if window.bar.networks.Icon.Name() != networksIcon().Name() {
+		t.Errorf("networks icon = %q, want %q", window.bar.networks.Icon.Name(), networksIcon().Name())
+	}
+	// Dividers separate Disks and Networks from the theme and the utilities.
 	var dividers []float32
 	walkWindow(window, func(object fyne.CanvasObject) {
 		if _, ok := object.(*barDivider); ok {
@@ -46,8 +50,9 @@ func TestTopBarIconsAndOrder(t *testing.T) {
 		}
 	})
 	disksX := driver.AbsolutePositionForObject(window.bar.disks).X
+	networksX := driver.AbsolutePositionForObject(window.bar.networks).X
 	refreshX := driver.AbsolutePositionForObject(window.bar.refresh).X
-	if len(dividers) != 2 || dividers[0] >= disksX || dividers[1] <= disksX || dividers[1] >= refreshX {
+	if len(dividers) != 2 || dividers[0] >= disksX || dividers[1] <= networksX || dividers[1] >= refreshX {
 		t.Errorf("dividers at %v, Disks at %v, Refresh at %v", dividers, disksX, refreshX)
 	}
 	if window.bar.settings.Icon.Name() != theme.SettingsIcon().Name() {
@@ -82,6 +87,7 @@ func TestHelpDialogContentAndFocus(t *testing.T) {
 		test.Tap(window.bar.help)
 		assertShows(t, window, "Help", "Action icons", "Keyboard shortcuts", "Ctrl+R", "Ctrl+]",
 			"Settings (gear) with Troubleshoot", "Disks (hard disk)",
+			"Networks (connected nodes)",
 			"Closing Lima Desktop never stops virtual machines", "Lima documentation")
 		assertHides(t, window, "wrench")
 

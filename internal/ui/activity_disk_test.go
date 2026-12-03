@@ -98,7 +98,22 @@ func TestDisksButtonFollowsReadiness(t *testing.T) {
 	missing := runningAndStopped()
 	missing.env = environment.Environment{Readiness: environment.LimaMissing}
 	window = openWindow(t, missing)
-	if !window.bar.disks.Disabled() {
-		t.Error("Disks is enabled without Lima")
+	if !window.bar.disks.Disabled() || !window.bar.networks.Disabled() {
+		t.Error("Disks or Networks is enabled without Lima")
+	}
+}
+
+// A network may be called like a disk or an instance.
+func TestActivityNamesNetworks(t *testing.T) {
+	now := time.Date(2026, 1, 1, 12, 0, 5, 0, time.UTC)
+	done := diskOperation(lima.ActionDelete, inventory.StateSucceeded)
+	done.Target = inventory.TargetNetwork
+	if got := activitySummary([]inventory.Operation{done}); got != "Network data Deleted" {
+		t.Errorf("summary = %q", got)
+	}
+	row := newActivityRow(func(inventory.Operation, fyne.Focusable) {})
+	row.show(done, now)
+	if row.kind.Text != "Network" || row.instance.Text != "data" || row.action.Text != "Delete" {
+		t.Errorf("row = %q %q %q", row.kind.Text, row.instance.Text, row.action.Text)
 	}
 }

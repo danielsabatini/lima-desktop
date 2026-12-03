@@ -78,11 +78,11 @@ func doneLabel(operation inventory.Operation) string {
 	return pastTense(operation.Action)
 }
 
-// targetLabel names what an operation acts on. A disk is told from an instance
-// of the same name.
+// targetLabel names what an operation acts on. A disk or a network is told
+// from an instance of the same name.
 func targetLabel(operation inventory.Operation) string {
-	if operation.Type() == inventory.TargetDisk {
-		return "Disk " + operation.InstanceName
+	if kind := operation.Type(); kind != inventory.TargetInstance {
+		return string(kind) + " " + operation.InstanceName
 	}
 	return operation.InstanceName
 }

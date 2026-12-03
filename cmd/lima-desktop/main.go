@@ -118,6 +118,12 @@ func main() {
 		NewDisks: func(env environment.Environment) ui.Disks {
 			return ui.Disks{List: client(env).Disks, Run: client(env).Disk}
 		},
+		NewNetworks: func(env environment.Environment) ui.Networks {
+			return ui.Networks{List: client(env).Networks, Run: client(env).Network}
+		},
+		NewGuestAddresses: func(env environment.Environment) ui.GuestAddressesFunc {
+			return client(env).GuestAddresses
+		},
 		OpenShell: func(ctx context.Context, env environment.Environment, name string) error {
 			args, err := (lima.ShellRequest{Name: name, LimaPath: env.LimactlPath}).Args()
 			if err != nil {

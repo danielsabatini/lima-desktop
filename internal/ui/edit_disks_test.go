@@ -177,3 +177,16 @@ func TestInstanceNotesDoNotListTheDisks(t *testing.T) {
 		t.Errorf("notes = %s", got)
 	}
 }
+
+// The boot disk is shown with the others and can never be detached.
+func TestEditShowsTheRootDisk(t *testing.T) {
+	window := openWindow(t, diskServices())
+	d := openEdit(t, window, "db")
+	assertShows(t, window, disksSectionLabel, "Root disk (boot) | 20.0 GiB", rootDiskNote, "Additional disks")
+	if !d.rootDisk.Checked || !d.rootDisk.Disabled() {
+		t.Error("the root disk can be detached")
+	}
+	if slices.Contains(d.diskNames, rootDiskLabel) {
+		t.Error("the root disk is offered as an additional disk")
+	}
+}
