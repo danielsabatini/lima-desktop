@@ -590,7 +590,16 @@ func TestStopWhileStartingInterruptsTheStart(t *testing.T) {
 	if _, err := h.tracker.Start(h.request(fake, lima.ActionRestart)); err == nil {
 		t.Error("Restart was allowed while starting")
 	}
-	execStop, err := h.tracker.Start(h.request(fake, lima.ActionStop))
+	// The stop command is what ends the start. Ending it earlier would race with
+	// the check of the stop, which refuses an instance already stopped.
+	stopReq := h.request(fake, lima.ActionStop)
+	stopReq.Run = func(
+		ctx context.Context, action lima.Action, name string, progress lima.ProgressFunc,
+	) (lima.Diagnostic, error) {
+		close(startDone)
+		return fake.run(ctx, action, name, progress)
+	}
+	execStop, err := h.tracker.Start(stopReq)
 	if err != nil {
 		t.Fatalf("Stop during Start: %v", err)
 	}
@@ -599,7 +608,6 @@ func TestStopWhileStartingInterruptsTheStart(t *testing.T) {
 		t.Error("second Stop was allowed")
 	}
 
-	close(startDone)
 	execStop(context.Background())
 	for h.tracker.Active("dev") {
 		time.Sleep(time.Millisecond)
