@@ -35,6 +35,11 @@ const (
 	ActionSnapshotCreate Action = "Create snapshot"
 	ActionSnapshotApply  Action = "Apply snapshot"
 	ActionSnapshotDelete Action = "Delete snapshot"
+	// ActionDiskResize and ActionDiskUnlock act on a Lima disk, which is not an
+	// instance; they are run by Client.Disk, as are ActionCreate and
+	// ActionDelete when the target is a disk.
+	ActionDiskResize Action = "Resize"
+	ActionDiskUnlock Action = "Unlock"
 )
 
 // verb returns the limactl subcommand of an action.

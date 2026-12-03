@@ -47,6 +47,29 @@ func TestClientEditArguments(t *testing.T) {
 			[]string{"rename", "--set", `.video.display="vnc"`, "--", "dev", "staging"},
 			`limactl rename --set '.video.display="vnc"' dev staging`,
 		},
+		"attach disk": {
+			EditRequest{Name: "dev", AttachDisks: []string{"data"}},
+			[]string{"edit", "--set", `.additionalDisks = (.additionalDisks // []) + [{"name": "data"}]`, "--", "dev"},
+			`limactl edit --set '.additionalDisks = (.additionalDisks // []) + [{"name": "data"}]' dev`,
+		},
+		"detach disk": {
+			EditRequest{Name: "dev", DetachDisks: []string{"old"}},
+			[]string{"edit", "--set", `del(.additionalDisks[] | select(. == "old" or .name == "old"))`, "--", "dev"},
+			`limactl edit --set 'del(.additionalDisks[] | select(. == "old" or .name == "old"))' dev`,
+		},
+		"attach and detach with rename": {
+			EditRequest{Name: "dev", NewName: "staging", AttachDisks: []string{"a", "b"}, DetachDisks: []string{"c"}},
+			[]string{
+				"rename",
+				"--set", `.additionalDisks = (.additionalDisks // []) + [{"name": "a"}]`,
+				"--set", `.additionalDisks = (.additionalDisks // []) + [{"name": "b"}]`,
+				"--set", `del(.additionalDisks[] | select(. == "c" or .name == "c"))`,
+				"--", "dev", "staging",
+			},
+			`limactl rename --set '.additionalDisks = (.additionalDisks // []) + [{"name": "a"}]'` +
+				` --set '.additionalDisks = (.additionalDisks // []) + [{"name": "b"}]'` +
+				` --set 'del(.additionalDisks[] | select(. == "c" or .name == "c"))' dev staging`,
+		},
 		"rename only": {
 			EditRequest{Name: "dev", NewName: "staging"},
 			[]string{"rename", "--", "dev", "staging"},
@@ -96,6 +119,13 @@ func TestClientEditRefusesUnsafeOrEmptyInput(t *testing.T) {
 		"huge disk":     {Name: "dev", DiskGiB: intPtr(MaximumDiskGiB + 1)},
 		"bad home":      {Name: "dev", ShareHome: boolPtr(true), Home: "/home/ana:w"},
 		"relative home": {Name: "dev", ShareHome: boolPtr(true), Home: "ana"},
+		// The names are written into a yq expression: only valid names may enter.
+		"attach injection": {Name: "dev", AttachDisks: []string{`a"}] | .x = [{"y": "b`}},
+		"detach flag":      {Name: "dev", DetachDisks: []string{"--force"}},
+		"attach twice":     {Name: "dev", AttachDisks: []string{"a", "a"}},
+		"attach and detach same": {
+			Name: "dev", AttachDisks: []string{"a"}, DetachDisks: []string{"a"},
+		},
 	}
 	for name, request := range cases {
 		t.Run(name, func(t *testing.T) {

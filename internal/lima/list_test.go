@@ -50,6 +50,7 @@ func assertStoppedInstance(t *testing.T, got Instance) {
 	want := Instance{
 		Name: "default", State: StateStopped, Dir: "/home/user/.lima/default",
 		VMType: "qemu", Arch: "x86_64", OS: "Linux", MinimumLimaVersion: "2.0.0", MountsKnown: true,
+		AdditionalDisksKnown: true,
 		Access: Access{
 			Hostname:      "lima-default",
 			SSHAddress:    "127.0.0.1",
@@ -179,5 +180,28 @@ func TestInstanceRequiresNewerLima(t *testing.T) {
 				t.Errorf("RequiresNewerLima() = %t, want %t", got, tt.want)
 			}
 		})
+	}
+}
+
+func TestClientListDecodesAdditionalDisks(t *testing.T) {
+	// The short form of the YAML ("- name") is reported by Lima as an object.
+	line := `{"name":"vm","status":"Stopped","config":{"os":"Linux","additionalDisks":[` +
+		`{"name":"data1"},{"name":"data2","format":false,"fsType":"xfs","mountPoint":"/srv/data"}]}}` + "\n" +
+		`{"name":"bare","status":"Stopped","config":{"os":"Linux"}}` + "\n" +
+		`{"name":"unknown","status":"Broken"}` + "\n"
+	instances, err := listWith(t, []byte(line))
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []AdditionalDisk{{Name: "data1"}, {Name: "data2", MountPoint: "/srv/data"}}
+	if !reflect.DeepEqual(instances[0].AdditionalDisks, want) || !instances[0].AdditionalDisksKnown {
+		t.Errorf("disks = %+v", instances[0])
+	}
+	// No disks is different from a configuration that was not reported.
+	if len(instances[1].AdditionalDisks) != 0 || !instances[1].AdditionalDisksKnown {
+		t.Errorf("bare = %+v", instances[1])
+	}
+	if instances[2].AdditionalDisksKnown {
+		t.Errorf("unknown = %+v", instances[2])
 	}
 }

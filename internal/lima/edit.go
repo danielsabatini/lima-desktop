@@ -3,6 +3,7 @@ package lima
 import (
 	"context"
 	"errors"
+	"slices"
 	"strconv"
 	"strings"
 )
@@ -22,6 +23,24 @@ type EditRequest struct {
 	Home      string
 	// Display, when not empty, sets video.display: "vnc" or "none".
 	Display string
+	// AttachDisks and DetachDisks name the Lima disks to add to and remove from
+	// additionalDisks. Only those entries change: the others, and their options,
+	// stay as they are.
+	AttachDisks []string
+	DetachDisks []string
+}
+
+// validDiskChanges checks the disks to attach and detach. The names are written
+// into a yq expression, so only valid identifiers may enter, each at most once.
+func (r EditRequest) validDiskChanges() bool {
+	seen := map[string]bool{}
+	for _, name := range slices.Concat(r.AttachDisks, r.DetachDisks) {
+		if ValidateName(name) != nil || seen[name] {
+			return false
+		}
+		seen[name] = true
+	}
+	return true
 }
 
 func (r EditRequest) validate() error {
@@ -34,8 +53,10 @@ func (r EditRequest) validate() error {
 		return errors.New("the new instance name must be different")
 	case r.Display != "" && r.Display != displayVNC && r.Display != displayNone:
 		return errors.New("the display is not valid")
+	case !r.validDiskChanges():
+		return errors.New("the disks to attach or detach are not valid")
 	case r.NewName == "" && r.CPUs == nil && r.MemoryGiB == nil && r.DiskGiB == nil && r.ShareHome == nil &&
-		r.Display == "":
+		r.Display == "" && len(r.AttachDisks) == 0 && len(r.DetachDisks) == 0:
 		return errors.New("no changes were requested")
 	case r.CPUs != nil && *r.CPUs < 1:
 		return errors.New("an instance needs at least 1 CPU")
@@ -80,7 +101,23 @@ func (r EditRequest) flags(quoteHome bool) []string {
 		}
 		flags = append(flags, "--set", expression)
 	}
+	for _, name := range r.AttachDisks {
+		flags = append(flags, "--set", quoteIf(quoteHome,
+			`.additionalDisks = (.additionalDisks // []) + [{"name": "`+name+`"}]`))
+	}
+	for _, name := range r.DetachDisks {
+		flags = append(flags, "--set", quoteIf(quoteHome,
+			`del(.additionalDisks[] | select(. == "`+name+`" or .name == "`+name+`"))`))
+	}
 	return flags
+}
+
+// quoteIf quotes text for a shell when asked to.
+func quoteIf(quote bool, text string) string {
+	if quote {
+		return shellQuote(text)
+	}
+	return text
 }
 
 // EditCommand returns the CLI command for the requested changes ("limactl edit"
