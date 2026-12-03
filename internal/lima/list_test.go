@@ -186,14 +186,18 @@ func TestInstanceRequiresNewerLima(t *testing.T) {
 func TestClientListDecodesAdditionalDisks(t *testing.T) {
 	// The short form of the YAML ("- name") is reported by Lima as an object.
 	line := `{"name":"vm","status":"Stopped","config":{"os":"Linux","additionalDisks":[` +
-		`{"name":"data1"},{"name":"data2","format":false,"fsType":"xfs","mountPoint":"/srv/data"}]}}` + "\n" +
+		`{"name":"data1"},{"name":"data2","format":false,"fsType":"xfs","mountPoint":"/srv/data"},` +
+		`{"name":"raw","mount":false},{"name":"on","mount":true}]}}` + "\n" +
 		`{"name":"bare","status":"Stopped","config":{"os":"Linux"}}` + "\n" +
 		`{"name":"unknown","status":"Broken"}` + "\n"
 	instances, err := listWith(t, []byte(line))
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := []AdditionalDisk{{Name: "data1"}, {Name: "data2", MountPoint: "/srv/data"}}
+	// "mount" is absent before Lima 2.3.0 and by default: the disk is mounted.
+	want := []AdditionalDisk{
+		{Name: "data1"}, {Name: "data2", MountPoint: "/srv/data"}, {Name: "raw", NotMounted: true}, {Name: "on"},
+	}
 	if !reflect.DeepEqual(instances[0].AdditionalDisks, want) || !instances[0].AdditionalDisksKnown {
 		t.Errorf("disks = %+v", instances[0])
 	}
