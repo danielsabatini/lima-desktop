@@ -118,6 +118,18 @@ func assertDetailsFit(t *testing.T, window *Window, state string) {
 	}
 }
 
+// assertDetailsScrollALittle is for the smallest window with the activity area
+// open, where the tabs make the details scroll by a few units (019, FR-008).
+func assertDetailsScrollALittle(t *testing.T, window *Window, state string) {
+	t.Helper()
+	const limit = 32
+	window.details.relayout()
+	end := window.details.body.Position().Y + window.details.body.MinSize().Height
+	if have := window.details.instance.Size().Height; end > have+limit {
+		t.Errorf("%s: the details end at %v and the panel has %v", state, end, have)
+	}
+}
+
 // The messages are below the details, so that nothing moves when their number
 // of lines changes.
 func TestMessagesDoNotMoveTheDetails(t *testing.T) {

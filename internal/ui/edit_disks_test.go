@@ -167,17 +167,13 @@ func TestEditDiscardsAnAttachOfADeletedDisk(t *testing.T) {
 	}
 }
 
-func TestInstanceNotesListTheDisks(t *testing.T) {
+// The disks are shown by the Storage tab, not among the notes (019 FR-007).
+func TestInstanceNotesDoNotListTheDisks(t *testing.T) {
 	instance := lima.Instance{
 		Name: "db", State: lima.StateStopped, OS: "Linux", AdditionalDisksKnown: true,
-		AdditionalDisks: []lima.AdditionalDisk{{Name: "data"}, {Name: "logs", MountPoint: "/srv/logs"}},
+		AdditionalDisks: []lima.AdditionalDisk{{Name: "data"}},
 	}
-	got := instanceNotes(instance, false)
-	if !strings.Contains(got, "Additional disks: data (/mnt/lima-data), logs (/srv/logs).") {
+	if got := instanceNotes(instance, false); strings.Contains(got, "Additional disks") || strings.Contains(got, "data") {
 		t.Errorf("notes = %s", got)
-	}
-	instance.AdditionalDisks = nil
-	if strings.Contains(instanceNotes(instance, false), "Additional disks") {
-		t.Error("a note about disks that do not exist")
 	}
 }

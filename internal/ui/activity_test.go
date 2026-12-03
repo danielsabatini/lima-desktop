@@ -252,5 +252,5 @@ func TestItemsTakeOneLine(t *testing.T) {
 	if visible < two {
 		t.Errorf("visible height = %v, the two newest items need %v", visible, two)
 	}
-	assertDetailsFit(t, window, "failures in the smallest window")
+	assertDetailsScrollALittle(t, window, "failures in the smallest window")
 }
