@@ -148,7 +148,7 @@ func (w *Window) refreshSnapshotCount(name string) {
 // highlightSnapshots gives the button the colour of the main action while the
 // instance has snapshots.
 func (w *Window) highlightSnapshots(on bool) {
-	importance := widget.MediumImportance
+	importance := widget.LowImportance
 	if on {
 		importance = widget.HighImportance
 	}

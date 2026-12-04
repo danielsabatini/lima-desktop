@@ -5,6 +5,8 @@ import (
 	"errors"
 	"time"
 
+	"fyne.io/fyne/v2/widget"
+
 	"lima-desktop/internal/environment"
 	"lima-desktop/internal/inventory"
 	"lima-desktop/internal/lima"
@@ -21,6 +23,7 @@ func (w *Window) setHostMonitoring(enabled bool) {
 	if w.settingsHostCheck != nil {
 		w.settingsHostCheck.setChecked(enabled)
 	}
+	w.highlightHostMonitoring(enabled)
 	if !enabled {
 		w.stopHostMonitor()
 	} else {
@@ -38,12 +41,39 @@ func (w *Window) setInstanceMonitoring(enabled bool) {
 	if w.settingsInstanceCheck != nil {
 		w.settingsInstanceCheck.setChecked(enabled)
 	}
+	w.highlightInstanceMonitoring(enabled)
 	w.showMonitoring(w.monitor.InstanceSnapshot())
 	if !enabled {
 		w.stopInstanceMonitor()
 		return
 	}
 	w.restartInstanceMonitor()
+}
+
+// highlightHostMonitoring gives the top-bar Resources button the primary
+// highlight while host monitoring is enabled.
+func (w *Window) highlightHostMonitoring(on bool) {
+	importance := widget.LowImportance
+	if on {
+		importance = widget.HighImportance
+	}
+	if button := w.bar.resources; button.Importance != importance {
+		button.Importance = importance
+		button.Refresh()
+	}
+}
+
+// highlightInstanceMonitoring gives the instance Monitoring button the primary
+// highlight while instance monitoring is enabled, matching Snapshots.
+func (w *Window) highlightInstanceMonitoring(on bool) {
+	importance := widget.LowImportance
+	if on {
+		importance = widget.HighImportance
+	}
+	if button := w.actions.monitor; button.Importance != importance {
+		button.Importance = importance
+		button.Refresh()
+	}
 }
 
 func (w *Window) stopHostMonitor() {

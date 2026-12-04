@@ -55,7 +55,7 @@ func TestMonitoringTabShowsStorageAndNetworkRates(t *testing.T) {
 	openMonitoringTab(window)
 
 	// 1st sample: rates are Not available until a second sample gives a delta.
-	test.Tap(window.monitoring.toggle.Check)
+	toggleInstanceMonitoring(window)
 	view := window.monitoring
 	for name, label := range map[string]*widget.Label{
 		"disk read": view.diskRead, "disk write": view.diskWrite, "network RX": view.netRX, "network TX": view.netTX,
@@ -85,7 +85,7 @@ func TestSettingsMonitoringTimingValidationApplyAndPersistence(t *testing.T) {
 	w1.Start()
 	selectInstance(t, w1, "web")
 	openMonitoringTab(w1)
-	test.Tap(w1.monitoring.toggle.Check)
+	toggleInstanceMonitoring(w1)
 	closeInstanceMonitoring(w1)
 
 	// Open Settings -> Monitoring section.
@@ -150,7 +150,7 @@ func assertActivityAndSettingsFit(t *testing.T, choice themeChoice, size fyne.Si
 	window.window.Resize(size)
 	selectInstance(t, window, "web")
 	openMonitoringTab(window)
-	test.Tap(window.monitoring.toggle.Check)
+	toggleInstanceMonitoring(window)
 	advanceWebActivitySample(fake, 5)
 	poll := fake.monitorPolls[len(fake.monitorPolls)-1]
 	poll.cycle(poll.ctx)

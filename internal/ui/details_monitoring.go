@@ -15,8 +15,7 @@ import (
 )
 
 const (
-	enableInstanceMonitoringLabel  = "Enable instance monitoring"
-	instanceMonitoringDisabledNote = "Instance monitoring is disabled. Enable it above or in Settings to collect live usage of this instance."
+	instanceMonitoringDisabledNote = "Instance monitoring is disabled. Enable it in Settings."
 	instanceMonitoringNotRunning   = "Guest metrics are unavailable while the instance is not running."
 	instanceMonitoringStarting     = "Waiting for the instance to finish starting before collecting guest metrics."
 	instanceMonitoringLinuxOnly    = "Guest metrics are supported on Linux instances only."
@@ -52,18 +51,18 @@ func (c *syncedCheck) setChecked(checked bool) {
 	c.syncing = false
 }
 
-// monitoringView is the content of the Instance monitoring dialog: the toggle
-// and a card with the instance name, its system, driver and vCPUs, its state,
-// usage bars for CPU, memory and the root filesystem, the disk and network
-// rates and the uptime.
+// monitoringView is the content of the Instance monitoring dialog: a card with
+// the instance name, its system, driver and vCPUs, its state, usage bars for
+// CPU, memory and the root filesystem, the disk and network rates and the
+// uptime. While instance monitoring is disabled, a note below the header
+// takes the place of the metrics and leads to Settings, where it is enabled.
 type monitoringView struct {
-	toggle       *syncedCheck
-	title        *widget.Label
-	subtitle     *widget.Label
-	state        *widget.Label
-	notice       *widget.Label
-	disabledNote *widget.Label
-	grid         *fyne.Container
+	title    *widget.Label
+	subtitle *widget.Label
+	state    *widget.Label
+	notice   *widget.Label
+	disabled *fyne.Container
+	grid     *fyne.Container
 
 	cpuRow    *usageRow
 	memoryRow *usageRow
@@ -82,7 +81,7 @@ type monitoringView struct {
 	instance string
 }
 
-func newMonitoringView(onToggle func(bool)) *monitoringView {
+func newMonitoringView(onOpenSettings func()) *monitoringView {
 	cpuRow := newUsageRow(newRowTitle("CPU"))
 	memRow := newUsageRow(newRowTitle("Memory"))
 	rootRow := newUsageRow(newRowTitle("Storage"))
@@ -93,11 +92,10 @@ func newMonitoringView(onToggle func(bool)) *monitoringView {
 	title := newCardTitle("")
 	subtitle := newCardSubtitle("")
 	state := newStatusLabel()
-	toggle := newSyncedCheck(enableInstanceMonitoringLabel, onToggle)
 
 	notice := wrappedCaption("")
 	notice.Hide()
-	disabledNote := wrappedLabel(instanceMonitoringDisabledNote)
+	disabled := newDisabledNote(instanceMonitoringDisabledNote, onOpenSettings)
 	grid := container.NewVBox(
 		cpuRow.content,
 		memRow.content,
@@ -111,31 +109,30 @@ func newMonitoringView(onToggle func(bool)) *monitoringView {
 		cardHeader(theme.StorageIcon(), title, subtitle, state),
 		widget.NewSeparator(),
 		notice,
-		disabledNote,
+		disabled,
 		grid,
 	))
-	scroll := container.NewVScroll(container.NewVBox(toggle.Check, card))
+	scroll := container.NewVScroll(container.NewVBox(card))
 	view := &monitoringView{
-		toggle:       toggle,
-		title:        title,
-		subtitle:     subtitle,
-		state:        state,
-		notice:       notice,
-		disabledNote: disabledNote,
-		grid:         grid,
-		cpuRow:       cpuRow,
-		memoryRow:    memRow,
-		rootFSRow:    rootRow,
-		cpu:          cpuRow.value,
-		memory:       memRow.value,
-		rootFS:       rootRow.value,
-		diskRead:     diskRead,
-		diskWrite:    diskWrite,
-		netRX:        netRX,
-		netTX:        netTX,
-		uptime:       uptime,
-		scroll:       scroll,
-		content:      scroll,
+		title:     title,
+		subtitle:  subtitle,
+		state:     state,
+		notice:    notice,
+		disabled:  disabled,
+		grid:      grid,
+		cpuRow:    cpuRow,
+		memoryRow: memRow,
+		rootFSRow: rootRow,
+		cpu:       cpuRow.value,
+		memory:    memRow.value,
+		rootFS:    rootRow.value,
+		diskRead:  diskRead,
+		diskWrite: diskWrite,
+		netRX:     netRX,
+		netTX:     netTX,
+		uptime:    uptime,
+		scroll:    scroll,
+		content:   scroll,
 	}
 	view.show(inventory.InstanceMonitorSnapshot{})
 	return view
@@ -174,13 +171,12 @@ func formatInstanceOverview(instance lima.Instance) string {
 }
 
 func (v *monitoringView) show(snap inventory.InstanceMonitorSnapshot) {
-	v.toggle.setChecked(snap.Enabled)
 	if snap.Status == inventory.MonitorDisabled {
-		v.disabledNote.Show()
+		v.disabled.Show()
 		v.grid.Hide()
 		v.notice.Hide()
 	} else {
-		v.disabledNote.Hide()
+		v.disabled.Hide()
 		v.grid.Show()
 		v.showNotice(snap)
 	}

@@ -20,12 +20,12 @@ func (w *Window) showInstanceMonitoring(name string, opener fyne.Focusable) {
 	if !ok {
 		return
 	}
-	view := newMonitoringView(w.setInstanceMonitoring)
+	var area *dialog.CustomDialog
+	view := newMonitoringView(func() { w.openMonitoringSettings(area) })
 	view.showInstance(instance)
 	view.show(w.monitor.InstanceSnapshot())
 	w.monitoring = view
 
-	var area *dialog.CustomDialog
 	closeDialog := func() { area.Hide() }
 	closer := newKeyButton("Close", nil, closeDialog, closeDialog)
 	area = dialog.NewCustomWithoutButtons(instanceMonitoringDialogTitle, view.content, w.window)

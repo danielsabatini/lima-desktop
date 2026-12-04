@@ -5,7 +5,6 @@ import (
 	"time"
 
 	"fyne.io/fyne/v2"
-	"fyne.io/fyne/v2/test"
 
 	"lima-desktop/internal/inventory"
 )
@@ -41,7 +40,7 @@ func TestResourcesShowsHostIORates(t *testing.T) {
 	fake := hostIOServices()
 	window := openWindow(t, fake)
 	openResourcesDialog(t, window)
-	test.Tap(window.resourcing.toggle.Check)
+	toggleHostMonitoring(window)
 
 	d := window.resourcing
 	if !d.ioGrid.Visible() {
@@ -66,7 +65,7 @@ func TestResourcesHidesHostIOWhenUnsupported(t *testing.T) {
 	fake := monitoringServices()
 	window := openWindow(t, fake)
 	openResourcesDialog(t, window)
-	test.Tap(window.resourcing.toggle.Check)
+	toggleHostMonitoring(window)
 	if window.resourcing.ioGrid.Visible() {
 		t.Error("host I/O grid visible on an unsupported platform")
 	}
@@ -76,7 +75,7 @@ func TestHostIOLayoutFit(t *testing.T) {
 	fake := hostIOServices()
 	window := openWindow(t, fake)
 	openResourcesDialog(t, window)
-	test.Tap(window.resourcing.toggle.Check)
+	toggleHostMonitoring(window)
 	stepHostIO(fake)
 	pressKey(window, fyne.KeyEscape)
 

@@ -190,6 +190,8 @@ func newWindow(app fyne.App, services Services, dispatch dispatcher) *Window {
 	w.bar = newEnvironmentBar(themeSelector, w.refresh, w.openDisks, w.openNetworks, w.openResources, w.openSettings, w.openHelp)
 	w.setup = newSetupView(w.discover)
 	w.actions = newActionsPanel(w.request, w.showEdit, w.showClone, w.showSnapshots, w.showInstanceMonitoring, w.showCommands)
+	w.highlightHostMonitoring(prefs.HostEnabled)
+	w.highlightInstanceMonitoring(prefs.InstanceEnabled)
 	w.activity = newActivityPanel(app.Preferences(), func(operation inventory.Operation, opener fyne.Focusable) {
 		w.showOperationDetails(operation, opener)
 	})

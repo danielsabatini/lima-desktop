@@ -14,22 +14,21 @@ import (
 
 const (
 	resourcesDialogTitle       = "Resources"
-	enableHostMonitoringLabel  = "Enable host monitoring"
-	hostMonitoringDisabledNote = "Host monitoring is disabled. Enable it above or in Settings to inspect live host usage."
+	hostMonitoringDisabledNote = "Host monitoring is disabled. Enable it in Settings."
 )
 
 // resourcesDialog shows the Host overview card: the platform and logical CPUs,
 // usage bars for CPU, memory and Lima storage and, where collected, the disk
-// and network rates of this computer.
+// and network rates of this computer. While host monitoring is disabled, a
+// note below the header takes the place of the metrics and leads to Settings.
 type resourcesDialog struct {
 	window *Window
 	shown  *dialog.CustomDialog
 	body   *container.Scroll
 
-	toggle       *syncedCheck
 	hostSubtitle *widget.Label
 	hostError    *widget.Label
-	disabledNote *widget.Label
+	disabled     *fyne.Container
 	hostGrid     *fyne.Container
 
 	cpuRow     *usageRow
@@ -59,30 +58,28 @@ func (w *Window) showResources(opener fyne.Focusable) {
 	diskRead, diskWrite, netRX, netTX := addRateGrid(ioGrid)
 
 	hostSubtitle := newCardSubtitle(hostPlatformName())
-	toggle := newSyncedCheck(enableHostMonitoringLabel, w.setHostMonitoring)
 
 	hostError := wrappedCaption("")
 	hostError.Importance = widget.WarningImportance
 	hostError.Hide()
-	disabledNote := wrappedLabel(hostMonitoringDisabledNote)
+	disabled := newDisabledNote(hostMonitoringDisabledNote, func() { w.openMonitoringSettings(area) })
 	hostGrid := container.NewVBox(cpuRow.content, memRow.content, storageRow.content, ioGrid)
 	hostCard := newFrame(container.NewVBox(
 		cardHeader(theme.ComputerIcon(), newCardTitle("Host overview"), hostSubtitle, nil),
 		widget.NewSeparator(),
 		hostError,
-		disabledNote,
+		disabled,
 		hostGrid,
 	))
 
-	body := container.NewVScroll(container.NewVBox(toggle.Check, hostCard))
+	body := container.NewVScroll(container.NewVBox(hostCard))
 
 	d := &resourcesDialog{
 		window:       w,
 		body:         body,
-		toggle:       toggle,
 		hostSubtitle: hostSubtitle,
 		hostError:    hostError,
-		disabledNote: disabledNote,
+		disabled:     disabled,
 		hostGrid:     hostGrid,
 		cpuRow:       cpuRow,
 		memoryRow:    memRow,
@@ -115,8 +112,6 @@ func (d *resourcesDialog) refresh() {
 }
 
 func (d *resourcesDialog) updateHost(snap inventory.HostSnapshot) {
-	d.toggle.setChecked(snap.Enabled)
-
 	logical := ""
 	if snap.LogicalCPUsKnown && snap.LogicalCPUs > 0 {
 		logical = fmt.Sprintf("%d logical CPUs", snap.LogicalCPUs)
@@ -127,14 +122,13 @@ func (d *resourcesDialog) updateHost(snap inventory.HostSnapshot) {
 	}
 	setText(d.hostSubtitle, subtitle)
 
-	if snap.Status == inventory.MonitorDisabled {
-		d.disabledNote.Show()
-		d.hostGrid.Hide()
+	off := snap.Status == inventory.MonitorDisabled
+	setVisible(d.disabled, off)
+	setVisible(d.hostGrid, !off)
+	if off {
 		d.hostError.Hide()
 		return
 	}
-	d.disabledNote.Hide()
-	d.hostGrid.Show()
 	if (snap.Status == inventory.MonitorStale || snap.Status == inventory.MonitorFailed) && snap.Error != "" {
 		setText(d.hostError, snap.Error)
 		d.hostError.Show()
