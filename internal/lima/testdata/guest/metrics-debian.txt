@@ -19,3 +19,18 @@ SwapFree:         900000 kB
 ===ROOTFS===
 Filesystem     1024-blocks      Used Available Capacity Mounted on
 /dev/vda1        10190136   3145728   6520120      33% /
+===BLOCK===
+loop0
+vda
+===DISKSTATS===
+   7       0 loop0 11 0 28 1 0 0 0 0 0 2 1 0 0 0 0 0 0
+ 254       0 vda 12000 500 409600 1200 8000 300 204800 900 0 1100 2100 0 0 0 0 0 0
+ 254       1 vda1 11900 500 409000 1180 7990 300 204800 890 0 1090 2070 0 0 0 0 0 0
+===NETDEV===
+Inter-|   Receive                                                |  Transmit
+ face |bytes    packets errs drop fifo frame compressed multicast|bytes    packets errs drop fifo colls carrier compressed
+    lo: 1000000    1000    0    0    0     0          0         0  1000000    1000    0    0    0     0       0          0
+  eth0:104857600   80000    0    0    0     0          0         0  52428800   40000    0    0    0     0       0          0
+docker0:   4096      40    0    0    0     0          0         0     2048      20    0    0    0     0       0          0
+veth1a2b:  4096      40    0    0    0     0          0         0     2048      20    0    0    0     0       0          0
+br-9f8e7d: 2048      20    0    0    0     0          0         0     1024      10    0    0    0     0       0          0

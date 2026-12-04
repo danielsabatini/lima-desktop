@@ -5,13 +5,15 @@ import (
 	"context"
 	"errors"
 	"math"
+	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 )
 
 const (
 	// maxGuestMetricsBytes limits the output of the guest metrics command.
-	maxGuestMetricsBytes = 64 << 10
+	maxGuestMetricsBytes = 128 << 10
 
 	guestMetricsScript = "printf '===STAT===\\n'\n" +
 		"grep '^cpu' /proc/stat 2>/dev/null || true\n" +
@@ -24,7 +26,18 @@ const (
 		"printf '===KERNEL===\\n'\n" +
 		"cat /proc/sys/kernel/osrelease 2>/dev/null || true\n" +
 		"printf '===ROOTFS===\\n'\n" +
-		"LC_ALL=C df -P -k / 2>/dev/null || true"
+		"LC_ALL=C df -P -k / 2>/dev/null || true\n" +
+		"printf '===BLOCK===\\n'\n" +
+		"ls -1 /sys/block 2>/dev/null || true\n" +
+		"printf '===DISKSTATS===\\n'\n" +
+		"cat /proc/diskstats 2>/dev/null || true\n" +
+		"printf '===NETDEV===\\n'\n" +
+		"cat /proc/net/dev 2>/dev/null || true"
+)
+
+var (
+	wholeDiskFallback = regexp.MustCompile(`^(vd|sd|hd|xvd)[a-z]+$|^nvme[0-9]+n[0-9]+$|^mmcblk[0-9]+$`)
+	safeDeviceName    = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._:-]{0,63}$`)
 )
 
 // GuestCPUTicks holds cumulative guest CPU ticks from /proc/stat.
@@ -56,11 +69,25 @@ type GuestStorageSample struct {
 	Available uint64
 }
 
+// GuestDiskCounters holds cumulative read and write bytes of a block device.
+type GuestDiskCounters struct {
+	ReadBytes  uint64
+	WriteBytes uint64
+}
+
+// GuestNetCounters holds cumulative RX and TX bytes of a network interface.
+type GuestNetCounters struct {
+	RXBytes uint64
+	TXBytes uint64
+}
+
 // GuestMetricsSample holds a single read-only reading of a running Linux guest.
 // Any individual metric may be unavailable (*Known == false) on partial reads.
 type GuestMetricsSample struct {
 	CPU              GuestCPUTicks
 	CPUKnown         bool
+	PerCPU           []GuestCPUTicks
+	PerCPUKnown      bool
 	VCPUs            int
 	VCPUsKnown       bool
 	Load             GuestLoadAverage
@@ -69,6 +96,10 @@ type GuestMetricsSample struct {
 	MemoryKnown      bool
 	RootStorage      GuestStorageSample
 	RootStorageKnown bool
+	DiskIO           map[string]GuestDiskCounters
+	DiskIOKnown      bool
+	NetIO            map[string]GuestNetCounters
+	NetIOKnown       bool
 	Kernel           string
 	KernelKnown      bool
 	UptimeSeconds    float64
@@ -103,7 +134,10 @@ func ParseGuestMetrics(output []byte, redactor Redactor) (GuestMetricsSample, er
 	var sample GuestMetricsSample
 
 	if statLines, ok := sections["STAT"]; ok {
-		sample.CPU, sample.CPUKnown, sample.VCPUs, sample.VCPUsKnown = parseGuestStat(statLines)
+		stat := parseGuestStat(statLines)
+		sample.CPU, sample.CPUKnown = stat.cpu, stat.cpuOK
+		sample.VCPUs, sample.VCPUsKnown = stat.vcpus, stat.vcpusOK
+		sample.PerCPU, sample.PerCPUKnown = stat.perCPU, stat.perCPUOK
 	}
 	if loadLines, ok := sections["LOAD"]; ok {
 		sample.Load, sample.LoadKnown = parseGuestLoad(loadLines)
@@ -120,12 +154,23 @@ func ParseGuestMetrics(output []byte, redactor Redactor) (GuestMetricsSample, er
 	if rootLines, ok := sections["ROOTFS"]; ok {
 		sample.RootStorage, sample.RootStorageKnown = parseGuestRootFS(rootLines)
 	}
+	if diskLines, ok := sections["DISKSTATS"]; ok {
+		sample.DiskIO, sample.DiskIOKnown = parseGuestDiskStats(diskLines, sections["BLOCK"])
+	}
+	if netLines, ok := sections["NETDEV"]; ok {
+		sample.NetIO, sample.NetIOKnown = parseGuestNetDev(netLines)
+	}
 
-	if !sample.CPUKnown && !sample.VCPUsKnown && !sample.LoadKnown &&
-		!sample.MemoryKnown && !sample.RootStorageKnown && !sample.KernelKnown && !sample.UptimeKnown {
+	if !hasAnyGuestMetric(sample) {
 		return GuestMetricsSample{}, errors.New("no valid metrics in guest output")
 	}
 	return sample, nil
+}
+
+func hasAnyGuestMetric(sample GuestMetricsSample) bool {
+	return sample.CPUKnown || sample.VCPUsKnown || sample.PerCPUKnown || sample.LoadKnown ||
+		sample.MemoryKnown || sample.RootStorageKnown || sample.DiskIOKnown || sample.NetIOKnown ||
+		sample.KernelKnown || sample.UptimeKnown
 }
 
 func splitSections(output []byte) map[string][]string {
@@ -134,7 +179,8 @@ func splitSections(output []byte) map[string][]string {
 	for line := range bytes.Lines(output) {
 		trimmed := strings.TrimRight(string(line), "\r\n")
 		switch trimmed {
-		case "===STAT===", "===LOAD===", "===MEM===", "===UPTIME===", "===KERNEL===", "===ROOTFS===":
+		case "===STAT===", "===LOAD===", "===MEM===", "===UPTIME===", "===KERNEL===", "===ROOTFS===",
+			"===BLOCK===", "===DISKSTATS===", "===NETDEV===":
 			current = strings.Trim(trimmed, "=")
 			if _, exists := sections[current]; !exists {
 				sections[current] = nil
@@ -148,24 +194,71 @@ func splitSections(output []byte) map[string][]string {
 	return sections
 }
 
-func parseGuestStat(lines []string) (ticks GuestCPUTicks, cpuOK bool, vcpus int, vcpusOK bool) {
+type parsedStat struct {
+	cpu      GuestCPUTicks
+	cpuOK    bool
+	vcpus    int
+	vcpusOK  bool
+	perCPU   []GuestCPUTicks
+	perCPUOK bool
+}
+
+type indexedCPUTicks struct {
+	index int
+	ticks GuestCPUTicks
+}
+
+func parseGuestStat(lines []string) parsedStat {
+	var out parsedStat
+	var cores []indexedCPUTicks
 	for _, line := range lines {
 		fields := strings.Fields(line)
 		if len(fields) == 0 {
 			continue
 		}
-		if fields[0] == "cpu" && !cpuOK {
-			parsed, ok := parseCPUFields(fields[1:])
-			if ok {
-				ticks, cpuOK = parsed, true
+		if fields[0] == "cpu" && !out.cpuOK {
+			if parsed, ok := parseCPUFields(fields[1:]); ok {
+				out.cpu, out.cpuOK = parsed, true
 			}
 			continue
 		}
-		if strings.HasPrefix(fields[0], "cpu") && isDigits(fields[0][3:]) {
-			vcpus++
+		if core, isCore := parseIndexedCPU(fields); isCore {
+			out.vcpus++
+			if core.ticks.Total > 0 {
+				cores = append(cores, core)
+			}
 		}
 	}
-	return ticks, cpuOK, vcpus, vcpus > 0
+	out.vcpusOK = out.vcpus > 0
+	if len(cores) > 0 {
+		out.perCPU = sortIndexedCPUs(cores)
+		out.perCPUOK = true
+	}
+	return out
+}
+
+func parseIndexedCPU(fields []string) (indexedCPUTicks, bool) {
+	if !strings.HasPrefix(fields[0], "cpu") || !isDigits(fields[0][3:]) {
+		return indexedCPUTicks{}, false
+	}
+	idx, err := strconv.Atoi(fields[0][3:])
+	if err != nil || idx < 0 || idx >= 1024 {
+		return indexedCPUTicks{}, true
+	}
+	parsed, ok := parseCPUFields(fields[1:])
+	if !ok {
+		return indexedCPUTicks{}, true
+	}
+	return indexedCPUTicks{index: idx, ticks: parsed}, true
+}
+
+func sortIndexedCPUs(cores []indexedCPUTicks) []GuestCPUTicks {
+	slices.SortFunc(cores, func(a, b indexedCPUTicks) int { return a.index - b.index })
+	out := make([]GuestCPUTicks, len(cores))
+	for i, c := range cores {
+		out[i] = c.ticks
+	}
+	return out
 }
 
 func parseCPUFields(fields []string) (GuestCPUTicks, bool) {
@@ -307,4 +400,103 @@ func parseNonNegativeFloat(text string) (float64, bool) {
 		return 0, false
 	}
 	return v, true
+}
+
+func parseBlockDeviceSet(blockLines []string) map[string]bool {
+	set := map[string]bool{}
+	for _, line := range blockLines {
+		name := strings.TrimSpace(line)
+		if safeDeviceName.MatchString(name) && !isVirtualOrStackedBlock(name) {
+			set[name] = true
+		}
+	}
+	return set
+}
+
+func isVirtualOrStackedBlock(name string) bool {
+	for _, prefix := range []string{"loop", "ram", "zram", "sr", "fd", "dm-", "md"} {
+		if strings.HasPrefix(name, prefix) {
+			return true
+		}
+	}
+	return false
+}
+
+func parseGuestDiskStats(lines, blockLines []string) (map[string]GuestDiskCounters, bool) {
+	allowed := parseBlockDeviceSet(blockLines)
+	useFallback := len(allowed) == 0
+	out := map[string]GuestDiskCounters{}
+	for _, line := range lines {
+		fields := strings.Fields(line)
+		if len(fields) < 10 {
+			continue
+		}
+		name := fields[2]
+		if !eligibleBlockDevice(name, allowed, useFallback) {
+			continue
+		}
+		readSectors, err1 := strconv.ParseUint(fields[5], 10, 54)
+		writeSectors, err2 := strconv.ParseUint(fields[9], 10, 54)
+		if err1 != nil || err2 != nil {
+			continue
+		}
+		out[name] = GuestDiskCounters{
+			ReadBytes:  readSectors * 512,
+			WriteBytes: writeSectors * 512,
+		}
+	}
+	return out, len(out) > 0
+}
+
+func eligibleBlockDevice(name string, allowed map[string]bool, useFallback bool) bool {
+	if !safeDeviceName.MatchString(name) || isVirtualOrStackedBlock(name) {
+		return false
+	}
+	if useFallback {
+		return wholeDiskFallback.MatchString(name)
+	}
+	return allowed[name]
+}
+
+// isExcludedNetInterface filters out loopback, bridges, container veths and
+// virtual tunnels so network aggregation avoids double counting.
+func isExcludedNetInterface(name string) bool {
+	if name == "lo" {
+		return true
+	}
+	for _, prefix := range []string{
+		"veth", "docker", "br-", "virbr", "cni", "podman",
+		"flannel", "cali", "kube", "nerdctl", "cilium",
+		"lxcbr", "incusbr", "dummy", "tunl", "sit", "ip6tnl", "gre",
+	} {
+		if strings.HasPrefix(name, prefix) {
+			return true
+		}
+	}
+	return false
+}
+
+func parseGuestNetDev(lines []string) (map[string]GuestNetCounters, bool) {
+	out := map[string]GuestNetCounters{}
+	for _, line := range lines {
+		name, rest, found := strings.Cut(line, ":")
+		if !found {
+			continue
+		}
+		iface := strings.TrimSpace(name)
+		if !safeDeviceName.MatchString(iface) || isExcludedNetInterface(iface) {
+			continue
+		}
+		fields := strings.Fields(rest)
+		if len(fields) < 9 {
+			continue
+		}
+		rx, err1 := strconv.ParseUint(fields[0], 10, 64)
+		tx, err2 := strconv.ParseUint(fields[8], 10, 64)
+		if err1 != nil || err2 != nil {
+			continue
+		}
+		out[iface] = GuestNetCounters{RXBytes: rx, TXBytes: tx}
+	}
+	return out, len(out) > 0
 }
