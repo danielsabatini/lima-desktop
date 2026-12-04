@@ -242,8 +242,29 @@ func readHostMetrics(home string) func(context.Context, environment.Environment)
 			StorageUsed:      sample.Storage.Used,
 			StorageAvailable: sample.Storage.Available,
 			StorageKnown:     sample.StorageKnown,
+			IOSupported:      sample.IOSupported,
+			DiskIO:           hostDiskCounters(sample.Disks),
+			DiskIOKnown:      sample.DisksKnown,
+			NetIO:            hostNetCounters(sample.Networks),
+			NetIOKnown:       sample.NetworksKnown,
 		}, nil
 	}
+}
+
+func hostDiskCounters(disks map[string]platform.HostDiskCounters) map[string]inventory.DiskCounters {
+	out := make(map[string]inventory.DiskCounters, len(disks))
+	for name, c := range disks {
+		out[name] = inventory.DiskCounters{ReadBytes: c.ReadBytes, WriteBytes: c.WriteBytes}
+	}
+	return out
+}
+
+func hostNetCounters(networks map[string]platform.HostNetCounters) map[string]inventory.NetCounters {
+	out := make(map[string]inventory.NetCounters, len(networks))
+	for name, c := range networks {
+		out[name] = inventory.NetCounters{RXBytes: c.RXBytes, TXBytes: c.TXBytes}
+	}
+	return out
 }
 
 func readHostProcesses(

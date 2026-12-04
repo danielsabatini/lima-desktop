@@ -87,6 +87,12 @@ type HostSample struct {
 	StorageUsed      uint64
 	StorageAvailable uint64
 	StorageKnown     bool
+	// IOSupported reports that the platform reads host disk and network counters.
+	IOSupported bool
+	DiskIO      map[string]DiskCounters
+	DiskIOKnown bool
+	NetIO       map[string]NetCounters
+	NetIOKnown  bool
 }
 
 // GuestSample is a single raw guest reading decoupled from command parsing.
@@ -129,6 +135,9 @@ type HostSnapshot struct {
 	CPUPercent       MetricPercent
 	Memory           MemoryUsage
 	Storage          StorageUsage
+	IOSupported      bool
+	StorageIO        StorageActivity
+	NetworkIO        NetworkActivity
 	LastUpdated      time.Time
 	Error            string
 }
@@ -301,6 +310,10 @@ type MonitorState struct {
 	hostHasPrev bool
 	host        HostSnapshot
 
+	hostPrevDisk map[string]DiskCounters
+	hostPrevNet  map[string]NetCounters
+	hostPrevIOAt time.Time
+
 	instanceEnabled      bool
 	instanceGen          uint64
 	selectedKnown        bool
@@ -377,6 +390,9 @@ func (s *MonitorState) SetHostEnabled(enabled bool) {
 	s.hostPrevCPU = CPUTicks{}
 	s.hostPrevAt = time.Time{}
 	s.hostHasPrev = false
+	s.hostPrevDisk = nil
+	s.hostPrevNet = nil
+	s.hostPrevIOAt = time.Time{}
 	if !enabled {
 		s.history.AppendGapHost(s.retention)
 		s.aggProcBases = map[string]hostProcBaseline{}
@@ -608,6 +624,7 @@ func (s *MonitorState) RecordHost(gen uint64, sample HostSample, err error, now 
 	} else {
 		s.host.Storage = StorageUsage{}
 	}
+	s.updateHostActivity(sample, now)
 	s.host.LastUpdated = now
 	s.host.Error = ""
 	s.host.Status = MonitorCurrent
@@ -637,6 +654,29 @@ func (s *MonitorState) updateHostCPU(sample HostSample, now time.Time) {
 	s.hostPrevCPU = CPUTicks{Total: sample.CPUTotal, Idle: sample.CPUIdle}
 	s.hostPrevAt = now
 	s.hostHasPrev = true
+}
+
+// updateHostActivity calculates host disk and network rates against the
+// previous successful host sample. They are shown without history.
+func (s *MonitorState) updateHostActivity(sample HostSample, now time.Time) {
+	s.host.IOSupported = sample.IOSupported
+	gap := now.Sub(s.hostPrevIOAt)
+	maxGap := MaxGapForInterval(s.interval)
+	s.host.StorageIO = StorageActivity{}
+	s.host.NetworkIO = NetworkActivity{}
+	if sample.DiskIOKnown {
+		s.host.StorageIO = ComputeStorageActivity(s.hostPrevDisk, sample.DiskIO, gap, maxGap, s.hostPrevDisk != nil, false)
+		s.hostPrevDisk = cloneDiskCounters(sample.DiskIO)
+	} else {
+		s.hostPrevDisk = nil
+	}
+	if sample.NetIOKnown {
+		s.host.NetworkIO = ComputeNetworkActivity(s.hostPrevNet, sample.NetIO, gap, maxGap, s.hostPrevNet != nil, false)
+		s.hostPrevNet = cloneNetCounters(sample.NetIO)
+	} else {
+		s.hostPrevNet = nil
+	}
+	s.hostPrevIOAt = now
 }
 
 // RecordInstance records a selected-instance collection attempt if still current.

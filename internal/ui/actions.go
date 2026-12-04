@@ -62,13 +62,14 @@ type actionsPanel struct {
 	edit           *widget.Button
 	clone          *widget.Button
 	snapshots      *widget.Button
+	monitor        *widget.Button
 	commands       *widget.Button
 	restartSurface *restartSurface
 }
 
 func newActionsPanel(
 	onAction actionHandler,
-	onEdit, onClone, onSnapshots, onCommands func(name string, opener fyne.Focusable),
+	onEdit, onClone, onSnapshots, onMonitor, onCommands func(name string, opener fyne.Focusable),
 ) *actionsPanel {
 	panel := &actionsPanel{buttons: map[lima.Action]*widget.Button{}, reasons: captionLabel("")}
 	panel.reasons.Wrapping = fyne.TextWrapWord
@@ -105,6 +106,10 @@ func newActionsPanel(
 	panel.snapshots.OnTapped = func() { onSnapshots(panel.instance, panel.snapshots) }
 	panel.buttons[lima.ActionSnapshots] = panel.snapshots
 	row.Add(panel.snapshots)
+	// Monitoring is always available: it only reads usage.
+	panel.monitor = widget.NewButtonWithIcon("", resourcesIcon(), nil)
+	panel.monitor.OnTapped = func() { onMonitor(panel.instance, panel.monitor) }
+	row.Add(panel.monitor)
 	add(lima.ActionDelete).Importance = widget.DangerImportance
 	row.Add(layout.NewSpacer())
 	add(lima.ActionStart).Importance = widget.SuccessImportance

@@ -2,28 +2,24 @@ package ui
 
 import (
 	"fmt"
+	"strings"
 	"time"
 
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/container"
+	"fyne.io/fyne/v2/theme"
 	"fyne.io/fyne/v2/widget"
 
 	"lima-desktop/internal/inventory"
+	"lima-desktop/internal/lima"
 )
 
 const (
 	enableInstanceMonitoringLabel  = "Enable instance monitoring"
-	instanceMonitoringDisabledNote = "Instance monitoring is disabled. Enable it above or in Settings to collect live usage for the selected instance."
+	instanceMonitoringDisabledNote = "Instance monitoring is disabled. Enable it above or in Settings to collect live usage of this instance."
 	instanceMonitoringNotRunning   = "Guest metrics are unavailable while the instance is not running."
 	instanceMonitoringStarting     = "Waiting for the instance to finish starting before collecting guest metrics."
 	instanceMonitoringLinuxOnly    = "Guest metrics are supported on Linux instances only."
-	monitoringCollectingLabel      = "Collecting…"
-	monitoringDisabledLabel        = "Disabled"
-	monitoringNotRunningLabel      = "Not running"
-	monitoringStartingLabel        = "Starting…"
-	monitoringUnsupportedOSLabel   = "Linux guests only"
-	monitoringFailedLabel          = "Failed"
-	monitoringTimeFormat           = "15:04:05"
 )
 
 // syncedCheck wraps a native widget.Check so programmatic updates do not fire
@@ -56,13 +52,15 @@ func (c *syncedCheck) setChecked(checked bool) {
 	c.syncing = false
 }
 
-// monitoringView is the Monitoring tab of the instance details panel. It shows
-// the overview of the selected instance: usage bars for CPU, memory and the
-// root filesystem, a grid of activity rates and the uptime, inside a scroll
-// below the toggle that keeps the fixed tab frame height.
+// monitoringView is the content of the Instance monitoring dialog: the toggle
+// and a card with the instance name, its system, driver and vCPUs, its state,
+// usage bars for CPU, memory and the root filesystem, the disk and network
+// rates and the uptime.
 type monitoringView struct {
 	toggle       *syncedCheck
-	status       *widget.Label
+	title        *widget.Label
+	subtitle     *widget.Label
+	state        *widget.Label
 	notice       *widget.Label
 	disabledNote *widget.Label
 	grid         *fyne.Container
@@ -79,39 +77,22 @@ type monitoringView struct {
 	netTX     *widget.Label
 	uptime    *widget.Label
 
-	cpuTrigger    *metricTrigger
-	memoryTrigger *metricTrigger
-	diskTrigger   *metricTrigger
-	netTrigger    *metricTrigger
-
 	scroll   *container.Scroll
-	content  *fyne.Container
+	content  fyne.CanvasObject
 	instance string
 }
 
-func newMonitoringView(onToggle func(bool), onOpenChart func(inventory.ChartMetric, fyne.Focusable)) *monitoringView {
-	open := func(metric inventory.ChartMetric) func(fyne.Focusable) {
-		return func(opener fyne.Focusable) {
-			if onOpenChart != nil {
-				onOpenChart(metric, opener)
-			}
-		}
-	}
-	cpuTrigger := newRowTrigger("CPU", open(inventory.ChartGuestCPU), nil)
-	memTrigger := newRowTrigger("Memory", open(inventory.ChartGuestMemory), nil)
-	cpuRow := newUsageRow(cpuTrigger)
-	memRow := newUsageRow(memTrigger)
+func newMonitoringView(onToggle func(bool)) *monitoringView {
+	cpuRow := newUsageRow(newRowTitle("CPU"))
+	memRow := newUsageRow(newRowTitle("Memory"))
 	rootRow := newUsageRow(newRowTitle("Storage"))
-
-	diskTrigger := newMetricTrigger("Disk read", open(inventory.ChartGuestStorageIO), nil)
-	netTrigger := newMetricTrigger("Network RX", open(inventory.ChartGuestNetworkIO), nil)
-	readTile, diskRead := metricTile(diskTrigger)
-	writeTile, diskWrite := metricTile(newMetricTrigger("Disk write", open(inventory.ChartGuestStorageIO), nil))
-	rxTile, netRX := metricTile(netTrigger)
-	txTile, netTX := metricTile(newMetricTrigger("Network TX", open(inventory.ChartGuestNetworkIO), nil))
+	rates := container.NewVBox()
+	diskRead, diskWrite, netRX, netTX := addRateGrid(rates)
 	uptimeRow, uptime := keyValueRow("Uptime")
 
-	status := newStatusLabel()
+	title := newCardTitle("")
+	subtitle := newCardSubtitle("")
+	state := newStatusLabel()
 	toggle := newSyncedCheck(enableInstanceMonitoringLabel, onToggle)
 
 	notice := wrappedCaption("")
@@ -122,45 +103,78 @@ func newMonitoringView(onToggle func(bool), onOpenChart func(inventory.ChartMetr
 		memRow.content,
 		rootRow.content,
 		widget.NewSeparator(),
-		container.NewGridWithColumns(2, readTile, writeTile, rxTile, txTile),
+		rates,
 		widget.NewSeparator(),
 		uptimeRow,
 	)
-
-	topBar := container.NewBorder(nil, nil, toggle.Check, container.NewCenter(status))
-	scroll := container.NewVScroll(container.NewVBox(notice, disabledNote, grid))
+	card := newFrame(container.NewVBox(
+		cardHeader(theme.StorageIcon(), title, subtitle, state),
+		widget.NewSeparator(),
+		notice,
+		disabledNote,
+		grid,
+	))
+	scroll := container.NewVScroll(container.NewVBox(toggle.Check, card))
 	view := &monitoringView{
-		toggle:        toggle,
-		status:        status,
-		notice:        notice,
-		disabledNote:  disabledNote,
-		grid:          grid,
-		cpuRow:        cpuRow,
-		memoryRow:     memRow,
-		rootFSRow:     rootRow,
-		cpu:           cpuRow.value,
-		memory:        memRow.value,
-		rootFS:        rootRow.value,
-		diskRead:      diskRead,
-		diskWrite:     diskWrite,
-		netRX:         netRX,
-		netTX:         netTX,
-		uptime:        uptime,
-		cpuTrigger:    cpuTrigger,
-		memoryTrigger: memTrigger,
-		diskTrigger:   diskTrigger,
-		netTrigger:    netTrigger,
-		scroll:        scroll,
-		content:       container.NewBorder(topBar, nil, nil, nil, scroll),
+		toggle:       toggle,
+		title:        title,
+		subtitle:     subtitle,
+		state:        state,
+		notice:       notice,
+		disabledNote: disabledNote,
+		grid:         grid,
+		cpuRow:       cpuRow,
+		memoryRow:    memRow,
+		rootFSRow:    rootRow,
+		cpu:          cpuRow.value,
+		memory:       memRow.value,
+		rootFS:       rootRow.value,
+		diskRead:     diskRead,
+		diskWrite:    diskWrite,
+		netRX:        netRX,
+		netTX:        netTX,
+		uptime:       uptime,
+		scroll:       scroll,
+		content:      scroll,
 	}
 	view.show(inventory.InstanceMonitorSnapshot{})
 	return view
 }
 
+// showInstance writes the card header: the name, the system, the driver and
+// the vCPUs, and the state of the instance.
+func (v *monitoringView) showInstance(instance lima.Instance) {
+	setText(v.title, instance.Name)
+	setText(v.subtitle, formatInstanceOverview(instance))
+	importance := widget.MediumImportance
+	if instance.State == lima.StateRunning {
+		importance = widget.SuccessImportance
+	}
+	if v.state.Importance != importance {
+		v.state.Importance = importance
+		v.state.Refresh()
+	}
+	setText(v.state, string(instance.State))
+}
+
+// formatInstanceOverview is the subtitle of the card, such as
+// "Linux · QEMU · 4 vCPUs".
+func formatInstanceOverview(instance lima.Instance) string {
+	var parts []string
+	if instance.OS != "" {
+		parts = append(parts, instance.OS)
+	}
+	if instance.VMType != "" {
+		parts = append(parts, strings.ToUpper(instance.VMType))
+	}
+	if cpus := instance.Resources.CPUs; cpus != nil && *cpus > 0 {
+		parts = append(parts, fmt.Sprintf("%d vCPUs", *cpus))
+	}
+	return strings.Join(parts, " · ")
+}
+
 func (v *monitoringView) show(snap inventory.InstanceMonitorSnapshot) {
 	v.toggle.setChecked(snap.Enabled)
-	showStatus(v.status, snap.Status, monitoringStatusText(snap.Status, snap.LastUpdated))
-
 	if snap.Status == inventory.MonitorDisabled {
 		v.disabledNote.Show()
 		v.grid.Hide()
@@ -193,7 +207,7 @@ func (v *monitoringView) show(snap inventory.InstanceMonitorSnapshot) {
 		v.scroll.ScrollToTop()
 	}
 	v.grid.Refresh()
-	v.content.Refresh()
+	v.scroll.Refresh()
 }
 
 func (v *monitoringView) showNotice(snap inventory.InstanceMonitorSnapshot) {
@@ -221,35 +235,6 @@ func (v *monitoringView) showNotice(snap inventory.InstanceMonitorSnapshot) {
 	v.notice.Importance = importance
 	setText(v.notice, text)
 	v.notice.Show()
-}
-
-func monitoringStatusText(status inventory.CollectionStatus, updated time.Time) string {
-	switch status {
-	case inventory.MonitorDisabled:
-		return monitoringDisabledLabel
-	case inventory.MonitorNotRunning:
-		return monitoringNotRunningLabel
-	case inventory.MonitorStarting:
-		return monitoringStartingLabel
-	case inventory.MonitorUnsupportedOS:
-		return monitoringUnsupportedOSLabel
-	case inventory.MonitorCollecting:
-		return monitoringCollectingLabel
-	case inventory.MonitorCurrent:
-		if updated.IsZero() {
-			return "Current"
-		}
-		return "Updated " + updated.Local().Format(monitoringTimeFormat)
-	case inventory.MonitorStale:
-		if updated.IsZero() {
-			return "Stale"
-		}
-		return "Stale (" + updated.Local().Format(monitoringTimeFormat) + ")"
-	case inventory.MonitorFailed:
-		return monitoringFailedLabel
-	default:
-		return notAvailable
-	}
 }
 
 func formatGuestCPU(snap inventory.InstanceMonitorSnapshot) string {
@@ -304,15 +289,4 @@ func formatOptionalUptime(d time.Duration, known bool) string {
 		return notAvailable
 	}
 	return FormatUptime(d)
-}
-
-func accuracySuffix(accuracy inventory.MeasurementAccuracy) string {
-	switch accuracy {
-	case inventory.AccuracyPartial:
-		return " (partial)"
-	case inventory.AccuracyEstimated:
-		return " (estimated)"
-	default:
-		return ""
-	}
 }

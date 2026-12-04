@@ -82,7 +82,7 @@ func TestMonitoringCollectorsLifecycleRace(t *testing.T) {
 	})
 	time.Sleep(25 * time.Millisecond)
 	dispatch.onUI(func() {
-		_ = window.setMonitoringTiming(2, 5)
+		_ = window.setMonitoringInterval(2)
 		_ = window.monitor.HistorySnapshot("web", inventory.ChartGuestCPU, time.Now())
 		_ = window.monitor.HistorySnapshot("web", inventory.ChartInstanceHostCPU, time.Now())
 		_ = window.monitor.AggregatedConsumption()

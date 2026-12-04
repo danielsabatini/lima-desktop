@@ -34,6 +34,12 @@ type HostSample struct {
 	MemoryKnown  bool
 	Storage      FilesystemUsage
 	StorageKnown bool
+	// IOSupported reports that this platform reads disk and network counters.
+	IOSupported   bool
+	Disks         map[string]HostDiskCounters
+	DisksKnown    bool
+	Networks      map[string]HostNetCounters
+	NetworksKnown bool
 }
 
 // parseHostStat parses the aggregate "cpu " line of /proc/stat, summing only
