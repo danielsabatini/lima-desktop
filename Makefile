@@ -48,7 +48,7 @@ lint:
 # there, so they run without it, except those that start real goroutines.
 # Every other package keeps it. Decision: specs/018-network-management/research.md (R14).
 UI_PKG := ./internal/ui
-UI_RACE_TESTS := ^TestNewWindowRunsInTheBackground$$
+UI_RACE_TESTS := ^(TestNewWindowRunsInTheBackground|TestMonitoringCollectorsLifecycleRace)$$
 
 test:
 	$(GO) test -race -covermode=atomic -coverprofile=coverage-race.out $$($(GO) list ./... | grep -vx 'lima-desktop/internal/ui')

@@ -22,7 +22,14 @@ snapshots de instâncias e o gerenciamento de discos e de redes do Lima estão i
   do Lima (`eth0`) primeiro, com a rede, a sub-rede, o IP (lido do convidado enquanto ligada), o
   gateway, o acesso SSH, o *hostname* e, a partir do Lima 2.1.0, as portas encaminhadas ao vivo pelo
   Lima (**Forwarded ports**, com aviso em **Instance information** quando alguma porta está exposta
-  fora de `127.0.0.1`). Os títulos informam quantos discos (com o raiz) e interfaces de rede (com a `eth0`) há.
+  fora de `127.0.0.1`); **Monitoring** (desabilitado por padrão) mostra o consumo atual do convidado
+  Linux selecionado (CPU %, load average, memória, swap, sistema de arquivos raiz, kernel e uptime)
+  e o espaço real ocupado pelo diretório da instância no computador. Os títulos informam quantos
+  discos (com o raiz) e interfaces de rede (com a `eth0`) há.
+- Acompanhar os recursos do computador e a soma dos recursos configurados nas instâncias em execução
+  pelo botão **Resources** da barra superior (disponível mesmo sem instâncias ligadas), além das
+  preferências independentes de **Monitoring** em **Settings** (desabilitadas por padrão, sem
+  agentes nas VMs e sem privilégios elevados).
 - Criar instâncias pelo botão **New instance**, a partir dos modelos do Lima que o computador pode
   executar, com nome, CPUs, memória e disco. Por padrão a instância não acessa pastas do
   computador; a pasta pessoal pode ser compartilhada somente para leitura. O local da instância e o

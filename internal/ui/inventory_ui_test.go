@@ -110,6 +110,21 @@ type fakeServices struct {
 	// steps are reported by each command, and duringSteps runs after them.
 	steps       []lima.Step
 	duringSteps func()
+
+	// monitoring fields simulate host/guest metric collection.
+	hostSample          inventory.HostSample
+	hostMetricsErr      error
+	hostMetricsCalls    int
+	guestMetrics        map[string]lima.GuestMetricsSample
+	guestMetricsErr     error
+	guestMetricsQueries []string
+	allocatedSizes      map[string]uint64
+	monitorPolls        []fakeMonitorPoll
+}
+
+type fakeMonitorPoll struct {
+	ctx   context.Context
+	cycle func(context.Context)
 }
 
 func (f *fakeServices) report(progress lima.ProgressFunc) {
@@ -184,10 +199,34 @@ func (f *fakeServices) services() Services {
 			size, ok := f.sizes[dir]
 			return size, ok
 		},
+		AllocatedDirSize: func(dir string) (uint64, bool) {
+			if f.allocatedSizes != nil {
+				size, ok := f.allocatedSizes[dir]
+				return size, ok
+			}
+			size, ok := f.sizes[dir]
+			return size, ok
+		},
 		OpenShell:   f.openShell,
 		OpenConsole: f.openConsole,
 		HostResources: func(environment.Environment) inventory.HostResources {
 			return f.host
+		},
+		ReadHostMetrics: func(context.Context, environment.Environment) (inventory.HostSample, error) {
+			f.hostMetricsCalls++
+			if f.hostMetricsErr != nil {
+				return inventory.HostSample{}, f.hostMetricsErr
+			}
+			return f.hostSample, nil
+		},
+		NewGuestMetrics: func(environment.Environment) GuestMetricsFunc {
+			return func(_ context.Context, name string) (lima.GuestMetricsSample, error) {
+				f.guestMetricsQueries = append(f.guestMetricsQueries, name)
+				if f.guestMetricsErr != nil {
+					return lima.GuestMetricsSample{}, f.guestMetricsErr
+				}
+				return f.guestMetrics[name], nil
+			}
 		},
 		Home:    f.home,
 		LogFile: f.logFile,
@@ -396,6 +435,12 @@ func (f *fakeServices) dispatcher() dispatcher {
 		poll: func(_ context.Context, cycle func(context.Context)) {
 			f.polls++
 			f.poll = cycle
+		},
+		monitorPoll: func(ctx context.Context, _ time.Duration, cycle func(context.Context)) {
+			f.monitorPolls = append(f.monitorPolls, fakeMonitorPoll{ctx: ctx, cycle: cycle})
+			hold(&f.held)(func() {
+				cycle(ctx)
+			})
 		},
 		schedule: func(delay time.Duration, tick func()) func() bool {
 			f.pendingTick, f.delay = tick, delay
