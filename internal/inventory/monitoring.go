@@ -149,6 +149,7 @@ type AllocationSummary struct {
 	HostMemoryKnown      bool
 	CPUsOvercommitted    bool
 	MemoryOvercommitted  bool
+	EffectiveConsumption AggregatedInstanceConsumption
 }
 
 // InstanceMonitorSnapshot holds the latest evaluated metrics for the selected instance.
@@ -167,6 +168,7 @@ type InstanceMonitorSnapshot struct {
 	RootStorage     StorageUsage
 	StorageIO       StorageActivity
 	NetworkIO       NetworkActivity
+	HostConsumption InstanceHostConsumption
 	HostDiskBytes   uint64
 	HostDiskKnown   bool
 	Kernel          string
@@ -306,6 +308,7 @@ type MonitorState struct {
 	selectedState        lima.State
 	selectedOS           string
 	selectedDir          string
+	selectedVMType       string
 	selectedStarting     bool
 	guestPrevCPU         CPUTicks
 	guestPrevPerCPU      []CPUTicks
@@ -315,6 +318,9 @@ type MonitorState struct {
 	guestPrevUptimeKnown bool
 	guestPrevAt          time.Time
 	guestHasPrev         bool
+	selectedProcBase     hostProcBaseline
+	aggProcBases         map[string]hostProcBaseline
+	aggConsumption       AggregatedInstanceConsumption
 	instance             InstanceMonitorSnapshot
 }
 
@@ -322,11 +328,12 @@ type MonitorState struct {
 // disabled by default.
 func NewMonitorState() *MonitorState {
 	return &MonitorState{
-		interval:  DefaultCollectionInterval,
-		retention: DefaultHistoryRetention,
-		history:   NewHistoryStore(),
-		host:      HostSnapshot{Status: MonitorDisabled},
-		instance:  InstanceMonitorSnapshot{Status: MonitorDisabled},
+		interval:     DefaultCollectionInterval,
+		retention:    DefaultHistoryRetention,
+		history:      NewHistoryStore(),
+		aggProcBases: map[string]hostProcBaseline{},
+		host:         HostSnapshot{Status: MonitorDisabled},
+		instance:     InstanceMonitorSnapshot{Status: MonitorDisabled},
 	}
 }
 
@@ -372,6 +379,8 @@ func (s *MonitorState) SetHostEnabled(enabled bool) {
 	s.hostHasPrev = false
 	if !enabled {
 		s.history.AppendGapHost(s.retention)
+		s.aggProcBases = map[string]hostProcBaseline{}
+		s.aggConsumption = AggregatedInstanceConsumption{}
 		s.host = HostSnapshot{Enabled: false, Status: MonitorDisabled}
 		return
 	}
@@ -404,7 +413,7 @@ func (s *MonitorState) SelectInstance(instance *lima.Instance, starting bool) {
 			return
 		}
 		s.selectedKnown = false
-		s.selectedName, s.selectedState, s.selectedOS, s.selectedDir, s.selectedStarting = "", "", "", "", false
+		s.selectedName, s.selectedState, s.selectedOS, s.selectedDir, s.selectedVMType, s.selectedStarting = "", "", "", "", "", false
 		s.instanceGen++
 		s.clearGuestBaseline()
 		s.resetInstanceSnapshot()
@@ -419,6 +428,7 @@ func (s *MonitorState) SelectInstance(instance *lima.Instance, starting bool) {
 	s.selectedState = instance.State
 	s.selectedOS = instance.OS
 	s.selectedDir = instance.Dir
+	s.selectedVMType = instance.VMType
 	s.selectedStarting = starting
 	s.instanceGen++
 	s.clearGuestBaseline()
@@ -449,7 +459,7 @@ func (s *MonitorState) ObserveInstances(instances []lima.Instance, instancesKnow
 	}
 	// Instance no longer exists (deleted or renamed).
 	s.selectedKnown = false
-	s.selectedName, s.selectedState, s.selectedOS, s.selectedDir, s.selectedStarting = "", "", "", "", false
+	s.selectedName, s.selectedState, s.selectedOS, s.selectedDir, s.selectedVMType, s.selectedStarting = "", "", "", "", "", false
 	s.instanceGen++
 	s.clearGuestBaseline()
 	s.resetInstanceSnapshot()
@@ -472,7 +482,7 @@ func (s *MonitorState) NotifyInstanceRestart(name string) {
 
 func (s *MonitorState) applySelectedChange(instance lima.Instance, starting bool) {
 	if instance.State == s.selectedState && instance.OS == s.selectedOS &&
-		instance.Dir == s.selectedDir && starting == s.selectedStarting {
+		instance.Dir == s.selectedDir && instance.VMType == s.selectedVMType && starting == s.selectedStarting {
 		return
 	}
 	prevDir := s.selectedDir
@@ -481,6 +491,7 @@ func (s *MonitorState) applySelectedChange(instance lima.Instance, starting bool
 	s.selectedState = instance.State
 	s.selectedOS = instance.OS
 	s.selectedDir = instance.Dir
+	s.selectedVMType = instance.VMType
 	s.selectedStarting = starting
 	s.instanceGen++
 	if wasRunning && instance.State != lima.StateRunning {
@@ -503,6 +514,7 @@ func (s *MonitorState) clearGuestBaseline() {
 	s.guestPrevUptimeKnown = false
 	s.guestPrevAt = time.Time{}
 	s.guestHasPrev = false
+	s.selectedProcBase = hostProcBaseline{}
 }
 
 func (s *MonitorState) resetInstanceSnapshot() {
@@ -535,6 +547,17 @@ func (s *MonitorState) HostTarget() (gen uint64, ok bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return s.hostGen, s.hostEnabled
+}
+
+// InstanceHostTarget describes whether host process consumption should be
+// collected for the selected instance (independent of guest OS).
+func (s *MonitorState) InstanceHostTarget() (name, dir, vmType string, gen uint64, want bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if !s.instanceEnabled || !s.selectedKnown || s.selectedStarting || s.selectedState != lima.StateRunning {
+		return "", "", "", s.instanceGen, false
+	}
+	return s.selectedName, s.selectedDir, s.selectedVMType, s.instanceGen, s.selectedDir != ""
 }
 
 // InstanceTarget describes what should be collected for the selected instance.
@@ -833,15 +856,114 @@ func (s *MonitorState) HistorySnapshot(instanceName string, metric ChartMetric, 
 		if metric == ChartGuestCPU {
 			view.PerCPU = slices.Clone(s.instance.PerCPU)
 		}
-		if s.instance.Status != MonitorCurrent && s.instance.Status != MonitorCollecting &&
-			s.instance.Status != MonitorStale && hasValidPoints(pts) {
-			view.HistoricalOnly = true
+		if metric == ChartInstanceHostCPU || metric == ChartInstanceHostMemory {
+			view.Accuracy = s.instance.HostConsumption.Accuracy
+			view.Limitation = s.instance.HostConsumption.Limitation
 		}
+		view.HistoricalOnly = isHistoricalView(s.instanceEnabled, s.selectedState, s.selectedStarting, s.instance.Status, metric, pts)
 	} else if hasValidPoints(pts) {
 		view.Status = MonitorNotRunning
 		view.HistoricalOnly = true
 	}
 	return view
+}
+
+func isHistoricalView(
+	enabled bool,
+	state lima.State,
+	starting bool,
+	status CollectionStatus,
+	metric ChartMetric,
+	pts []HistoryPoint,
+) bool {
+	if !hasValidPoints(pts) {
+		return false
+	}
+	if metric == ChartInstanceHostCPU || metric == ChartInstanceHostMemory {
+		return !enabled || starting || state != lima.StateRunning
+	}
+	return status != MonitorCurrent && status != MonitorCollecting && status != MonitorStale
+}
+
+// RecordInstanceHostProcesses records host process consumption for the selected
+// instance (including non-Linux running instances) and updates its history.
+func (s *MonitorState) RecordInstanceHostProcesses(
+	name string, gen uint64,
+	sample HostProcessSample,
+	hostCPUTicks uint64, hostCPUKnown bool, logicalCPUs int,
+	now time.Time,
+) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if !s.instanceEnabled || gen != s.instanceGen || !s.selectedKnown || name != s.selectedName ||
+		s.selectedStarting || s.selectedState != lima.StateRunning {
+		return
+	}
+	maxGap := MaxGapForInterval(s.interval)
+	consumption, next, cpuGap := ComputeInstanceHostConsumption(
+		s.selectedProcBase, sample, hostCPUTicks, hostCPUKnown, logicalCPUs, now, maxGap,
+	)
+	s.selectedProcBase = next
+	s.instance.HostConsumption = consumption
+	if cpuGap || !consumption.CPUPercent.Known {
+		s.history.RecordInstanceGap(name, ChartInstanceHostCPU, now, s.retention)
+	} else {
+		s.history.RecordInstancePoint(name, ChartInstanceHostCPU,
+			HistoryPoint{At: now, Value: consumption.CPUPercent.Value, Valid: true}, s.retention)
+	}
+	if consumption.MemoryKnown {
+		s.history.RecordInstancePoint(name, ChartInstanceHostMemory,
+			HistoryPoint{At: now, Value: float64(consumption.MemoryBytes), Valid: true}, s.retention)
+	} else {
+		s.history.RecordInstanceGap(name, ChartInstanceHostMemory, now, s.retention)
+	}
+	s.instance.HasHistory = s.history.HasInstanceHistory(name, now, s.retention)
+	if s.instance.LastUpdated.IsZero() && (consumption.MemoryKnown || consumption.CPUPercent.Known) {
+		s.instance.LastUpdated = now
+	}
+}
+
+// RecordHostProcesses evaluates aggregated host consumption across running instances.
+func (s *MonitorState) RecordHostProcesses(
+	gen uint64,
+	runningNames []string,
+	samples map[string]HostProcessSample,
+	hostCPUTicks uint64, hostCPUKnown bool, logicalCPUs int,
+	now time.Time,
+) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if !s.hostEnabled || gen != s.hostGen {
+		return
+	}
+	maxGap := MaxGapForInterval(s.interval)
+	active := make(map[string]bool, len(runningNames))
+	evaluated := make(map[string]InstanceHostConsumption, len(runningNames))
+	cloned := cloneHostProcessSamples(samples)
+	for _, name := range runningNames {
+		active[name] = true
+		sample := cloned[name]
+		prev := s.aggProcBases[name]
+		cons, next, _ := ComputeInstanceHostConsumption(prev, sample, hostCPUTicks, hostCPUKnown, logicalCPUs, now, maxGap)
+		s.aggProcBases[name] = next
+		evaluated[name] = cons
+	}
+	for name := range s.aggProcBases {
+		if !active[name] {
+			delete(s.aggProcBases, name)
+		}
+	}
+	s.aggConsumption = BuildAggregatedInstanceConsumption(runningNames, evaluated)
+}
+
+// AggregatedConsumption returns the latest aggregated host consumption of running instances.
+func (s *MonitorState) AggregatedConsumption() AggregatedInstanceConsumption {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if !s.hostEnabled {
+		return AggregatedInstanceConsumption{Accuracy: AccuracyUnavailable}
+	}
+	return s.aggConsumption
 }
 
 func hasValidPoints(pts []HistoryPoint) bool {
