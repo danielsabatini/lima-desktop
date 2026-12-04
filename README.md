@@ -24,6 +24,10 @@ snapshots de instâncias e o gerenciamento de discos e de redes do Lima estão i
   Lima (**Forwarded ports**, com aviso em **Instance information** quando alguma porta está exposta
   fora de `127.0.0.1`). Os títulos informam quantos discos (com o raiz) e interfaces de rede (com a
   `eth0`) há.
+- Ver acima da lista quantas instâncias há, em execução e paradas, e, com o monitoramento do
+  computador habilitado, o uso de CPU, memória e disco de cada instância em execução abaixo do seu
+  nome, medido pelo computador (sem acessar as VMs), com barras amarelas a partir de 80% e vermelhas
+  a partir de 90%.
 - Acompanhar o consumo atual de uma instância Linux pelo ícone de monitoramento da barra de ações
   (desabilitado por padrão): a tela **Instance monitoring** mostra nome, sistema, driver, vCPUs e
   estado, barras de uso de CPU, memória e sistema de arquivos raiz (com o espaço disponível), as

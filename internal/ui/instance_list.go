@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"fmt"
 	"image/color"
 	"slices"
 	"strings"
@@ -12,6 +13,7 @@ import (
 	"fyne.io/fyne/v2/theme"
 	"fyne.io/fyne/v2/widget"
 
+	"lima-desktop/internal/inventory"
 	"lima-desktop/internal/lima"
 )
 
@@ -65,6 +67,12 @@ type instanceList struct {
 	onAction actionHandler
 	// onSelect receives the selected instance, or nil if there is none.
 	onSelect func(*lima.Instance)
+	// usageVisible makes the rows tall enough for the usage summary, shown
+	// while host monitoring is enabled.
+	usageVisible bool
+	// summary counts the instances above the list.
+	summary                *fyne.Container
+	total, running, others *widget.Label
 }
 
 func newInstanceList(
@@ -73,12 +81,18 @@ func newInstanceList(
 	onAction actionHandler,
 ) *instanceList {
 	list := &instanceList{widget: &selectableList{}, onSelect: onSelect, describe: describe, onAction: onAction}
+	list.total = detailCaptionLabel("")
+	list.running = detailCaptionLabel("")
+	list.running.Importance = widget.SuccessImportance
+	list.others = detailCaptionLabel("")
+	list.summary = container.NewHBox(list.total, list.running, list.others)
 	list.widget.onFocus = func(focused bool) {
 		list.focused = focused
 		list.widget.Refresh()
 	}
 	list.widget.Length = func() int { return len(list.instances) }
-	list.widget.CreateItem = func() fyne.CanvasObject { return newInstanceRow() }
+	// The list measures the height of its rows on a new row at every refresh.
+	list.widget.CreateItem = func() fyne.CanvasObject { return newInstanceRow(list.usageVisible) }
 	list.widget.UpdateItem = func(id widget.ListItemID, item fyne.CanvasObject) {
 		if row, ok := item.(*instanceRow); ok && id < len(list.instances) {
 			instance := list.instances[id]
@@ -115,8 +129,32 @@ func (l *instanceList) marks(id int) bool {
 	return l.instances[id].Name == l.selected
 }
 
+// setUsageVisible shows or hides the usage summary of the rows.
+func (l *instanceList) setUsageVisible(visible bool) {
+	if l.usageVisible == visible {
+		l.widget.Refresh()
+		return
+	}
+	l.usageVisible = visible
+	l.widget.Refresh()
+}
+
+// showCounts writes how many instances there are, run and do not run.
+func (l *instanceList) showCounts(instances []lima.Instance) {
+	running := 0
+	for _, instance := range instances {
+		if instance.State == lima.StateRunning {
+			running++
+		}
+	}
+	setText(l.total, fmt.Sprintf("%d instances ·", len(instances)))
+	setText(l.running, fmt.Sprintf("%d running", running))
+	setText(l.others, fmt.Sprintf("· %d stopped", len(instances)-running))
+}
+
 // show replaces the instances, keeping the selected one selected and visible.
 func (l *instanceList) show(instances []lima.Instance) {
+	l.showCounts(instances)
 	name := l.selected
 	index := slices.IndexFunc(instances, func(i lima.Instance) bool { return i.Name == name })
 	l.instances = instances
@@ -147,6 +185,9 @@ type rowState struct {
 	allowed  map[lima.Action]bool
 	// system is the guest operating system to show.
 	system string
+	// usageShown tells whether usage holds the summary of host monitoring.
+	usageShown bool
+	usage      inventory.InstanceUsage
 }
 
 // instanceRow is one line of the list.
@@ -157,6 +198,9 @@ type instanceRow struct {
 	machine   *widget.Label
 	resources *widget.Label
 	alert     *widget.Icon
+	// usage shows CPU, memory and storage while host monitoring is enabled.
+	usage                *fyne.Container
+	cpu, memory, storage *miniUsage
 	// focusBar marks the row while the list has the keyboard focus.
 	focusBar *canvas.Rectangle
 	// actions are the quick buttons, in the order of lifecycleActions.
@@ -168,14 +212,19 @@ type instanceRow struct {
 
 const rowButtonSize = 28
 
-func newInstanceRow() *instanceRow {
+func newInstanceRow(usageVisible bool) *instanceRow {
 	row := &instanceRow{
 		icon:      widget.NewIcon(nil),
 		name:      widget.NewLabelWithStyle("", fyne.TextAlignLeading, fyne.TextStyle{Bold: true}),
 		machine:   widget.NewLabel(""),
 		resources: widget.NewLabel(""),
 		alert:     widget.NewIcon(theme.NewWarningThemedResource(theme.WarningIcon())),
+		cpu:       newMiniUsage("CPU"),
+		memory:    newMiniUsage("Memory"),
+		storage:   newMiniUsage("Storage"),
 	}
+	row.usage = container.NewGridWithColumns(3, row.cpu.content, row.memory.content, row.storage.content)
+	setVisible(row.usage, usageVisible)
 	// Smaller details make the name stand out.
 	row.machine.SizeName = theme.SizeNameCaptionText
 	row.resources.SizeName = theme.SizeNameCaptionText
@@ -215,6 +264,7 @@ func (r *instanceRow) CreateRenderer() fyne.WidgetRenderer {
 	// Each label has its own padding, so the lines overlap it to stay close.
 	text := container.New(layout.NewCustomPaddedVBoxLayout(-theme.InnerPadding()),
 		r.title, r.machine, r.resources)
+	text = container.NewVBox(text, r.usage)
 	content := container.NewBorder(nil, nil, container.NewCenter(r.icon), nil, text)
 	// The padding keeps the buttons away from the divider.
 	return widget.NewSimpleRenderer(container.NewBorder(nil, nil, r.focusBar, nil, container.NewPadded(content)))
@@ -253,6 +303,7 @@ func (r *instanceRow) show(
 		setEnabled(button, state.allowed[action])
 	}
 	r.restartSurface.Refresh()
+	r.showUsage(state)
 	// The alert marks problems reported by Lima and names that cannot be managed.
 	if len(instance.Errors) > 0 || lima.ValidateName(instance.Name) != nil {
 		r.alert.Show()
@@ -264,6 +315,17 @@ func (r *instanceRow) show(
 	r.buttons.Refresh()
 	r.end.Refresh()
 	r.title.Refresh()
+}
+
+// showUsage writes the usage summary, hidden while host monitoring is off.
+func (r *instanceRow) showUsage(state rowState) {
+	setVisible(r.usage, state.usageShown)
+	if !state.usageShown {
+		return
+	}
+	r.cpu.show(state.usage.CPU)
+	r.memory.show(state.usage.Memory)
+	r.storage.show(state.usage.Storage)
 }
 
 // fixedRow places visible controls side by side with a fixed compact size.

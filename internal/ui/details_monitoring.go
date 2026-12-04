@@ -186,13 +186,13 @@ func (v *monitoringView) show(snap inventory.InstanceMonitorSnapshot) {
 	}
 
 	v.cpuRow.show(formatGuestCPU(snap), formatGuestCPUDetail(snap),
-		usageFraction(snap.CPUPercent.Value), snap.CPUPercent.Known, false)
+		usageFraction(snap.CPUPercent.Value), snap.CPUPercent.Known)
 	v.memoryRow.show(formatUsedOfTotal(snap.Memory.Used, snap.Memory.Total, snap.Memory.Known),
 		formatAvailable(snap.Memory.Available, snap.Memory.Known),
-		usageFraction(snap.Memory.Percent), snap.Memory.Known, false)
+		usageFraction(snap.Memory.Percent), snap.Memory.Known)
 	v.rootFSRow.show(formatUsedOfTotal(snap.RootStorage.Used, snap.RootStorage.Total, snap.RootStorage.Known),
 		formatAvailable(snap.RootStorage.Available, snap.RootStorage.Known),
-		usageFraction(snap.RootStorage.Percent), snap.RootStorage.Known, false)
+		usageFraction(snap.RootStorage.Percent), snap.RootStorage.Known)
 
 	read, write := formatStorageRates(snap.StorageIO)
 	setText(v.diskRead, read)

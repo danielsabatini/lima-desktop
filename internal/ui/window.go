@@ -204,7 +204,7 @@ func newWindow(app fyne.App, services Services, dispatch dispatcher) *Window {
 	add := widget.NewButtonWithIcon(newInstanceLabel, theme.ContentAddIcon(), nil)
 	add.Importance = widget.HighImportance
 	add.OnTapped = func() { w.showCreation(add) }
-	w.listArea = container.NewBorder(container.NewVBox(add, w.banner.content), nil, nil, nil, w.listStack)
+	w.listArea = container.NewBorder(container.NewVBox(add, w.banner.content, w.listing.summary), nil, nil, nil, w.listStack)
 	split := container.NewHSplit(w.listArea, w.details.content)
 	split.SetOffset(listShare)
 	w.ready = split
@@ -235,6 +235,7 @@ func newWindow(app fyne.App, services Services, dispatch dispatcher) *Window {
 func (w *Window) Start() {
 	w.started = true
 	if w.monitor.HostSnapshot().Enabled {
+		w.listing.usageVisible = true
 		w.startHostMonitor()
 	}
 	w.discover()
@@ -614,6 +615,7 @@ func (w *Window) render() {
 	}
 	w.listing.show(snapshot.Instances)
 	setVisible(w.listing.widget, snapshot.Loaded && len(snapshot.Instances) > 0)
+	setVisible(w.listing.summary, snapshot.Loaded && len(snapshot.Instances) > 0)
 	setVisible(w.empty, snapshot.Loaded && len(snapshot.Instances) == 0 && !snapshot.Outdated)
 	// Without any successful listing there is nothing to show but the failure.
 	setVisible(w.failure.content, !snapshot.Loaded)
@@ -748,6 +750,7 @@ func (w *Window) rowState(instance lima.Instance) rowState {
 	if operation, ok := w.tracker.Operation(instance.Name); ok && operation.Active() {
 		state.progress = progressText(operation, w.dispatch.now())
 	}
+	state.usage, state.usageShown = w.monitor.InstanceUsage(instance)
 	return state
 }
 
