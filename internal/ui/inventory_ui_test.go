@@ -156,7 +156,7 @@ func (f *fakeServices) readHostProcesses(
 		if sample, ok := f.hostProcesses[target.Name]; ok {
 			snap.Instances[target.Name] = sample
 		} else {
-			snap.Instances[target.Name] = inventory.HostProcessSample{Supported: true}
+			snap.Instances[target.Name] = inventory.HostProcessSample{}
 		}
 	}
 	return snap, nil

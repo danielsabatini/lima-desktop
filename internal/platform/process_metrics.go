@@ -21,26 +21,13 @@ type ProcessTick struct {
 	CPUTicks  uint64
 }
 
-// ProcessMemoryKind identifies the memory accounting method used for an instance tree.
-type ProcessMemoryKind string
-
-// ProcessMemoryKind values distinguishing PSS (no shared-page double counting)
-// from RSS fallback and unavailable reads.
-const (
-	MemoryMethodNone ProcessMemoryKind = "none"
-	MemoryMethodPSS  ProcessMemoryKind = "pss"
-	MemoryMethodRSS  ProcessMemoryKind = "rss"
-)
-
-// InstanceProcessSample holds validated host process counters for one instance.
+// InstanceProcessSample holds validated host process counters for one
+// instance. Without validated processes, Processes is empty; MemoryKnown tells
+// whether the memory of at least one process could be read.
 type InstanceProcessSample struct {
-	Supported    bool
-	FoundAny     bool
-	Complete     bool
-	Processes    []ProcessTick
-	MemoryBytes  uint64
-	MemoryMethod ProcessMemoryKind
-	Limitation   string
+	Processes   []ProcessTick
+	MemoryBytes uint64
+	MemoryKnown bool
 }
 
 // HostProcessSnapshot holds host total CPU ticks and per-instance process samples

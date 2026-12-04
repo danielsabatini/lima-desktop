@@ -60,9 +60,8 @@ func TestMonitorStateInstanceUsage(t *testing.T) {
 	t0 := time.Date(2026, 12, 4, 14, 0, 0, 0, time.UTC)
 	sample := func(ticks uint64) map[string]HostProcessSample {
 		return map[string]HostProcessSample{"web": {
-			Supported: true, FoundAny: true, Complete: true,
 			Processes:   []HostProcessTick{{PID: 100, StartTime: 1, CPUTicks: ticks}},
-			MemoryBytes: 1 << 30, MemoryMethod: HostMemPSS,
+			MemoryBytes: 1 << 30, MemoryKnown: true,
 		}}
 	}
 	state.RecordHostProcesses(gen, []string{"web"}, sample(0), 0, true, 8, t0)

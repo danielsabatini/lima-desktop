@@ -158,11 +158,7 @@ func newWindow(app fyne.App, services Services, dispatch dispatcher) *Window {
 	app.SetIcon(appIcon())
 	prefs := loadMonitoringPreferences(app.Preferences())
 	monitor := inventory.NewMonitorState()
-	_ = monitor.SetTiming(
-		time.Duration(prefs.IntervalSeconds)*time.Second,
-		time.Duration(prefs.RetentionMinutes)*time.Minute,
-		dispatch.now(),
-	)
+	_ = monitor.SetInterval(time.Duration(prefs.IntervalSeconds) * time.Second)
 	monitor.SetHostEnabled(prefs.HostEnabled)
 	monitor.SetInstanceEnabled(prefs.InstanceEnabled)
 
@@ -633,12 +629,9 @@ func (w *Window) render() {
 	if selected != "" && w.listing.selected == "" && snapshot.Err == nil {
 		w.selectionLost(selected)
 	}
-	prevName, _, prevGen, prevGuest, prevDisk := w.monitor.InstanceTarget()
-	_, _, _, _, prevProcs := w.monitor.InstanceHostTarget()
+	prevName, prevGen, prevGuest := w.monitor.InstanceTarget()
 	w.monitor.ObserveInstances(snapshot.Instances, snapshot.Err == nil && snapshot.Loaded, w.isInstanceStarting)
-	newName, _, newGen, newGuest, newDisk := w.monitor.InstanceTarget()
-	_, _, _, _, newProcs := w.monitor.InstanceHostTarget()
-	if newName != prevName || newGen != prevGen || newGuest != prevGuest || newDisk != prevDisk || newProcs != prevProcs {
+	if newName, newGen, newGuest := w.monitor.InstanceTarget(); newName != prevName || newGen != prevGen || newGuest != prevGuest {
 		w.showMonitoring(w.monitor.InstanceSnapshot())
 		w.restartInstanceMonitor()
 	}
@@ -685,13 +678,10 @@ func observedState(instances []lima.Instance) func(name string) (lima.State, boo
 
 // showSelection fills the details panel; instance is nil without a selection.
 func (w *Window) showSelection(instance *lima.Instance) {
-	prevName, _, prevGen, prevGuest, prevDisk := w.monitor.InstanceTarget()
-	_, _, _, _, prevProcs := w.monitor.InstanceHostTarget()
+	prevName, prevGen, prevGuest := w.monitor.InstanceTarget()
 	starting := instance != nil && w.isInstanceStarting(instance.Name)
 	w.monitor.SelectInstance(instance, starting)
-	newName, _, newGen, newGuest, newDisk := w.monitor.InstanceTarget()
-	_, _, _, _, newProcs := w.monitor.InstanceHostTarget()
-	if newName != prevName || newGen != prevGen || newGuest != prevGuest || newDisk != prevDisk || newProcs != prevProcs {
+	if newName, newGen, newGuest := w.monitor.InstanceTarget(); newName != prevName || newGen != prevGen || newGuest != prevGuest {
 		w.restartInstanceMonitor()
 	}
 	if instance == nil {

@@ -65,29 +65,15 @@ func sampleTargetProcesses(
 	pageSize uint64,
 ) InstanceProcessSample {
 	if !isSafeOwnerDir(target.Dir) {
-		return InstanceProcessSample{
-			Supported:  true,
-			Limitation: "Instance directory is unavailable or not owned by the current user.",
-		}
+		return InstanceProcessSample{}
 	}
+	// PID files written before the current boot may name unrelated processes.
 	if hasBootID && bootSessionMismatch(target.Dir, bootID) {
-		return InstanceProcessSample{
-			Supported:  true,
-			Limitation: "PID files belong to an earlier host boot.",
-		}
+		return InstanceProcessSample{}
 	}
 	pids, anyFile := readValidatedPIDFiles(target.Dir, target.VMType)
 	if !anyFile {
-		if target.VMType != "" && target.VMType != "qemu" {
-			return InstanceProcessSample{
-				Supported:  false,
-				Limitation: "Host process attribution is not available for driver " + target.VMType + ".",
-			}
-		}
-		return InstanceProcessSample{
-			Supported:  true,
-			Limitation: "No validated Lima PID files found for this instance.",
-		}
+		return InstanceProcessSample{}
 	}
 	return measureProcessTree(pids, table, pageSize)
 }
@@ -95,70 +81,28 @@ func sampleTargetProcesses(
 func measureProcessTree(roots []int, table map[int]procStatEntry, pageSize uint64) InstanceProcessSample {
 	procs := expandProcessTree(roots, table)
 	if len(procs) == 0 {
-		return InstanceProcessSample{
-			Supported:  true,
-			Limitation: "Recorded Lima PIDs are no longer active.",
-		}
+		return InstanceProcessSample{}
 	}
-	complete := allRootsAlive(roots, table)
-	memTotal, method, memComplete, memNote := readTreeMemory(procs, pageSize)
-	complete = complete && memComplete
-	if method == MemoryMethodNone {
-		return InstanceProcessSample{
-			Supported:  true,
-			FoundAny:   true,
-			Complete:   false,
-			Processes:  procs,
-			Limitation: memNote,
-		}
-	}
-	limitation := memNote
-	if !complete && limitation == "" {
-		limitation = "Only part of the instance process tree could be read."
-	}
-	return InstanceProcessSample{
-		Supported:    true,
-		FoundAny:     true,
-		Complete:     complete,
-		Processes:    procs,
-		MemoryBytes:  memTotal,
-		MemoryMethod: method,
-		Limitation:   limitation,
-	}
+	memory, known := readTreeMemory(procs, pageSize)
+	return InstanceProcessSample{Processes: procs, MemoryBytes: memory, MemoryKnown: known}
 }
 
-func allRootsAlive(roots []int, table map[int]procStatEntry) bool {
-	for _, root := range roots {
-		if _, alive := table[root]; !alive {
-			return false
-		}
-	}
-	return true
-}
-
-func readTreeMemory(procs []ProcessTick, pageSize uint64) (total uint64, method ProcessMemoryKind, complete bool, note string) {
-	complete = true
-	method = MemoryMethodPSS
-	readCount := 0
+// readTreeMemory sums the proportional memory (PSS) of the processes, which
+// counts shared pages once, or their resident memory (RSS) where PSS cannot be
+// read.
+func readTreeMemory(procs []ProcessTick, pageSize uint64) (total uint64, known bool) {
 	for _, proc := range procs {
 		if pss, ok := readProcessPSS(proc.PID); ok {
 			total += pss
-			readCount++
+			known = true
 			continue
 		}
 		if rss, ok := readProcessRSS(proc.PID, pageSize); ok {
 			total += rss
-			readCount++
-			method = MemoryMethodRSS
-			note = "PSS unavailable; using RSS fallback which may count shared pages."
-			continue
+			known = true
 		}
-		complete = false
 	}
-	if readCount == 0 {
-		return 0, MemoryMethodNone, false, "Process memory files could not be read."
-	}
-	return total, method, complete, note
+	return total, known
 }
 
 func isSafeOwnerDir(dir string) bool {

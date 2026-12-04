@@ -2,8 +2,6 @@
 cpu  123456 200 34567 890123 1234 0 567 0 0 0
 cpu0 61728 100 17283 445061 617 0 283 0 0 0
 cpu1 61728 100 17284 445062 617 0 284 0 0 0
-===LOAD===
-0.42 0.35 0.28 1/180 1423
 ===MEM===
 MemTotal:        4026532 kB
 MemFree:         1200000 kB
@@ -14,8 +12,6 @@ SwapTotal:       1048572 kB
 SwapFree:         900000 kB
 ===UPTIME===
 7265.43 14120.11
-===KERNEL===
-6.12.12-amd64
 ===ROOTFS===
 Filesystem     1024-blocks      Used Available Capacity Mounted on
 /dev/vda1        10190136   3145728   6520120      33% /

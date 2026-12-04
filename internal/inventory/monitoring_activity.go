@@ -6,16 +6,11 @@ import (
 	"time"
 )
 
-// Monitoring timing and history capacity bounds.
+// Monitoring collection interval bounds.
 const (
-	DefaultCollectionInterval   = 5 * time.Second
-	MinCollectionInterval       = 2 * time.Second
-	MaxCollectionInterval       = 60 * time.Second
-	DefaultHistoryRetention     = 15 * time.Minute
-	MinHistoryRetention         = 5 * time.Minute
-	MaxHistoryRetention         = 60 * time.Minute
-	MaxHistoryPoints            = 1800
-	MaxTrackedInstanceHistories = 16
+	DefaultCollectionInterval = 5 * time.Second
+	MinCollectionInterval     = 2 * time.Second
+	MaxCollectionInterval     = 60 * time.Second
 )
 
 // StorageActivity holds guest block read/write throughput in bytes per second.
@@ -25,21 +20,11 @@ type StorageActivity struct {
 	Known            bool
 }
 
-// NetworkActivity holds guest RX/TX throughput in bits per second and cumulative
-// byte counters since interface/guest initialization.
+// NetworkActivity holds RX/TX throughput in bits per second.
 type NetworkActivity struct {
 	RXBitsPerSec float64
 	TXBitsPerSec float64
 	RatesKnown   bool
-	TotalRXBytes uint64
-	TotalTXBytes uint64
-	TotalsKnown  bool
-}
-
-// PerVCPUUsage holds normalized utilization for one guest virtual CPU.
-type PerVCPUUsage struct {
-	Index   int
-	Percent MetricPercent
 }
 
 // DiskCounters holds cumulative read and write bytes for one block device.
@@ -59,15 +44,6 @@ func ValidateCollectionInterval(seconds int) error {
 	d := time.Duration(seconds) * time.Second
 	if d < MinCollectionInterval || d > MaxCollectionInterval {
 		return errors.New("collection interval must be between 2 and 60 seconds")
-	}
-	return nil
-}
-
-// ValidateHistoryRetention validates a history retention window in whole minutes.
-func ValidateHistoryRetention(minutes int) error {
-	d := time.Duration(minutes) * time.Minute
-	if d < MinHistoryRetention || d > MaxHistoryRetention {
-		return errors.New("history retention must be between 5 and 60 minutes")
 	}
 	return nil
 }
@@ -94,22 +70,6 @@ func CPUPercentWithGap(prevTotal, prevIdle, currTotal, currIdle uint64, gap, max
 	}
 	pct := float64(deltaTotal-deltaIdle) / float64(deltaTotal) * 100
 	return MetricPercent{Value: max(0, min(100, pct)), Known: true}
-}
-
-// ComputePerVCPU computes normalized utilization for each guest vCPU.
-func ComputePerVCPU(prev, curr []CPUTicks, gap, maxGap time.Duration, hasPrev, rebooted bool) []PerVCPUUsage {
-	if len(curr) == 0 {
-		return nil
-	}
-	out := make([]PerVCPUUsage, len(curr))
-	canDiff := hasPrev && !rebooted && len(prev) == len(curr)
-	for i, c := range curr {
-		out[i] = PerVCPUUsage{Index: i}
-		if canDiff {
-			out[i].Percent = CPUPercentWithGap(prev[i].Total, prev[i].Idle, c.Total, c.Idle, gap, maxGap)
-		}
-	}
-	return out
 }
 
 // ComputeStorageActivity calculates aggregate read and write byte rates across
@@ -140,44 +100,31 @@ func ComputeStorageActivity(
 	}
 }
 
-// ComputeNetworkActivity calculates aggregate RX/TX bit rates and cumulative
-// byte totals across eligible interfaces. Interface set changes or counter
-// resets discard only rates while preserving valid cumulative totals.
+// ComputeNetworkActivity calculates aggregate RX/TX bit rates across eligible
+// interfaces. Interface set changes or counter resets leave the rates unknown.
 func ComputeNetworkActivity(
 	prev, curr map[string]NetCounters,
 	gap, maxGap time.Duration,
 	hasPrev, rebooted bool,
 ) NetworkActivity {
-	if len(curr) == 0 {
+	if !hasPrev || rebooted || gap <= 0 || gap > maxGap || len(curr) == 0 || len(curr) != len(prev) {
 		return NetworkActivity{}
-	}
-	var totalRX, totalTX uint64
-	for _, cur := range curr {
-		totalRX += cur.RXBytes
-		totalTX += cur.TXBytes
-	}
-	activity := NetworkActivity{
-		TotalRXBytes: totalRX,
-		TotalTXBytes: totalTX,
-		TotalsKnown:  true,
-	}
-	if !hasPrev || rebooted || gap <= 0 || gap > maxGap || len(curr) != len(prev) {
-		return activity
 	}
 	var deltaRX, deltaTX uint64
 	for name, cur := range curr {
 		old, ok := prev[name]
 		if !ok || cur.RXBytes < old.RXBytes || cur.TXBytes < old.TXBytes {
-			return activity
+			return NetworkActivity{}
 		}
 		deltaRX += cur.RXBytes - old.RXBytes
 		deltaTX += cur.TXBytes - old.TXBytes
 	}
 	secs := gap.Seconds()
-	activity.RXBitsPerSec = float64(deltaRX) * 8 / secs
-	activity.TXBitsPerSec = float64(deltaTX) * 8 / secs
-	activity.RatesKnown = true
-	return activity
+	return NetworkActivity{
+		RXBitsPerSec: float64(deltaRX) * 8 / secs,
+		TXBitsPerSec: float64(deltaTX) * 8 / secs,
+		RatesKnown:   true,
+	}
 }
 
 func cloneDiskCounters(src map[string]DiskCounters) map[string]DiskCounters {

@@ -12,10 +12,7 @@ func ReadHostProcessesSample(_ string, targets []ProcessTarget) HostProcessSnaps
 		Instances:   make(map[string]InstanceProcessSample, len(targets)),
 	}
 	for _, target := range targets {
-		snap.Instances[target.Name] = InstanceProcessSample{
-			Supported:  false,
-			Limitation: "Instance host process attribution is currently supported on Linux only.",
-		}
+		snap.Instances[target.Name] = InstanceProcessSample{}
 	}
 	return snap
 }

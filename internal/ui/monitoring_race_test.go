@@ -83,9 +83,8 @@ func TestMonitoringCollectorsLifecycleRace(t *testing.T) {
 	time.Sleep(25 * time.Millisecond)
 	dispatch.onUI(func() {
 		_ = window.setMonitoringInterval(2)
-		_ = window.monitor.HistorySnapshot("web", inventory.ChartGuestCPU, time.Now())
-		_ = window.monitor.HistorySnapshot("web", inventory.ChartInstanceHostCPU, time.Now())
-		_ = window.monitor.AggregatedConsumption()
+		_ = window.monitor.InstanceSnapshot()
+		_, _ = window.monitor.InstanceUsage(lima.Instance{Name: "web", State: lima.StateRunning})
 	})
 	time.Sleep(25 * time.Millisecond)
 	// Close must cancel active collectors and wait for all goroutines cleanly.

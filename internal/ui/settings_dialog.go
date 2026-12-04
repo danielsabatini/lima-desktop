@@ -113,9 +113,8 @@ func (w *Window) monitoringSettingsContent(closeDialog func()) fyne.CanvasObject
 	w.settingsHostCheck = hostCheck
 	w.settingsInstanceCheck = instanceCheck
 
-	interval, _ := w.monitor.Timing()
 	intervalEntry := newConfirmEntry(closeDialog)
-	intervalEntry.SetText(strconv.Itoa(max(1, int(interval/time.Second))))
+	intervalEntry.SetText(strconv.Itoa(max(1, int(w.monitor.Interval()/time.Second))))
 	w.settingsIntervalEntry = intervalEntry
 
 	statusLabel := wrappedCaption("")
