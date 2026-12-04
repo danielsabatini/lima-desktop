@@ -91,23 +91,30 @@ func newActionsPanel(
 	// Management actions sit on the left below the instance name; lifecycle
 	// controls sit on the right below the status, away from Delete and matching
 	// the right-aligned quick controls of the instance list.
+	// Icon buttons have no background, as in the top bar: a grey icon tells
+	// that the action is unavailable, and the primary colour that a feature is
+	// on, such as existing snapshots or enabled monitoring.
 	for _, action := range protectionActions {
-		add(action)
+		add(action).Importance = widget.LowImportance
 	}
 	panel.edit = widget.NewButtonWithIcon("", theme.DocumentCreateIcon(), nil)
 	panel.edit.OnTapped = func() { onEdit(panel.instance, panel.edit) }
+	panel.edit.Importance = widget.LowImportance
 	panel.buttons[lima.ActionEdit] = panel.edit
 	row.Add(panel.edit)
 	panel.clone = widget.NewButtonWithIcon("", theme.ContentCopyIcon(), nil)
 	panel.clone.OnTapped = func() { onClone(panel.instance, panel.clone) }
+	panel.clone.Importance = widget.LowImportance
 	panel.buttons[lima.ActionClone] = panel.clone
 	row.Add(panel.clone)
 	panel.snapshots = widget.NewButtonWithIcon("", theme.MediaPhotoIcon(), nil)
 	panel.snapshots.OnTapped = func() { onSnapshots(panel.instance, panel.snapshots) }
+	panel.snapshots.Importance = widget.LowImportance
 	panel.buttons[lima.ActionSnapshots] = panel.snapshots
 	row.Add(panel.snapshots)
 	// Monitoring is always available: it only reads usage.
 	panel.monitor = widget.NewButtonWithIcon("", resourcesIcon(), nil)
+	panel.monitor.Importance = widget.LowImportance
 	panel.monitor.OnTapped = func() { onMonitor(panel.instance, panel.monitor) }
 	row.Add(panel.monitor)
 	add(lima.ActionDelete).Importance = widget.DangerImportance

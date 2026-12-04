@@ -233,6 +233,20 @@ func addRateGrid(box *fyne.Container) (diskRead, diskWrite, netRX, netTX *widget
 	return diskRead, diskWrite, netRX, netTX
 }
 
+// openSettingsLabel names the button that leads from a monitoring screen to
+// Settings, where monitoring is enabled.
+const openSettingsLabel = "Open Settings"
+
+// newDisabledNote tells that a kind of monitoring is disabled, with a button
+// that opens its settings. It is placed at the end of a monitoring screen.
+func newDisabledNote(text string, onOpenSettings func()) *fyne.Container {
+	button := widget.NewButton(openSettingsLabel, onOpenSettings)
+	// The button lines up with the text of the note, which has inner padding.
+	pad := theme.InnerPadding()
+	return container.NewVBox(wrappedCaption(text),
+		container.New(layout.NewCustomPaddedLayout(0, pad, pad, 0), container.NewHBox(button)))
+}
+
 // keyValueRow shows a caption on the left and a bold value on the right.
 func keyValueRow(caption string) (fyne.CanvasObject, *widget.Label) {
 	value := newCardValueLabel()

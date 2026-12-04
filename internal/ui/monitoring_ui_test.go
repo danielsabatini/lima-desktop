@@ -9,6 +9,7 @@ import (
 
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/test"
+	"fyne.io/fyne/v2/widget"
 
 	"lima-desktop/internal/environment"
 	"lima-desktop/internal/inventory"
@@ -116,18 +117,28 @@ func TestMonitoringDisabledByDefaultZeroCollections(t *testing.T) {
 		t.Fatalf("collections ran while disabled: host=%d guest=%v polls=%d",
 			fake.hostMetricsCalls, fake.guestMetricsQueries, len(fake.monitorPolls))
 	}
-	assertShows(t, window, instanceMonitoringDialogTitle, enableInstanceMonitoringLabel, instanceMonitoringDisabledNote)
-	if window.monitoring.toggle.Check.Checked {
-		t.Error("instance monitoring toggle should be unchecked by default")
+	// The screens have no checkbox: a note at the end leads to Settings.
+	assertShows(t, window, instanceMonitoringDialogTitle, instanceMonitoringDisabledNote, openSettingsLabel, "CPU")
+	assertHides(t, window, "Enable instance monitoring")
+	if !window.monitoring.disabled.Visible() {
+		t.Error("disabled note hidden while instance monitoring is disabled")
 	}
+	test.Tap(findButton(t, window, openSettingsLabel))
+	if window.monitoring != nil {
+		t.Error("Instance monitoring stayed open after Open Settings")
+	}
+	assertShows(t, window, settingsDialogTitle, "Host monitoring", "Instance monitoring", "Collection interval (seconds)")
+	pressKey(window, fyne.KeyEscape)
 
 	// Resources dialog starts with host monitoring disabled and shows only the host card.
 	openResourcesDialog(t, window)
-	assertShows(t, window, resourcesDialogTitle, enableHostMonitoringLabel, hostMonitoringDisabledNote, "Host overview")
-	assertHides(t, window, "Instances summary")
-	if window.resourcing.toggle.Check.Checked {
-		t.Error("host monitoring toggle should be unchecked by default")
+	assertShows(t, window, resourcesDialogTitle, hostMonitoringDisabledNote, openSettingsLabel, "Host overview")
+	assertHides(t, window, "Instances summary", "Enable host monitoring")
+	test.Tap(findButton(t, window, openSettingsLabel))
+	if window.resourcing != nil {
+		t.Error("Resources stayed open after Open Settings")
 	}
+	assertShows(t, window, settingsDialogTitle, "Host monitoring")
 	pressKey(window, fyne.KeyEscape)
 
 	// Settings keeps Troubleshoot selected at index 0 and exposes Monitoring section.
@@ -159,8 +170,8 @@ func TestMonitoringSettingsSyncAndPersistence(t *testing.T) {
 	selectInstance(t, w1, "web")
 	openMonitoringTab(w1)
 
-	// Enable instance monitoring via quick toggle on the tab.
-	test.Tap(w1.monitoring.toggle.Check)
+	// Enable instance monitoring.
+	toggleInstanceMonitoring(w1)
 	if !w1.monitor.InstanceSnapshot().Enabled {
 		t.Fatal("instance monitoring did not enable")
 	}
@@ -175,15 +186,15 @@ func TestMonitoringSettingsSyncAndPersistence(t *testing.T) {
 	})
 	sections.Select(1)
 	if !w1.settingsInstanceCheck.Check.Checked {
-		t.Error("Settings Instance monitoring checkbox did not sync with tab toggle")
+		t.Error("Settings Instance monitoring checkbox did not sync")
 	}
 	test.Tap(w1.settingsHostCheck.Check)
 	pressKey(w1, fyne.KeyEscape)
 
-	// Quick toggle in Resources dialog reflects enabled state.
+	// Resources reflects the enabled state: no disabled note.
 	openResourcesDialog(t, w1)
-	if !w1.resourcing.toggle.Check.Checked {
-		t.Error("Resources quick toggle did not sync with Settings")
+	if w1.resourcing.disabled.Visible() {
+		t.Error("Resources still shows the disabled note after enabling in Settings")
 	}
 	pressKey(w1, fyne.KeyEscape)
 	w1.Close()
@@ -206,6 +217,45 @@ func TestMonitoringSettingsSyncAndPersistence(t *testing.T) {
 	}
 }
 
+func TestMonitoringButtonsHighlightWhenEnabled(t *testing.T) {
+	fake := monitoringServices()
+	app := test.NewTempApp(t)
+	w1 := newWindow(app, fake.services(), fake.dispatcher())
+	w1.window.Resize(fyne.NewSize(windowWidth, windowHeight))
+	w1.Start()
+	selectInstance(t, w1, "web")
+
+	assertImportance := func(w *Window, wantHost, wantInstance widget.Importance, phase string) {
+		t.Helper()
+		if w.bar.resources.Importance != wantHost {
+			t.Errorf("%s: host button importance = %v, want %v", phase, w.bar.resources.Importance, wantHost)
+		}
+		if w.actions.monitor.Importance != wantInstance {
+			t.Errorf("%s: instance button importance = %v, want %v", phase, w.actions.monitor.Importance, wantInstance)
+		}
+	}
+
+	assertImportance(w1, widget.LowImportance, widget.LowImportance, "initial")
+
+	w1.setHostMonitoring(true)
+	assertImportance(w1, widget.HighImportance, widget.LowImportance, "host on")
+
+	w1.setInstanceMonitoring(true)
+	assertImportance(w1, widget.HighImportance, widget.HighImportance, "both on")
+	w1.Close()
+
+	// Reopening restores the highlighted state from persisted preferences.
+	w2 := newWindow(app, fake.services(), fake.dispatcher())
+	t.Cleanup(w2.Close)
+	w2.window.Resize(fyne.NewSize(windowWidth, windowHeight))
+	w2.Start()
+	assertImportance(w2, widget.HighImportance, widget.HighImportance, "reopened")
+
+	w2.setHostMonitoring(false)
+	w2.setInstanceMonitoring(false)
+	assertImportance(w2, widget.LowImportance, widget.LowImportance, "both off")
+}
+
 func TestSelectedInstanceGuestMonitoringFlowAndEdgeCases(t *testing.T) {
 	fake := monitoringServices()
 	window := openWindow(t, fake)
@@ -213,7 +263,7 @@ func TestSelectedInstanceGuestMonitoringFlowAndEdgeCases(t *testing.T) {
 	openMonitoringTab(window)
 
 	// Enable monitoring -> 1st sample has CPU Not available and all instant metrics populated.
-	test.Tap(window.monitoring.toggle.Check)
+	toggleInstanceMonitoring(window)
 	if !slices.Equal(fake.guestMetricsQueries, []string{"web"}) {
 		t.Fatalf("queried instances = %v, want only selected [web]", fake.guestMetricsQueries)
 	}
@@ -275,7 +325,7 @@ func TestMonitoringDiscardsStaleSampleOnRapidSelectionSwitch(t *testing.T) {
 	// Hold background collection so the sample for "web" completes after switching to "api".
 	var held []func()
 	fake.held = &held
-	test.Tap(window.monitoring.toggle.Check)
+	toggleInstanceMonitoring(window)
 	if len(held) == 0 {
 		t.Fatal("expected pending collection for web")
 	}
@@ -305,7 +355,7 @@ func TestHostResourcesDialogZeroInstancesSetupAndLifecycle(t *testing.T) {
 	openResourcesDialog(t, window)
 	assertShows(t, window, "Host overview")
 
-	test.Tap(window.resourcing.toggle.Check)
+	toggleHostMonitoring(window)
 	assertShows(t, window, "8 logical CPUs", "6 GiB / 16 GiB", "10 GiB available",
 		"80 GiB / 200 GiB", "110 GiB available")
 	// 1st sample: Host CPU is Not available.
@@ -340,7 +390,7 @@ func TestHostResourcesDialogZeroInstancesSetupAndLifecycle(t *testing.T) {
 	setupFake.env = environment.Environment{HostOS: "linux", HostArch: "x86_64", Readiness: environment.LimaMissing}
 	setupWindow := openWindow(t, setupFake)
 	openResourcesDialog(t, setupWindow)
-	assertShows(t, setupWindow, "Host overview", enableHostMonitoringLabel)
+	assertShows(t, setupWindow, "Host overview", hostMonitoringDisabledNote)
 }
 
 func TestMonitoringScreensFitWindowSizesAndThemes(t *testing.T) {
@@ -365,14 +415,14 @@ func assertMonitoringScreensFit(t *testing.T, choice themeChoice, size fyne.Size
 	before := window.details.others.MinSize().Height
 
 	openMonitoringTab(window)
-	test.Tap(window.monitoring.toggle.Check)
+	toggleInstanceMonitoring(window)
 	assertDetailsFit(t, window, string(choice)+" monitoring tab")
 	if after := window.details.others.MinSize().Height; after != before {
 		t.Errorf("%s %v: tab frame height changed from %v to %v", choice, size, before, after)
 	}
 
 	openResourcesDialog(t, window)
-	test.Tap(window.resourcing.toggle.Check)
+	toggleHostMonitoring(window)
 	assertCloseFits(t, window, choice, size, "Resources")
 	pressKey(window, fyne.KeyEscape)
 
@@ -415,7 +465,7 @@ func TestRestartResetsGuestCPUBaseline(t *testing.T) {
 	window := openWindow(t, fake)
 	selectInstance(t, window, "web")
 	openMonitoringTab(window)
-	test.Tap(window.monitoring.toggle.Check)
+	toggleInstanceMonitoring(window)
 
 	fake.clock = fake.clock.Add(5 * time.Second)
 	webSample := fake.guestMetrics["web"]
@@ -433,7 +483,7 @@ func TestRestartResetsGuestCPUBaseline(t *testing.T) {
 	}
 }
 
-func TestResourcesDialogCheckboxAndNoOverlappingRows(t *testing.T) {
+func TestMonitoringScreensEnableAndNoOverlappingRows(t *testing.T) {
 	fake := hostConsumptionServices()
 	// Realistic long IEC strings like 104.2 GiB / 233.9 GiB (46.7%) · 119.0 GiB avail.
 	fake.hostSample.MemTotal = 32 << 30
@@ -446,20 +496,9 @@ func TestResourcesDialogCheckboxAndNoOverlappingRows(t *testing.T) {
 	window.window.Resize(fyne.NewSize(minimumWidth, minimumHeight))
 	openResourcesDialog(t, window)
 
-	// The checkbox placed in the canvas tree must be the native *widget.Check itself.
-	var foundNativeCheck bool
-	walk(window.window.Canvas().Overlays().Top(), func(o fyne.CanvasObject) {
-		if o == window.resourcing.toggle.Check {
-			foundNativeCheck = true
-		}
-	})
-	if !foundNativeCheck {
-		t.Fatal("native *widget.Check was not placed directly in the Resources dialog tree")
-	}
-
-	test.Tap(window.resourcing.toggle.Check)
-	if !window.resourcing.toggle.Check.Checked {
-		t.Fatal("Enable host monitoring checkbox did not stay checked after tap")
+	toggleHostMonitoring(window)
+	if window.resourcing.disabled.Visible() {
+		t.Fatal("disabled note still shown after enabling host monitoring")
 	}
 
 	// Values must not overlap their usage bars, even with long texts.
@@ -471,18 +510,9 @@ func TestResourcesDialogCheckboxAndNoOverlappingRows(t *testing.T) {
 	// Same hit-box and native checkbox checks on the Monitoring tab.
 	selectInstance(t, window, "web")
 	openMonitoringTab(window)
-	var foundTabCheck bool
-	walkWindow(window, func(o fyne.CanvasObject) {
-		if o == window.monitoring.toggle.Check {
-			foundTabCheck = true
-		}
-	})
-	if !foundTabCheck {
-		t.Fatal("native *widget.Check was not placed directly in the Monitoring tab")
-	}
-	test.Tap(window.monitoring.toggle.Check)
-	if !window.monitoring.toggle.Check.Checked {
-		t.Fatal("Enable instance monitoring checkbox did not stay checked after tap")
+	toggleInstanceMonitoring(window)
+	if window.monitoring.disabled.Visible() {
+		t.Fatal("disabled note still shown after enabling instance monitoring")
 	}
 	view := window.monitoring
 	assertNoOverlap(t, "Guest CPU value", view.cpuRow.bar, view.cpu)
@@ -498,4 +528,14 @@ func assertNoOverlap(t *testing.T, name string, a, b fyne.CanvasObject) {
 	if ap.X < bp.X+bs.Width && bp.X < ap.X+as.Width && ap.Y < bp.Y+bs.Height && bp.Y < ap.Y+as.Height {
 		t.Errorf("%s at %v %v overlaps its value at %v %v", name, ap, as, bp, bs)
 	}
+}
+
+// toggleHostMonitoring and toggleInstanceMonitoring flip the global settings,
+// as the checkboxes of Settings → Monitoring do.
+func toggleHostMonitoring(window *Window) {
+	window.setHostMonitoring(!window.monitor.HostSnapshot().Enabled)
+}
+
+func toggleInstanceMonitoring(window *Window) {
+	window.setInstanceMonitoring(!window.monitor.InstanceSnapshot().Enabled)
 }

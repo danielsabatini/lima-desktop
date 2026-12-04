@@ -4,7 +4,6 @@ import (
 	"testing"
 
 	"fyne.io/fyne/v2"
-	"fyne.io/fyne/v2/test"
 )
 
 func TestUsageLevelFor(t *testing.T) {
@@ -35,7 +34,7 @@ func listRow(t *testing.T, window *Window, name string) *instanceRow {
 func enableHostMonitoringFromResources(t *testing.T, window *Window) {
 	t.Helper()
 	openResourcesDialog(t, window)
-	test.Tap(window.resourcing.toggle.Check)
+	toggleHostMonitoring(window)
 	pressKey(window, fyne.KeyEscape)
 }
 

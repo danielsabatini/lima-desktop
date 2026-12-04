@@ -9,6 +9,8 @@ import (
 	"fyne.io/fyne/v2/canvas"
 	"fyne.io/fyne/v2/container"
 	"fyne.io/fyne/v2/dialog"
+	"fyne.io/fyne/v2/layout"
+	"fyne.io/fyne/v2/theme"
 	"fyne.io/fyne/v2/widget"
 
 	"lima-desktop/internal/inventory"
@@ -26,10 +28,28 @@ type settingsSection struct {
 	content func(closeDialog func()) fyne.CanvasObject
 }
 
+const (
+	troubleshootSection = 0
+	monitoringSection   = 1
+)
+
 // showSettings opens the modal Settings dialog with the section list on the
 // left and the selected section content on the right. Troubleshoot is the
 // initial section and starts selected.
 func (w *Window) showSettings(operation *inventory.Operation, opener fyne.Focusable) {
+	w.showSettingsSection(operation, opener, troubleshootSection)
+}
+
+// openMonitoringSettings closes the dialog in front, if any, and opens
+// Settings on the Monitoring section, where monitoring is enabled.
+func (w *Window) openMonitoringSettings(current dialog.Dialog) {
+	if current != nil {
+		current.Hide()
+	}
+	w.showSettingsSection(nil, w.bar.settings, monitoringSection)
+}
+
+func (w *Window) showSettingsSection(operation *inventory.Operation, opener fyne.Focusable, initial int) {
 	if w.window.Canvas().Overlays().Top() != nil {
 		return
 	}
@@ -68,7 +88,7 @@ func (w *Window) showSettings(operation *inventory.Operation, opener fyne.Focusa
 		},
 		closeDialog,
 	)
-	list.Select(0)
+	list.Select(initial)
 
 	spacer := canvas.NewRectangle(color.Transparent)
 	spacer.SetMinSize(fyne.NewSize(settingsSectionWidth, 0))
@@ -99,25 +119,40 @@ func (w *Window) monitoringSettingsContent(closeDialog func()) fyne.CanvasObject
 	w.settingsIntervalEntry = intervalEntry
 
 	statusLabel := wrappedCaption("")
+	var intervalSection *fyne.Container
 	applyBtn := newKeyButton("Apply", nil, func() {
 		w.applyMonitoringIntervalFromSettings(intervalEntry.Text, statusLabel)
+		intervalSection.Refresh()
 	}, closeDialog)
 
-	timingRow := container.NewGridWithColumns(2,
-		tightBox(detailCaptionLabel("Collection interval (seconds)"), intervalEntry, detailCaptionLabel("Allowed: 2 to 60 seconds")),
-	)
-
-	return container.NewVBox(
-		sectionTitle("Monitoring"),
-		wrappedCaption("Read-only local collection without agents or elevated privileges. Instance monitoring queries only the selected Linux instance."),
+	hostGroup := container.New(layout.NewCustomPaddedVBoxLayout(0),
 		hostCheck.Check,
 		wrappedCaption("Collect CPU, memory and Lima storage usage of this computer."),
-		instanceCheck.Check,
-		wrappedCaption("Collect live CPU, memory, storage and I/O usage for the selected Linux instance."),
-		widget.NewSeparator(),
-		timingRow,
-		container.NewBorder(nil, nil, applyBtn, nil, container.NewCenter(statusLabel)),
 	)
+	instanceGroup := container.New(layout.NewCustomPaddedVBoxLayout(0),
+		instanceCheck.Check,
+		wrappedCaption("Collect live CPU, memory, storage and I/O usage of the Linux instance opened from its monitoring button."),
+	)
+
+	intervalWidth := canvas.NewRectangle(color.Transparent)
+	intervalWidth.SetMinSize(fyne.NewSize(96, 0))
+	intervalBox := container.NewStack(intervalWidth, intervalEntry)
+	intervalRow := container.NewBorder(nil, nil, container.NewHBox(intervalBox, applyBtn), nil, statusLabel)
+	intervalSection = container.New(layout.NewCustomPaddedVBoxLayout(2),
+		detailCaptionLabel("Collection interval (seconds)"),
+		intervalRow,
+		detailCaptionLabel("Allowed: 2 to 60 seconds"),
+	)
+
+	pad := theme.Padding()
+	return container.New(layout.NewCustomPaddedLayout(0, 0, pad, pad), container.NewVBox(
+		sectionTitle("Monitoring"),
+		wrappedCaption("Read-only local collection without agents or elevated privileges. These settings apply to every monitoring screen."),
+		hostGroup,
+		instanceGroup,
+		widget.NewSeparator(),
+		intervalSection,
+	))
 }
 
 func (w *Window) applyMonitoringIntervalFromSettings(rawInterval string, status *widget.Label) {

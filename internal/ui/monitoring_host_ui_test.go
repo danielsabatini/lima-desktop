@@ -5,7 +5,6 @@ import (
 	"time"
 
 	"fyne.io/fyne/v2"
-	"fyne.io/fyne/v2/test"
 
 	"lima-desktop/internal/inventory"
 )
@@ -60,7 +59,7 @@ func TestHostConsumptionLayoutFit(t *testing.T) {
 	window := openWindow(t, fake)
 	selectInstance(t, window, "web")
 	openMonitoringTab(window)
-	test.Tap(window.monitoring.toggle.Check)
+	toggleInstanceMonitoring(window)
 
 	poll := fake.monitorPolls[len(fake.monitorPolls)-1]
 	stepHostProcs(fake, 5)
