@@ -124,3 +124,39 @@ func FormatUptime(d time.Duration) string {
 		return fmt.Sprintf("%dm", minutes)
 	}
 }
+
+// FormatByteRate formats a storage throughput in IEC bytes per second (B/s to GiB/s).
+func FormatByteRate(bytesPerSec float64) string {
+	if math.IsNaN(bytesPerSec) || math.IsInf(bytesPerSec, 0) || bytesPerSec < 0 {
+		return notAvailable
+	}
+	const kib, mib, gib = float64(1 << 10), float64(1 << 20), float64(1 << 30)
+	switch {
+	case bytesPerSec >= gib:
+		return trimDecimal(bytesPerSec/gib) + " GiB/s"
+	case bytesPerSec >= mib:
+		return trimDecimal(bytesPerSec/mib) + " MiB/s"
+	case bytesPerSec >= kib:
+		return trimDecimal(bytesPerSec/kib) + " KiB/s"
+	default:
+		return trimDecimal(bytesPerSec) + " B/s"
+	}
+}
+
+// FormatBitRate formats a network throughput in SI decimal bits per second (bps to Gbps).
+func FormatBitRate(bitsPerSec float64) string {
+	if math.IsNaN(bitsPerSec) || math.IsInf(bitsPerSec, 0) || bitsPerSec < 0 {
+		return notAvailable
+	}
+	const kbps, mbps, gbps = 1e3, 1e6, 1e9
+	switch {
+	case bitsPerSec >= gbps:
+		return trimDecimal(bitsPerSec/gbps) + " Gbps"
+	case bitsPerSec >= mbps:
+		return trimDecimal(bitsPerSec/mbps) + " Mbps"
+	case bitsPerSec >= kbps:
+		return trimDecimal(bitsPerSec/kbps) + " kbps"
+	default:
+		return trimDecimal(bitsPerSec) + " bps"
+	}
+}

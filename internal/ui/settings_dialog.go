@@ -2,6 +2,8 @@ package ui
 
 import (
 	"image/color"
+	"strconv"
+	"time"
 
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/canvas"
@@ -40,8 +42,8 @@ func (w *Window) showSettings(operation *inventory.Operation, opener fyne.Focusa
 		},
 		{
 			name: "Monitoring",
-			content: func(func()) fyne.CanvasObject {
-				return w.monitoringSettingsContent()
+			content: func(closeDialog func()) fyne.CanvasObject {
+				return w.monitoringSettingsContent(closeDialog)
 			},
 		},
 	}
@@ -79,10 +81,12 @@ func (w *Window) showSettings(operation *inventory.Operation, opener fyne.Focusa
 	showSizedDialog(w.window, area, fyne.NewSize(settingsDialogWidth, troubleshootHeight), opener, nil, func() {
 		w.settingsHostCheck = nil
 		w.settingsInstanceCheck = nil
+		w.settingsIntervalEntry = nil
+		w.settingsRetentionEntry = nil
 	})
 }
 
-func (w *Window) monitoringSettingsContent() fyne.CanvasObject {
+func (w *Window) monitoringSettingsContent(closeDialog func()) fyne.CanvasObject {
 	hostCheck := newSyncedCheck("Host monitoring", w.setHostMonitoring)
 	hostCheck.setChecked(w.monitor.HostSnapshot().Enabled)
 	instanceCheck := newSyncedCheck("Instance monitoring", w.setInstanceMonitoring)
@@ -90,16 +94,57 @@ func (w *Window) monitoringSettingsContent() fyne.CanvasObject {
 	w.settingsHostCheck = hostCheck
 	w.settingsInstanceCheck = instanceCheck
 
-	return container.NewVBox(
+	interval, retention := w.monitor.Timing()
+	intervalEntry := newConfirmEntry(closeDialog)
+	intervalEntry.SetText(strconv.Itoa(max(1, int(interval/time.Second))))
+	retentionEntry := newConfirmEntry(closeDialog)
+	retentionEntry.SetText(strconv.Itoa(max(1, int(retention/time.Minute))))
+	w.settingsIntervalEntry = intervalEntry
+	w.settingsRetentionEntry = retentionEntry
+
+	statusLabel := wrappedCaption("")
+	applyBtn := newKeyButton("Apply", nil, func() {
+		w.applyMonitoringTimingFromSettings(intervalEntry.Text, retentionEntry.Text, statusLabel)
+	}, closeDialog)
+
+	timingRow := container.NewGridWithColumns(2,
+		tightBox(detailCaptionLabel("Collection interval (seconds)"), intervalEntry, detailCaptionLabel("Allowed: 2 to 60 seconds")),
+		tightBox(detailCaptionLabel("History retention (minutes)"), retentionEntry, detailCaptionLabel("Allowed: 5 to 60 minutes")),
+	)
+
+	return compactBox(
 		sectionTitle("Monitoring"),
-		wrappedLabel("Collect local resource usage without agents or elevated privileges every 5 seconds. "+
-			"Instance monitoring collects guest metrics only for the currently selected Linux instance."),
-		widget.NewSeparator(),
+		wrappedCaption("Read-only local collection without agents or elevated privileges. Instance monitoring queries only the selected Linux instance."),
 		hostCheck,
 		wrappedCaption("Collect CPU, memory and Lima storage usage of this computer."),
 		instanceCheck,
-		wrappedCaption("Collect live CPU, memory, root filesystem and host disk usage for the selected Linux instance."),
+		wrappedCaption("Collect live CPU, memory, I/O and host disk usage for the selected Linux instance."),
+		widget.NewSeparator(),
+		timingRow,
+		container.NewBorder(nil, nil, applyBtn, nil, container.NewCenter(statusLabel)),
 	)
+}
+
+func (w *Window) applyMonitoringTimingFromSettings(rawInterval, rawRetention string, status *widget.Label) {
+	intervalSeconds, err := ParseMonitoringInterval(rawInterval)
+	if err != nil {
+		status.Importance = widget.WarningImportance
+		setText(status, err.Error())
+		return
+	}
+	retentionMinutes, err := ParseMonitoringRetention(rawRetention)
+	if err != nil {
+		status.Importance = widget.WarningImportance
+		setText(status, err.Error())
+		return
+	}
+	if err := w.setMonitoringTiming(intervalSeconds, retentionMinutes); err != nil {
+		status.Importance = widget.WarningImportance
+		setText(status, err.Error())
+		return
+	}
+	status.Importance = widget.MediumImportance
+	setText(status, "Saved")
 }
 
 // keyList is a section list that lets Escape close the Settings dialog.

@@ -182,3 +182,51 @@ func TestFormatUptime(t *testing.T) {
 		})
 	}
 }
+
+func TestFormatByteRate(t *testing.T) {
+	tests := []struct {
+		name  string
+		value float64
+		want  string
+	}{
+		{name: "zero", value: 0, want: "0 B/s"},
+		{name: "bytes", value: 512, want: "512 B/s"},
+		{name: "kib", value: 1536, want: "1.5 KiB/s"},
+		{name: "mib", value: 2 << 20, want: "2 MiB/s"},
+		{name: "gib", value: 3 << 30, want: "3 GiB/s"},
+		{name: "negative", value: -1, want: notAvailable},
+		{name: "nan", value: math.NaN(), want: notAvailable},
+		{name: "inf", value: math.Inf(1), want: notAvailable},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := FormatByteRate(tt.value); got != tt.want {
+				t.Errorf("FormatByteRate(%v) = %q, want %q", tt.value, got, tt.want)
+			}
+		})
+	}
+}
+
+func TestFormatBitRate(t *testing.T) {
+	tests := []struct {
+		name  string
+		value float64
+		want  string
+	}{
+		{name: "zero", value: 0, want: "0 bps"},
+		{name: "bps", value: 850, want: "850 bps"},
+		{name: "kbps", value: 1500, want: "1.5 kbps"},
+		{name: "mbps", value: 12_500_000, want: "12.5 Mbps"},
+		{name: "gbps", value: 2_000_000_000, want: "2 Gbps"},
+		{name: "negative", value: -5, want: notAvailable},
+		{name: "nan", value: math.NaN(), want: notAvailable},
+		{name: "inf", value: math.Inf(-1), want: notAvailable},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := FormatBitRate(tt.value); got != tt.want {
+				t.Errorf("FormatBitRate(%v) = %q, want %q", tt.value, got, tt.want)
+			}
+		})
+	}
+}

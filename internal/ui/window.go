@@ -119,15 +119,18 @@ type Window struct {
 	// quitting reports that the confirmation to quit is open.
 	quitting bool
 
-	started               bool
-	preferences           fyne.Preferences
-	monitor               *inventory.MonitorState
-	guestMetrics          GuestMetricsFunc
-	hostMonitorCancel     context.CancelFunc
-	instanceMonitorCancel context.CancelFunc
-	resourcing            *resourcesDialog
-	settingsHostCheck     *syncedCheck
-	settingsInstanceCheck *syncedCheck
+	started                bool
+	preferences            fyne.Preferences
+	monitor                *inventory.MonitorState
+	guestMetrics           GuestMetricsFunc
+	hostMonitorCancel      context.CancelFunc
+	instanceMonitorCancel  context.CancelFunc
+	resourcing             *resourcesDialog
+	charting               *chartDialog
+	settingsHostCheck      *syncedCheck
+	settingsInstanceCheck  *syncedCheck
+	settingsIntervalEntry  *confirmEntry
+	settingsRetentionEntry *confirmEntry
 }
 
 // lister is what the background work needs from a ready environment.
@@ -156,6 +159,11 @@ func newWindow(app fyne.App, services Services, dispatch dispatcher) *Window {
 	app.SetIcon(appIcon())
 	prefs := loadMonitoringPreferences(app.Preferences())
 	monitor := inventory.NewMonitorState()
+	_ = monitor.SetTiming(
+		time.Duration(prefs.IntervalSeconds)*time.Second,
+		time.Duration(prefs.RetentionMinutes)*time.Minute,
+		dispatch.now(),
+	)
 	monitor.SetHostEnabled(prefs.HostEnabled)
 	monitor.SetInstanceEnabled(prefs.InstanceEnabled)
 
@@ -188,7 +196,14 @@ func newWindow(app fyne.App, services Services, dispatch dispatcher) *Window {
 	})
 	w.details = newDetailsView(w.actions.content, w.actions.button(lima.ActionShell),
 		w.actions.button(lima.ActionConsole), w.actions.button(lima.ActionDisplay), w.actions.commands,
-		w.actions.reasons, w.setInstanceMonitoring)
+		w.actions.reasons, monitoringCallbacks{
+			onToggle: w.setInstanceMonitoring,
+			onOpenChart: func(metric inventory.ChartMetric, opener fyne.Focusable) {
+				if target := w.listing.selected; target != "" {
+					w.showChart(target, metric, opener)
+				}
+			},
+		})
 	w.listing = newInstanceList(w.showSelection, w.rowState, w.request)
 	w.failure = newProblemView("", w.refresh)
 	w.banner = newProblemView("Outdated", w.refresh)
@@ -386,6 +401,9 @@ func (w *Window) showEnvironment(
 	}
 	if w.networking != nil {
 		w.networking.close()
+	}
+	if w.charting != nil {
+		w.charting.close()
 	}
 	w.logger.Info("environment discovered", "readiness", string(env.Readiness), "lima", env.LimaVersion)
 	w.setBusy(false)
@@ -628,6 +646,9 @@ func (w *Window) render() {
 	if newName != prevName || newGen != prevGen || newGuest != prevGuest || newDisk != prevDisk {
 		w.details.showMonitoring(w.monitor.InstanceSnapshot())
 		w.restartInstanceMonitor()
+	}
+	if w.charting != nil {
+		w.reconcileOpenChart(snapshot.Instances, snapshot.Err == nil && snapshot.Loaded)
 	}
 	if w.resourcing != nil {
 		w.resourcing.refresh()

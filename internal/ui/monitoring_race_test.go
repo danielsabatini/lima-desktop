@@ -73,6 +73,11 @@ func TestMonitoringCollectorsLifecycleRace(t *testing.T) {
 		window.setHostMonitoring(true)
 	})
 	time.Sleep(25 * time.Millisecond)
+	dispatch.onUI(func() {
+		_ = window.setMonitoringTiming(2, 5)
+		_ = window.monitor.HistorySnapshot("web", inventory.ChartGuestCPU, time.Now())
+	})
+	time.Sleep(25 * time.Millisecond)
 	// Close must cancel active collectors and wait for all goroutines cleanly.
 	window.Close()
 
