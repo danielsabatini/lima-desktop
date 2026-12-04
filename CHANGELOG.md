@@ -16,8 +16,11 @@ O formato segue [Keep a Changelog 1.1](https://keepachangelog.com/en/1.1.0/), e 
 - O monitoramento usa telas simples com cartões e barras de uso: **Resources** mostra o cartão
   **Host overview** (**CPU**, **Memory** e **Storage** do Lima) e o novo ícone de monitoramento da
   barra de ações da instância abre **Instance monitoring**, com nome, sistema, driver, vCPUs e
-  estado, **CPU**, **Memory**, **Storage**, taxas de disco e rede e uptime. Cada tela tem o
-  checkbox para habilitar a coleta.
+  estado, **CPU**, **Memory**, **Storage**, taxas de disco e rede e uptime. O monitoramento é
+  habilitado somente em **Settings → Monitoring**: com ele desabilitado, cada tela mostra uma nota e
+  o botão **Open Settings**, e os botões de monitoramento ficam verde escuro quando habilitados.
+- Os botões de ícone da barra de ações da instância seguem o padrão da barra superior: sem fundo,
+  cinza quando indisponíveis e verde escuro quando a função está ligada (snapshots, monitoramento).
 
 ### Removed
 

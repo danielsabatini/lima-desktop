@@ -35,7 +35,9 @@ snapshots de instâncias e o gerenciamento de discos e de redes do Lima estão i
 - Acompanhar os recursos do computador pelo botão **Resources** da barra superior (disponível
   mesmo sem instâncias ligadas): o cartão **Host overview** mostra barras de uso de CPU, memória e
   armazenamento do Lima e, no Linux, as taxas de leitura/escrita dos discos físicos e de RX/TX das
-  interfaces físicas. O intervalo de coleta (`2`–`60 s`) é ajustado em **Settings → Monitoring**
+  interfaces físicas. O monitoramento do computador e o das instâncias são habilitados, e o intervalo
+  de coleta (`2`–`60 s`) é ajustado, em **Settings → Monitoring**; os botões de monitoramento ficam
+  verde escuro enquanto habilitados
   (preferências persistidas, sem banco de dados e sem agentes nas VMs).
 - Criar instâncias pelo botão **New instance**, a partir dos modelos do Lima que o computador pode
   executar, com nome, CPUs, memória e disco. Por padrão a instância não acessa pastas do
