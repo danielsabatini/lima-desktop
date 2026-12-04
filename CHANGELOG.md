@@ -41,6 +41,11 @@ O formato segue [Keep a Changelog 1.1](https://keepachangelog.com/en/1.1.0/), e 
 
 ### Added
 
+- A lista de instâncias mostra acima `<N> instances · <R> running · <S> stopped` e, com **Host
+  monitoring** habilitado, **CPU**, **Memory** e **Storage** de cada instância em execução,
+  medidos pelo computador sem acessar as VMs, com barras amarelas a partir de 80% e vermelhas a
+  partir de 90%.
+
 - No Linux, o cartão **Host overview** de **Resources** mostra **Disk read**, **Disk write**,
   **Network RX** e **Network TX** do computador, somando só discos físicos e interfaces físicas
   (sem partições, dispositivos virtuais, bridges, VMs, containers e VPN).
