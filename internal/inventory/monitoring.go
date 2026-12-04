@@ -2,6 +2,7 @@ package inventory
 
 import (
 	"errors"
+	"maps"
 	"math"
 	"slices"
 	"sync"
@@ -314,6 +315,11 @@ type MonitorState struct {
 	hostPrevNet  map[string]NetCounters
 	hostPrevIOAt time.Time
 
+	// instanceHostCons and instanceDiskUsed hold, per running instance, what it
+	// uses on this computer, for the usage summary of the instance list.
+	instanceHostCons map[string]InstanceHostConsumption
+	instanceDiskUsed map[string]uint64
+
 	instanceEnabled      bool
 	instanceGen          uint64
 	selectedKnown        bool
@@ -393,6 +399,8 @@ func (s *MonitorState) SetHostEnabled(enabled bool) {
 	s.hostPrevDisk = nil
 	s.hostPrevNet = nil
 	s.hostPrevIOAt = time.Time{}
+	s.instanceHostCons = nil
+	s.instanceDiskUsed = nil
 	if !enabled {
 		s.history.AppendGapHost(s.retention)
 		s.aggProcBases = map[string]hostProcBaseline{}
@@ -994,6 +1002,34 @@ func (s *MonitorState) RecordHostProcesses(
 		}
 	}
 	s.aggConsumption = BuildAggregatedInstanceConsumption(runningNames, evaluated)
+	s.instanceHostCons = evaluated
+}
+
+// RecordInstanceDiskUsage records the blocks occupied by the directory of each
+// running instance if its generation is still current.
+func (s *MonitorState) RecordInstanceDiskUsage(gen uint64, used map[string]uint64) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if !s.hostEnabled || gen != s.hostGen {
+		return
+	}
+	s.instanceDiskUsed = maps.Clone(used)
+}
+
+// InstanceUsage returns the usage of an instance for the instance list, or
+// false while host monitoring is disabled. Instances that are not running
+// have no usage.
+func (s *MonitorState) InstanceUsage(instance lima.Instance) (InstanceUsage, bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if !s.hostEnabled {
+		return InstanceUsage{}, false
+	}
+	if instance.State != lima.StateRunning {
+		return InstanceUsage{}, true
+	}
+	used, usedKnown := s.instanceDiskUsed[instance.Name]
+	return ComputeInstanceUsage(instance.Resources, s.instanceHostCons[instance.Name], used, usedKnown), true
 }
 
 // AggregatedConsumption returns the latest aggregated host consumption of running instances.
