@@ -26,6 +26,12 @@ O formato segue [Keep a Changelog 1.1](https://keepachangelog.com/en/1.1.0/), e 
 
 ### Added
 
+- Monitoramento local de recursos somente leitura (desabilitado por padrão, sem agentes nas VMs e
+  sem privilégios elevados): botão **Resources** na barra superior com consumo do computador (CPU,
+  memória e armazenamento do Lima) e resumo consolidado dos recursos configurados nas instâncias em
+  execução; aba **Monitoring** nos detalhes da instância com uso atual da VM Linux selecionada (CPU %,
+  load average, memória, swap, sistema de arquivos raiz, kernel, uptime e espaço real ocupado no
+  disco do computador); e seção **Monitoring** em **Settings** com persistência de preferências.
 - Exibição ao vivo das portas encaminhadas pelo Lima (**Forwarded ports**) na aba **Network** de
   instâncias em execução (a partir do Lima 2.1.0, usando `limactl watch`), em formato compacto
   (`8080:8080(tcp), 5353:5353(udp)`), com falhas de encaminhamento e aviso em **Instance information**
