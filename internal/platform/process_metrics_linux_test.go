@@ -31,7 +31,7 @@ func TestPIDValidationAndBootSessionMismatch(t *testing.T) {
 		t.Fatal(err)
 	}
 	sample := ReadHostProcessesSample("", []ProcessTarget{{Name: "stale", Dir: dir2, VMType: "qemu"}})
-	if sample.Instances["stale"].FoundAny {
+	if len(sample.Instances["stale"].Processes) != 0 {
 		t.Errorf("stale boot-session should not find processes: %+v", sample.Instances["stale"])
 	}
 }
@@ -51,10 +51,7 @@ func TestReadHostProcessesSampleCurrentProcess(t *testing.T) {
 		t.Fatalf("host snapshot fields = %+v", snap)
 	}
 	inst := snap.Instances["self"]
-	if !inst.Supported || !inst.FoundAny || !inst.Complete || len(inst.Processes) == 0 || inst.MemoryBytes == 0 {
+	if len(inst.Processes) == 0 || !inst.MemoryKnown || inst.MemoryBytes == 0 {
 		t.Fatalf("instance process sample = %+v", inst)
-	}
-	if inst.MemoryMethod != MemoryMethodPSS && inst.MemoryMethod != MemoryMethodRSS {
-		t.Errorf("MemoryMethod = %v, want PSS or RSS", inst.MemoryMethod)
 	}
 }

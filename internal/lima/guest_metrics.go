@@ -6,7 +6,6 @@ import (
 	"errors"
 	"math"
 	"regexp"
-	"slices"
 	"strconv"
 	"strings"
 )
@@ -17,14 +16,10 @@ const (
 
 	guestMetricsScript = "printf '===STAT===\\n'\n" +
 		"grep '^cpu' /proc/stat 2>/dev/null || true\n" +
-		"printf '===LOAD===\\n'\n" +
-		"cat /proc/loadavg 2>/dev/null || true\n" +
 		"printf '===MEM===\\n'\n" +
 		"cat /proc/meminfo 2>/dev/null || true\n" +
 		"printf '===UPTIME===\\n'\n" +
 		"cat /proc/uptime 2>/dev/null || true\n" +
-		"printf '===KERNEL===\\n'\n" +
-		"cat /proc/sys/kernel/osrelease 2>/dev/null || true\n" +
 		"printf '===ROOTFS===\\n'\n" +
 		"LC_ALL=C df -P -k / 2>/dev/null || true\n" +
 		"printf '===BLOCK===\\n'\n" +
@@ -46,20 +41,10 @@ type GuestCPUTicks struct {
 	Idle  uint64
 }
 
-// GuestLoadAverage holds 1, 5 and 15 minute load averages from /proc/loadavg.
-type GuestLoadAverage struct {
-	One     float64
-	Five    float64
-	Fifteen float64
-}
-
-// GuestMemorySample holds memory and swap counters in bytes from /proc/meminfo.
+// GuestMemorySample holds memory counters in bytes from /proc/meminfo.
 type GuestMemorySample struct {
 	Total     uint64
 	Available uint64
-	SwapTotal uint64
-	SwapFree  uint64
-	SwapKnown bool
 }
 
 // GuestStorageSample holds root filesystem size, used and available bytes.
@@ -86,12 +71,8 @@ type GuestNetCounters struct {
 type GuestMetricsSample struct {
 	CPU              GuestCPUTicks
 	CPUKnown         bool
-	PerCPU           []GuestCPUTicks
-	PerCPUKnown      bool
 	VCPUs            int
 	VCPUsKnown       bool
-	Load             GuestLoadAverage
-	LoadKnown        bool
 	Memory           GuestMemorySample
 	MemoryKnown      bool
 	RootStorage      GuestStorageSample
@@ -100,14 +81,12 @@ type GuestMetricsSample struct {
 	DiskIOKnown      bool
 	NetIO            map[string]GuestNetCounters
 	NetIOKnown       bool
-	Kernel           string
-	KernelKnown      bool
 	UptimeSeconds    float64
 	UptimeKnown      bool
 }
 
-// GuestMetrics reads CPU, load, memory, swap, root filesystem, uptime and kernel
-// version from a running Linux instance using a single read-only command. It
+// GuestMetrics reads CPU, memory, uptime, root filesystem, disk and network
+// counters from a running Linux instance using a single read-only command. It
 // never starts a stopped instance.
 func (c Client) GuestMetrics(ctx context.Context, name string) (GuestMetricsSample, error) {
 	what := "read metrics of instance " + name
@@ -120,7 +99,7 @@ func (c Client) GuestMetrics(ctx context.Context, name string) (GuestMetricsSamp
 	if err != nil {
 		return GuestMetricsSample{}, err
 	}
-	sample, parseErr := ParseGuestMetrics(output, c.Redactor)
+	sample, parseErr := ParseGuestMetrics(output)
 	if parseErr != nil {
 		return GuestMetricsSample{}, unreadableOutput(what, parseErr)
 	}
@@ -129,7 +108,7 @@ func (c Client) GuestMetrics(ctx context.Context, name string) (GuestMetricsSamp
 
 // ParseGuestMetrics parses the delimited output produced by guestMetricsScript.
 // Partial samples succeed as long as at least one section yields valid data.
-func ParseGuestMetrics(output []byte, redactor Redactor) (GuestMetricsSample, error) {
+func ParseGuestMetrics(output []byte) (GuestMetricsSample, error) {
 	sections := splitSections(output)
 	var sample GuestMetricsSample
 
@@ -137,19 +116,12 @@ func ParseGuestMetrics(output []byte, redactor Redactor) (GuestMetricsSample, er
 		stat := parseGuestStat(statLines)
 		sample.CPU, sample.CPUKnown = stat.cpu, stat.cpuOK
 		sample.VCPUs, sample.VCPUsKnown = stat.vcpus, stat.vcpusOK
-		sample.PerCPU, sample.PerCPUKnown = stat.perCPU, stat.perCPUOK
-	}
-	if loadLines, ok := sections["LOAD"]; ok {
-		sample.Load, sample.LoadKnown = parseGuestLoad(loadLines)
 	}
 	if memLines, ok := sections["MEM"]; ok {
 		sample.Memory, sample.MemoryKnown = parseGuestMemory(memLines)
 	}
 	if uptimeLines, ok := sections["UPTIME"]; ok {
 		sample.UptimeSeconds, sample.UptimeKnown = parseGuestUptime(uptimeLines)
-	}
-	if kernelLines, ok := sections["KERNEL"]; ok {
-		sample.Kernel, sample.KernelKnown = parseGuestKernel(kernelLines, redactor)
 	}
 	if rootLines, ok := sections["ROOTFS"]; ok {
 		sample.RootStorage, sample.RootStorageKnown = parseGuestRootFS(rootLines)
@@ -168,9 +140,8 @@ func ParseGuestMetrics(output []byte, redactor Redactor) (GuestMetricsSample, er
 }
 
 func hasAnyGuestMetric(sample GuestMetricsSample) bool {
-	return sample.CPUKnown || sample.VCPUsKnown || sample.PerCPUKnown || sample.LoadKnown ||
-		sample.MemoryKnown || sample.RootStorageKnown || sample.DiskIOKnown || sample.NetIOKnown ||
-		sample.KernelKnown || sample.UptimeKnown
+	return sample.CPUKnown || sample.VCPUsKnown || sample.MemoryKnown || sample.RootStorageKnown ||
+		sample.DiskIOKnown || sample.NetIOKnown || sample.UptimeKnown
 }
 
 func splitSections(output []byte) map[string][]string {
@@ -179,7 +150,7 @@ func splitSections(output []byte) map[string][]string {
 	for line := range bytes.Lines(output) {
 		trimmed := strings.TrimRight(string(line), "\r\n")
 		switch trimmed {
-		case "===STAT===", "===LOAD===", "===MEM===", "===UPTIME===", "===KERNEL===", "===ROOTFS===",
+		case "===STAT===", "===MEM===", "===UPTIME===", "===ROOTFS===",
 			"===BLOCK===", "===DISKSTATS===", "===NETDEV===":
 			current = strings.Trim(trimmed, "=")
 			if _, exists := sections[current]; !exists {
@@ -195,22 +166,16 @@ func splitSections(output []byte) map[string][]string {
 }
 
 type parsedStat struct {
-	cpu      GuestCPUTicks
-	cpuOK    bool
-	vcpus    int
-	vcpusOK  bool
-	perCPU   []GuestCPUTicks
-	perCPUOK bool
+	cpu     GuestCPUTicks
+	cpuOK   bool
+	vcpus   int
+	vcpusOK bool
 }
 
-type indexedCPUTicks struct {
-	index int
-	ticks GuestCPUTicks
-}
-
+// parseGuestStat reads the aggregate "cpu" line and counts the "cpuN" lines,
+// one per vCPU.
 func parseGuestStat(lines []string) parsedStat {
 	var out parsedStat
-	var cores []indexedCPUTicks
 	for _, line := range lines {
 		fields := strings.Fields(line)
 		if len(fields) == 0 {
@@ -222,42 +187,11 @@ func parseGuestStat(lines []string) parsedStat {
 			}
 			continue
 		}
-		if core, isCore := parseIndexedCPU(fields); isCore {
+		if strings.HasPrefix(fields[0], "cpu") && isDigits(fields[0][3:]) {
 			out.vcpus++
-			if core.ticks.Total > 0 {
-				cores = append(cores, core)
-			}
 		}
 	}
 	out.vcpusOK = out.vcpus > 0
-	if len(cores) > 0 {
-		out.perCPU = sortIndexedCPUs(cores)
-		out.perCPUOK = true
-	}
-	return out
-}
-
-func parseIndexedCPU(fields []string) (indexedCPUTicks, bool) {
-	if !strings.HasPrefix(fields[0], "cpu") || !isDigits(fields[0][3:]) {
-		return indexedCPUTicks{}, false
-	}
-	idx, err := strconv.Atoi(fields[0][3:])
-	if err != nil || idx < 0 || idx >= 1024 {
-		return indexedCPUTicks{}, true
-	}
-	parsed, ok := parseCPUFields(fields[1:])
-	if !ok {
-		return indexedCPUTicks{}, true
-	}
-	return indexedCPUTicks{index: idx, ticks: parsed}, true
-}
-
-func sortIndexedCPUs(cores []indexedCPUTicks) []GuestCPUTicks {
-	slices.SortFunc(cores, func(a, b indexedCPUTicks) int { return a.index - b.index })
-	out := make([]GuestCPUTicks, len(cores))
-	for i, c := range cores {
-		out[i] = c.ticks
-	}
 	return out
 }
 
@@ -296,22 +230,6 @@ func isDigits(s string) bool {
 	return true
 }
 
-func parseGuestLoad(lines []string) (GuestLoadAverage, bool) {
-	for _, line := range lines {
-		fields := strings.Fields(line)
-		if len(fields) < 3 {
-			continue
-		}
-		one, ok1 := parseNonNegativeFloat(fields[0])
-		five, ok2 := parseNonNegativeFloat(fields[1])
-		fifteen, ok3 := parseNonNegativeFloat(fields[2])
-		if ok1 && ok2 && ok3 {
-			return GuestLoadAverage{One: one, Five: five, Fifteen: fifteen}, true
-		}
-	}
-	return GuestLoadAverage{}, false
-}
-
 func parseGuestMemory(lines []string) (GuestMemorySample, bool) {
 	values := map[string]uint64{}
 	for _, line := range lines {
@@ -338,15 +256,7 @@ func parseGuestMemory(lines []string) (GuestMemorySample, bool) {
 		}
 		avail = memFree + values["Buffers"] + values["Cached"]
 	}
-	sample := GuestMemorySample{Total: total, Available: avail}
-	swapTotal, hasSwapTotal := values["SwapTotal"]
-	swapFree, hasSwapFree := values["SwapFree"]
-	if hasSwapTotal && hasSwapFree {
-		sample.SwapTotal = swapTotal
-		sample.SwapFree = swapFree
-		sample.SwapKnown = true
-	}
-	return sample, true
+	return GuestMemorySample{Total: total, Available: avail}, true
 }
 
 func parseGuestUptime(lines []string) (float64, bool) {
@@ -360,17 +270,6 @@ func parseGuestUptime(lines []string) (float64, bool) {
 		}
 	}
 	return 0, false
-}
-
-func parseGuestKernel(lines []string, redactor Redactor) (string, bool) {
-	for _, line := range lines {
-		stripped := ansiEscape.ReplaceAllString(line, "")
-		clean := sanitize(redactor.Redact(stripped))
-		if clean != "" {
-			return clean, true
-		}
-	}
-	return "", false
 }
 
 func parseGuestRootFS(lines []string) (GuestStorageSample, bool) {

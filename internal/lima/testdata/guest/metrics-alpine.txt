@@ -4,8 +4,6 @@ cpu0 11250 2 3000 85000 125 0 25 0 0 0
 cpu1 11250 3 3000 85000 125 0 25 0 0 0
 cpu2 11250 2 3000 85000 125 0 25 0 0 0
 cpu3 11250 3 3000 85000 125 0 25 0 0 0
-===LOAD===
-0.08 0.12 0.10 1/94 812
 ===MEM===
 MemTotal:        2048000 kB
 MemFree:          800000 kB
@@ -16,8 +14,6 @@ SwapTotal:             0 kB
 SwapFree:              0 kB
 ===UPTIME===
 1842.90 7100.20
-===KERNEL===
-6.12.15-0-virt
 ===ROOTFS===
 Filesystem           1024-blocks    Used Available Capacity Mounted on
 /dev/vda3             19986432   1572864  17381248   8% /
