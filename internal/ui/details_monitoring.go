@@ -69,25 +69,45 @@ type monitoringView struct {
 	memory   *widget.Label
 	swap     *widget.Label
 	rootFS   *widget.Label
+	diskIO   *widget.Label
+	netIO    *widget.Label
+	netTotal *widget.Label
 	hostDisk *widget.Label
 	kernel   *widget.Label
 	uptime   *widget.Label
 	updated  *widget.Label
 
+	cpuTrigger    *metricTrigger
+	memoryTrigger *metricTrigger
+	diskTrigger   *metricTrigger
+	netTrigger    *metricTrigger
+
 	content  *container.Scroll
 	instance string
 }
 
-func newMonitoringView(onToggle func(bool)) *monitoringView {
+func newMonitoringView(onToggle func(bool), onOpenChart func(inventory.ChartMetric, fyne.Focusable)) *monitoringView {
 	cell := func(title string) (fyne.CanvasObject, *widget.Label) {
 		value := newMonitoringValueLabel()
 		return tightBox(detailCaptionLabel(title), value), value
 	}
-	cpuBox, cpu := cell("Guest CPU")
+	triggerCell := func(title string, metric inventory.ChartMetric) (fyne.CanvasObject, *metricTrigger, *widget.Label) {
+		value := newMonitoringValueLabel()
+		trigger := newMetricTrigger(title, func(opener fyne.Focusable) {
+			if onOpenChart != nil {
+				onOpenChart(metric, opener)
+			}
+		}, nil)
+		return tightBox(trigger, value), trigger, value
+	}
+	cpuBox, cpuTrigger, cpu := triggerCell("Guest CPU", inventory.ChartGuestCPU)
 	loadBox, load := cell("Load average")
-	memBox, mem := cell("Guest memory")
+	memBox, memTrigger, mem := triggerCell("Guest memory", inventory.ChartGuestMemory)
 	swapBox, swap := cell("Swap")
 	rootBox, rootFS := cell("Root filesystem")
+	diskIOBox, diskTrigger, diskIO := triggerCell("Storage I/O", inventory.ChartGuestStorageIO)
+	netIOBox, netTrigger, netIO := triggerCell("Network I/O", inventory.ChartGuestNetworkIO)
+	netTotalBox, netTotal := cell("Network total")
 	hostDiskBox, hostDisk := cell("Host disk used")
 	kernelBox, kernel := cell("Kernel")
 	uptimeBox, uptime := cell("Uptime")
@@ -102,7 +122,8 @@ func newMonitoringView(onToggle func(bool)) *monitoringView {
 	disabledNote := wrappedLabel(instanceMonitoringDisabledNote)
 	grid := compactBox(
 		container.NewGridWithColumns(3, cpuBox, loadBox, memBox),
-		container.NewGridWithColumns(3, swapBox, rootBox, hostDiskBox),
+		container.NewGridWithColumns(3, swapBox, rootBox, diskIOBox),
+		container.NewGridWithColumns(3, netIOBox, netTotalBox, hostDiskBox),
 		container.NewGridWithColumns(3, kernelBox, uptimeBox, updatedBox),
 	)
 
@@ -113,21 +134,28 @@ func newMonitoringView(onToggle func(bool)) *monitoringView {
 		grid,
 	)
 	view := &monitoringView{
-		toggle:       toggle,
-		status:       status,
-		notice:       notice,
-		disabledNote: disabledNote,
-		grid:         grid,
-		cpu:          cpu,
-		load:         load,
-		memory:       mem,
-		swap:         swap,
-		rootFS:       rootFS,
-		hostDisk:     hostDisk,
-		kernel:       kernel,
-		uptime:       uptime,
-		updated:      updated,
-		content:      container.NewVScroll(rows),
+		toggle:        toggle,
+		status:        status,
+		notice:        notice,
+		disabledNote:  disabledNote,
+		grid:          grid,
+		cpu:           cpu,
+		load:          load,
+		memory:        mem,
+		swap:          swap,
+		rootFS:        rootFS,
+		diskIO:        diskIO,
+		netIO:         netIO,
+		netTotal:      netTotal,
+		hostDisk:      hostDisk,
+		kernel:        kernel,
+		uptime:        uptime,
+		updated:       updated,
+		cpuTrigger:    cpuTrigger,
+		memoryTrigger: memTrigger,
+		diskTrigger:   diskTrigger,
+		netTrigger:    netTrigger,
+		content:       container.NewVScroll(rows),
 	}
 	view.show(inventory.InstanceMonitorSnapshot{})
 	return view
@@ -161,6 +189,9 @@ func (v *monitoringView) show(snap inventory.InstanceMonitorSnapshot) {
 	setText(v.memory, formatMemoryUsage(snap.Memory))
 	setText(v.swap, formatSwapUsage(snap.Swap))
 	setText(v.rootFS, formatStorageUsage(snap.RootStorage))
+	setText(v.diskIO, formatStorageActivity(snap.StorageIO))
+	setText(v.netIO, formatNetworkRates(snap.NetworkIO))
+	setText(v.netTotal, formatNetworkTotals(snap.NetworkIO))
 	setText(v.hostDisk, formatHostDiskFootprint(snap.HostDiskBytes, snap.HostDiskKnown))
 	setText(v.kernel, formatOptionalString(snap.Kernel, snap.KernelKnown))
 	setText(v.uptime, formatOptionalUptime(snap.Uptime, snap.UptimeKnown))
@@ -310,4 +341,34 @@ func formatLastUpdated(t time.Time) string {
 		return notAvailable
 	}
 	return t.Local().Format(monitoringTimeFormat)
+}
+
+func formatStorageActivity(activity inventory.StorageActivity) string {
+	if !activity.Known {
+		return notAvailable
+	}
+	return fmt.Sprintf("R: %s · W: %s",
+		FormatByteRate(activity.ReadBytesPerSec),
+		FormatByteRate(activity.WriteBytesPerSec),
+	)
+}
+
+func formatNetworkRates(activity inventory.NetworkActivity) string {
+	if !activity.RatesKnown {
+		return notAvailable
+	}
+	return fmt.Sprintf("RX: %s · TX: %s",
+		FormatBitRate(activity.RXBitsPerSec),
+		FormatBitRate(activity.TXBitsPerSec),
+	)
+}
+
+func formatNetworkTotals(activity inventory.NetworkActivity) string {
+	if !activity.TotalsKnown {
+		return notAvailable
+	}
+	return fmt.Sprintf("RX %s · TX %s (since boot)",
+		FormatIECBytes(activity.TotalRXBytes),
+		FormatIECBytes(activity.TotalTXBytes),
+	)
 }

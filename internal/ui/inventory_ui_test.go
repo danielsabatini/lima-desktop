@@ -123,8 +123,9 @@ type fakeServices struct {
 }
 
 type fakeMonitorPoll struct {
-	ctx   context.Context
-	cycle func(context.Context)
+	ctx      context.Context
+	interval time.Duration
+	cycle    func(context.Context)
 }
 
 func (f *fakeServices) report(progress lima.ProgressFunc) {
@@ -436,8 +437,8 @@ func (f *fakeServices) dispatcher() dispatcher {
 			f.polls++
 			f.poll = cycle
 		},
-		monitorPoll: func(ctx context.Context, _ time.Duration, cycle func(context.Context)) {
-			f.monitorPolls = append(f.monitorPolls, fakeMonitorPoll{ctx: ctx, cycle: cycle})
+		monitorPoll: func(ctx context.Context, interval time.Duration, cycle func(context.Context)) {
+			f.monitorPolls = append(f.monitorPolls, fakeMonitorPoll{ctx: ctx, interval: interval, cycle: cycle})
 			hold(&f.held)(func() {
 				cycle(ctx)
 			})

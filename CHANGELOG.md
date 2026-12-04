@@ -26,6 +26,14 @@ O formato segue [Keep a Changelog 1.1](https://keepachangelog.com/en/1.1.0/), e 
 
 ### Added
 
+- Atividade de disco e rede na aba **Monitoring** (**Storage I/O** em `B/s`–`GiB/s` sem dupla contagem
+  de partições, **Network I/O** em `bps`–`Gbps` e **Network total** desde o boot sem loopback nem
+  interfaces de containers/bridges), histórico limitado em memória sem persistência entre execuções,
+  abertura de gráficos temporais sob demanda ao clicar ou acionar por teclado em métricas da VM
+  (incluindo uso por vCPU em **Guest CPU**) e do computador (**Host CPU** e **Host memory** sobre
+  **Resources**), com lacunas reais sem interpolação e retenção consultável após desligar a instância;
+  e configuração validada de intervalo (`2`–`60 s`, padrão `5 s`) e retenção (`5`–`60 min`, padrão
+  `15 min`) em **Settings → Monitoring**.
 - Monitoramento local de recursos somente leitura (desabilitado por padrão, sem agentes nas VMs e
   sem privilégios elevados): botão **Resources** na barra superior com consumo do computador (CPU,
   memória e armazenamento do Lima) e resumo consolidado dos recursos configurados nas instâncias em

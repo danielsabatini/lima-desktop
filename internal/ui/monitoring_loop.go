@@ -5,12 +5,12 @@ import (
 	"errors"
 	"time"
 
+	"lima-desktop/internal/environment"
 	"lima-desktop/internal/inventory"
 	"lima-desktop/internal/lima"
 )
 
 const (
-	monitoringInterval  = 5 * time.Second
 	hostCollectTimeout  = 2 * time.Second
 	guestCollectTimeout = 4 * time.Second
 )
@@ -61,34 +61,46 @@ func (w *Window) startHostMonitor() {
 	ctx, cancel := context.WithCancel(w.ctx)
 	w.hostMonitorCancel = cancel
 	env := w.env
-	readHost := w.services.ReadHostMetrics
-	monitor := w.monitor
-	dispatch := w.dispatch
+	interval, _ := w.monitor.Timing()
 
-	w.dispatch.monitorPoll(ctx, monitoringInterval, func(cycleCtx context.Context) {
-		gen, ok := monitor.HostTarget()
-		if !ok || cycleCtx.Err() != nil {
+	w.dispatch.monitorPoll(ctx, interval, func(cycleCtx context.Context) {
+		w.collectHostOnce(cycleCtx, env)
+	})
+}
+
+func (w *Window) collectHostOnce(cycleCtx context.Context, env environment.Environment) {
+	gen, ok := w.monitor.HostTarget()
+	if !ok || cycleCtx.Err() != nil {
+		return
+	}
+	readCtx, readCancel := context.WithTimeout(cycleCtx, hostCollectTimeout)
+	sample, err := w.services.ReadHostMetrics(readCtx, env)
+	readCancel()
+	if cycleCtx.Err() != nil {
+		return
+	}
+	var formattedErr error
+	if err != nil {
+		formattedErr = errors.New(monitoringProblem("read host metrics", err))
+	}
+	w.monitor.RecordHost(gen, sample, formattedErr, w.dispatch.now())
+	w.notifyHostMonitoringUI(cycleCtx)
+}
+
+func (w *Window) notifyHostMonitoringUI(ctx context.Context) {
+	if w.ctx.Err() != nil || ctx.Err() != nil {
+		return
+	}
+	w.dispatch.onUI(func() {
+		if w.ctx.Err() != nil {
 			return
 		}
-		readCtx, readCancel := context.WithTimeout(cycleCtx, hostCollectTimeout)
-		sample, err := readHost(readCtx, env)
-		readCancel()
-		if cycleCtx.Err() != nil {
-			return
+		if w.resourcing != nil {
+			w.resourcing.refresh()
 		}
-		var formattedErr error
-		if err != nil {
-			formattedErr = errors.New(monitoringProblem("read host metrics", err))
+		if w.charting != nil && (w.charting.metric == inventory.ChartHostCPU || w.charting.metric == inventory.ChartHostMemory) {
+			w.charting.refresh()
 		}
-		monitor.RecordHost(gen, sample, formattedErr, dispatch.now())
-		if w.ctx.Err() != nil || cycleCtx.Err() != nil {
-			return
-		}
-		dispatch.onUI(func() {
-			if w.ctx.Err() == nil && w.resourcing != nil {
-				w.resourcing.refresh()
-			}
-		})
 	})
 }
 
@@ -118,9 +130,30 @@ func (w *Window) restartInstanceMonitor() {
 	ctx, cancel := context.WithCancel(w.ctx)
 	w.instanceMonitorCancel = cancel
 	guestFn, dirSizeFn := w.guestMetrics, w.services.AllocatedDirSize
-	w.dispatch.monitorPoll(ctx, monitoringInterval, func(cycleCtx context.Context) {
+	interval, _ := w.monitor.Timing()
+	w.dispatch.monitorPoll(ctx, interval, func(cycleCtx context.Context) {
 		w.collectInstanceOnce(cycleCtx, name, gen, guestFn, dirSizeFn)
 	})
+}
+
+func (w *Window) setMonitoringTiming(intervalSeconds, retentionMinutes int) error {
+	interval := time.Duration(intervalSeconds) * time.Second
+	retention := time.Duration(retentionMinutes) * time.Minute
+	if err := w.monitor.SetTiming(interval, retention, w.dispatch.now()); err != nil {
+		return err
+	}
+	saveMonitoringTimingPrefs(w.preferences, intervalSeconds, retentionMinutes)
+	if w.monitor.HostSnapshot().Enabled {
+		w.startHostMonitor()
+	}
+	if w.monitor.InstanceSnapshot().Enabled {
+		w.restartInstanceMonitor()
+	}
+	w.details.showMonitoring(w.monitor.InstanceSnapshot())
+	if w.charting != nil {
+		w.charting.refresh()
+	}
+	return nil
 }
 
 func (w *Window) startHostDiskOnlyRead(name, dir string, gen uint64) {
@@ -194,14 +227,19 @@ func (w *Window) notifyMonitoringUI(ctx context.Context) {
 		return
 	}
 	w.dispatch.onUI(func() {
-		if w.ctx.Err() == nil {
-			w.details.showMonitoring(w.monitor.InstanceSnapshot())
+		if w.ctx.Err() != nil {
+			return
+		}
+		snap := w.monitor.InstanceSnapshot()
+		w.details.showMonitoring(snap)
+		if w.charting != nil && w.charting.targetName == snap.InstanceName {
+			w.charting.refresh()
 		}
 	})
 }
 
 func guestSampleFromLima(s lima.GuestMetricsSample) inventory.GuestSample {
-	return inventory.GuestSample{
+	sample := inventory.GuestSample{
 		CPUTotal:         s.CPU.Total,
 		CPUIdle:          s.CPU.Idle,
 		CPUKnown:         s.CPUKnown,
@@ -223,7 +261,29 @@ func guestSampleFromLima(s lima.GuestMetricsSample) inventory.GuestSample {
 		KernelKnown:      s.KernelKnown,
 		UptimeSeconds:    s.UptimeSeconds,
 		UptimeKnown:      s.UptimeKnown,
+		PerCPUKnown:      s.PerCPUKnown,
+		DiskIOKnown:      s.DiskIOKnown,
+		NetIOKnown:       s.NetIOKnown,
 	}
+	if len(s.PerCPU) > 0 {
+		sample.PerCPU = make([]inventory.CPUTicks, len(s.PerCPU))
+		for i, c := range s.PerCPU {
+			sample.PerCPU[i] = inventory.CPUTicks(c)
+		}
+	}
+	if len(s.DiskIO) > 0 {
+		sample.DiskIO = make(map[string]inventory.DiskCounters, len(s.DiskIO))
+		for k, v := range s.DiskIO {
+			sample.DiskIO[k] = inventory.DiskCounters(v)
+		}
+	}
+	if len(s.NetIO) > 0 {
+		sample.NetIO = make(map[string]inventory.NetCounters, len(s.NetIO))
+		for k, v := range s.NetIO {
+			sample.NetIO[k] = inventory.NetCounters(v)
+		}
+	}
+	return sample
 }
 
 func monitoringProblem(what string, err error) string {
@@ -232,6 +292,30 @@ func monitoringProblem(what string, err error) string {
 		return FormatError("Could not "+structured.Context, structured.Cause, structured.SuggestedAction)
 	}
 	return FormatError("Could not "+what, err.Error(), "")
+}
+
+func (w *Window) reconcileOpenChart(instances []lima.Instance, instancesKnown bool) {
+	if w.charting == nil {
+		return
+	}
+	if w.charting.metric == inventory.ChartHostCPU || w.charting.metric == inventory.ChartHostMemory {
+		w.charting.refresh()
+		return
+	}
+	if instancesKnown {
+		found := false
+		for _, inst := range instances {
+			if inst.Name == w.charting.targetName {
+				found = true
+				break
+			}
+		}
+		if !found {
+			w.charting.close()
+			return
+		}
+	}
+	w.charting.refresh()
 }
 
 func (w *Window) allocationSummary(hostSnap inventory.HostSnapshot) inventory.AllocationSummary {

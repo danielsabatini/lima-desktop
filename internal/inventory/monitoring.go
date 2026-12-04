@@ -1,7 +1,9 @@
 package inventory
 
 import (
+	"errors"
 	"math"
+	"slices"
 	"sync"
 	"time"
 
@@ -110,6 +112,12 @@ type GuestSample struct {
 	KernelKnown      bool
 	UptimeSeconds    float64
 	UptimeKnown      bool
+	PerCPU           []CPUTicks
+	PerCPUKnown      bool
+	DiskIO           map[string]DiskCounters
+	DiskIOKnown      bool
+	NetIO            map[string]NetCounters
+	NetIOKnown       bool
 }
 
 // HostSnapshot holds the latest evaluated host metrics and collection status.
@@ -149,6 +157,7 @@ type InstanceMonitorSnapshot struct {
 	InstanceName    string
 	Status          CollectionStatus
 	CPUPercent      MetricPercent
+	PerCPU          []PerVCPUUsage
 	GuestVCPUs      int
 	GuestVCPUsKnown bool
 	Load            LoadAverage
@@ -156,12 +165,15 @@ type InstanceMonitorSnapshot struct {
 	Memory          MemoryUsage
 	Swap            SwapUsage
 	RootStorage     StorageUsage
+	StorageIO       StorageActivity
+	NetworkIO       NetworkActivity
 	HostDiskBytes   uint64
 	HostDiskKnown   bool
 	Kernel          string
 	KernelKnown     bool
 	Uptime          time.Duration
 	UptimeKnown     bool
+	HasHistory      bool
 	LastUpdated     time.Time
 	Error           string
 }
@@ -170,20 +182,7 @@ type InstanceMonitorSnapshot struct {
 // cumulative counter samples. Invalid time deltas, counter resets and large
 // gaps return Known = false.
 func CPUPercent(prevTotal, prevIdle, currTotal, currIdle uint64, gap time.Duration) MetricPercent {
-	if gap <= 0 || gap > maxSampleGap {
-		return MetricPercent{}
-	}
-	if currTotal <= prevTotal || currIdle < prevIdle {
-		return MetricPercent{}
-	}
-	deltaTotal := currTotal - prevTotal
-	deltaIdle := currIdle - prevIdle
-	if deltaIdle > deltaTotal {
-		return MetricPercent{}
-	}
-	pct := float64(deltaTotal-deltaIdle) / float64(deltaTotal) * 100
-	pct = max(0, min(100, pct))
-	return MetricPercent{Value: pct, Known: true}
+	return CPUPercentWithGap(prevTotal, prevIdle, currTotal, currIdle, gap, maxSampleGap)
 }
 
 // ComputeMemoryUsage derives used memory and percentage from total and available bytes.
@@ -289,6 +288,10 @@ func accumulateInstanceAllocation(summary *AllocationSummary, instance lima.Inst
 type MonitorState struct {
 	mu sync.Mutex
 
+	interval  time.Duration
+	retention time.Duration
+	history   *HistoryStore
+
 	hostEnabled bool
 	hostGen     uint64
 	hostPrevCPU CPUTicks
@@ -305,6 +308,9 @@ type MonitorState struct {
 	selectedDir          string
 	selectedStarting     bool
 	guestPrevCPU         CPUTicks
+	guestPrevPerCPU      []CPUTicks
+	guestPrevDisk        map[string]DiskCounters
+	guestPrevNet         map[string]NetCounters
 	guestPrevUptime      float64
 	guestPrevUptimeKnown bool
 	guestPrevAt          time.Time
@@ -316,9 +322,40 @@ type MonitorState struct {
 // disabled by default.
 func NewMonitorState() *MonitorState {
 	return &MonitorState{
-		host:     HostSnapshot{Status: MonitorDisabled},
-		instance: InstanceMonitorSnapshot{Status: MonitorDisabled},
+		interval:  DefaultCollectionInterval,
+		retention: DefaultHistoryRetention,
+		history:   NewHistoryStore(),
+		host:      HostSnapshot{Status: MonitorDisabled},
+		instance:  InstanceMonitorSnapshot{Status: MonitorDisabled},
 	}
+}
+
+// SetTiming validates and applies collection interval and history retention.
+func (s *MonitorState) SetTiming(interval, retention time.Duration, now time.Time) error {
+	if interval < MinCollectionInterval || interval > MaxCollectionInterval {
+		return errors.New("collection interval must be between 2 and 60 seconds")
+	}
+	if retention < MinHistoryRetention || retention > MaxHistoryRetention {
+		return errors.New("history retention must be between 5 and 60 minutes")
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.interval = interval
+	s.retention = retention
+	if !now.IsZero() {
+		s.history.TrimAll(now, retention)
+	}
+	if s.selectedKnown {
+		s.instance.HasHistory = s.history.HasInstanceHistory(s.selectedName, now, s.retention)
+	}
+	return nil
+}
+
+// Timing returns the active collection interval and history retention window.
+func (s *MonitorState) Timing() (interval, retention time.Duration) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.interval, s.retention
 }
 
 // SetHostEnabled enables or disables host monitoring and invalidates prior baselines.
@@ -334,6 +371,7 @@ func (s *MonitorState) SetHostEnabled(enabled bool) {
 	s.hostPrevAt = time.Time{}
 	s.hostHasPrev = false
 	if !enabled {
+		s.history.AppendGapHost(s.retention)
 		s.host = HostSnapshot{Enabled: false, Status: MonitorDisabled}
 		return
 	}
@@ -349,6 +387,9 @@ func (s *MonitorState) SetInstanceEnabled(enabled bool) {
 	}
 	s.instanceEnabled = enabled
 	s.instanceGen++
+	if !enabled && s.selectedKnown {
+		s.history.AppendGapInstance(s.selectedName, s.retention)
+	}
 	s.clearGuestBaseline()
 	s.resetInstanceSnapshot()
 }
@@ -388,7 +429,15 @@ func (s *MonitorState) SelectInstance(instance *lima.Instance, starting bool) {
 func (s *MonitorState) ObserveInstances(instances []lima.Instance, instancesKnown bool, isStarting func(string) bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if !instancesKnown || !s.selectedKnown {
+	if !instancesKnown {
+		return
+	}
+	active := make(map[string]bool, len(instances))
+	for _, instance := range instances {
+		active[instance.Name] = true
+	}
+	s.history.DeleteMissing(active)
+	if !s.selectedKnown {
 		return
 	}
 	for _, instance := range instances {
@@ -428,11 +477,15 @@ func (s *MonitorState) applySelectedChange(instance lima.Instance, starting bool
 	}
 	prevDir := s.selectedDir
 	prevHostDisk, prevHostDiskKnown := s.instance.HostDiskBytes, s.instance.HostDiskKnown
+	wasRunning := s.selectedState == lima.StateRunning && !s.selectedStarting
 	s.selectedState = instance.State
 	s.selectedOS = instance.OS
 	s.selectedDir = instance.Dir
 	s.selectedStarting = starting
 	s.instanceGen++
+	if wasRunning && instance.State != lima.StateRunning {
+		s.history.AppendGapInstance(s.selectedName, s.retention)
+	}
 	s.clearGuestBaseline()
 	s.resetInstanceSnapshot()
 	if prevDir == s.selectedDir && s.instanceEnabled {
@@ -443,6 +496,9 @@ func (s *MonitorState) applySelectedChange(instance lima.Instance, starting bool
 
 func (s *MonitorState) clearGuestBaseline() {
 	s.guestPrevCPU = CPUTicks{}
+	s.guestPrevPerCPU = nil
+	s.guestPrevDisk = nil
+	s.guestPrevNet = nil
 	s.guestPrevUptime = 0
 	s.guestPrevUptimeKnown = false
 	s.guestPrevAt = time.Time{}
@@ -453,6 +509,9 @@ func (s *MonitorState) resetInstanceSnapshot() {
 	snap := InstanceMonitorSnapshot{
 		Enabled:      s.instanceEnabled,
 		InstanceName: s.selectedName,
+	}
+	if s.selectedKnown {
+		snap.HasHistory = s.history.HasInstanceHistory(s.selectedName, time.Time{}, s.retention)
 	}
 	switch {
 	case !s.instanceEnabled:
@@ -507,31 +566,19 @@ func (s *MonitorState) RecordHost(gen uint64, sample HostSample, err error, now 
 		} else {
 			s.host.Status = MonitorFailed
 		}
+		s.history.RecordHostGap(ChartHostCPU, now, s.retention)
+		s.history.RecordHostGap(ChartHostMemory, now, s.retention)
 		return
 	}
 	s.host.LogicalCPUs = sample.LogicalCPUs
 	s.host.LogicalCPUsKnown = sample.LogicalCPUs > 0
-	if sample.CPUKnown {
-		if s.hostHasPrev {
-			s.host.CPUPercent = CPUPercent(
-				s.hostPrevCPU.Total, s.hostPrevCPU.Idle,
-				sample.CPUTotal, sample.CPUIdle,
-				now.Sub(s.hostPrevAt),
-			)
-		} else {
-			s.host.CPUPercent = MetricPercent{}
-		}
-		s.hostPrevCPU = CPUTicks{Total: sample.CPUTotal, Idle: sample.CPUIdle}
-		s.hostPrevAt = now
-		s.hostHasPrev = true
-	} else {
-		s.host.CPUPercent = MetricPercent{}
-		s.hostHasPrev = false
-	}
+	s.updateHostCPU(sample, now)
 	if sample.MemoryKnown {
 		s.host.Memory = ComputeMemoryUsage(sample.MemTotal, sample.MemAvailable)
+		s.history.RecordHostPoint(ChartHostMemory, HistoryPoint{At: now, Value: s.host.Memory.Percent, Valid: true}, s.retention)
 	} else {
 		s.host.Memory = MemoryUsage{}
+		s.history.RecordHostGap(ChartHostMemory, now, s.retention)
 	}
 	if sample.StorageKnown {
 		s.host.Storage = ComputeStorageUsage(sample.StorageTotal, sample.StorageUsed, sample.StorageAvailable)
@@ -541,6 +588,32 @@ func (s *MonitorState) RecordHost(gen uint64, sample HostSample, err error, now 
 	s.host.LastUpdated = now
 	s.host.Error = ""
 	s.host.Status = MonitorCurrent
+}
+
+func (s *MonitorState) updateHostCPU(sample HostSample, now time.Time) {
+	if !sample.CPUKnown {
+		s.host.CPUPercent = MetricPercent{}
+		s.hostHasPrev = false
+		s.history.RecordHostGap(ChartHostCPU, now, s.retention)
+		return
+	}
+	if s.hostHasPrev {
+		s.host.CPUPercent = CPUPercentWithGap(
+			s.hostPrevCPU.Total, s.hostPrevCPU.Idle,
+			sample.CPUTotal, sample.CPUIdle,
+			now.Sub(s.hostPrevAt), MaxGapForInterval(s.interval),
+		)
+	} else {
+		s.host.CPUPercent = MetricPercent{}
+	}
+	if s.host.CPUPercent.Known {
+		s.history.RecordHostPoint(ChartHostCPU, HistoryPoint{At: now, Value: s.host.CPUPercent.Value, Valid: true}, s.retention)
+	} else {
+		s.history.RecordHostGap(ChartHostCPU, now, s.retention)
+	}
+	s.hostPrevCPU = CPUTicks{Total: sample.CPUTotal, Idle: sample.CPUIdle}
+	s.hostPrevAt = now
+	s.hostHasPrev = true
 }
 
 // RecordInstance records a selected-instance collection attempt if still current.
@@ -561,58 +634,128 @@ func (s *MonitorState) RecordInstance(
 		return
 	}
 	if guestErr != nil {
-		s.recordInstanceError(guestErr)
+		s.recordInstanceError(guestErr, now)
 		return
 	}
 	s.applyGuestSample(guest, now)
 }
 
-func (s *MonitorState) recordInstanceError(err error) {
+func (s *MonitorState) recordInstanceError(err error, now time.Time) {
 	s.instance.Error = err.Error()
 	if !s.instance.LastUpdated.IsZero() {
 		s.instance.Status = MonitorStale
 	} else {
 		s.instance.Status = MonitorFailed
 	}
+	for _, metric := range []ChartMetric{ChartGuestCPU, ChartGuestMemory, ChartGuestStorageIO, ChartGuestNetworkIO} {
+		s.history.RecordInstanceGap(s.selectedName, metric, now, s.retention)
+	}
+	s.instance.HasHistory = s.history.HasInstanceHistory(s.selectedName, now, s.retention)
 }
 
 func (s *MonitorState) applyGuestSample(guest GuestSample, now time.Time) {
 	rebooted := guest.UptimeKnown && s.guestPrevUptimeKnown && guest.UptimeSeconds < s.guestPrevUptime
-	s.updateGuestCPU(guest, rebooted, now)
+	gap := now.Sub(s.guestPrevAt)
+	maxGap := MaxGapForInterval(s.interval)
+	s.updateGuestCPU(guest, rebooted, gap, maxGap, now)
+	s.updateGuestActivity(guest, rebooted, gap, maxGap, now)
 
 	s.instance.GuestVCPUs = guest.VCPUs
 	s.instance.GuestVCPUsKnown = guest.VCPUsKnown && guest.VCPUs > 0
 	s.instance.Load = guest.Load
 	s.instance.LoadKnown = guest.LoadKnown
 	s.instance.Memory = guestMemoryUsage(guest)
+	s.recordInstanceMemoryHistory(now)
 	s.instance.Swap = ComputeSwapUsage(guest.SwapTotal, guest.SwapFree, guest.SwapKnown)
 	s.instance.RootStorage = guestStorageUsage(guest)
-	s.instance.Kernel = guest.Kernel
-	s.instance.KernelKnown = guest.KernelKnown && guest.Kernel != ""
-	s.updateGuestUptime(guest)
+	s.kernelAndUptime(guest)
+	s.instance.HasHistory = s.history.HasInstanceHistory(s.selectedName, now, s.retention)
 	s.instance.LastUpdated = now
 	s.instance.Error = ""
 	s.instance.Status = MonitorCurrent
 }
 
-func (s *MonitorState) updateGuestCPU(guest GuestSample, rebooted bool, now time.Time) {
+func (s *MonitorState) kernelAndUptime(guest GuestSample) {
+	s.instance.Kernel = guest.Kernel
+	s.instance.KernelKnown = guest.KernelKnown && guest.Kernel != ""
+	s.updateGuestUptime(guest)
+}
+
+func (s *MonitorState) recordInstanceMemoryHistory(now time.Time) {
+	if s.instance.Memory.Known {
+		s.history.RecordInstancePoint(s.selectedName, ChartGuestMemory,
+			HistoryPoint{At: now, Value: s.instance.Memory.Percent, Valid: true}, s.retention)
+		return
+	}
+	s.history.RecordInstanceGap(s.selectedName, ChartGuestMemory, now, s.retention)
+}
+
+func (s *MonitorState) updateGuestCPU(guest GuestSample, rebooted bool, gap, maxGap time.Duration, now time.Time) {
 	if !guest.CPUKnown {
 		s.instance.CPUPercent = MetricPercent{}
+		s.instance.PerCPU = nil
 		s.guestHasPrev = false
+		s.guestPrevPerCPU = nil
+		s.history.RecordInstanceGap(s.selectedName, ChartGuestCPU, now, s.retention)
 		return
 	}
 	if s.guestHasPrev && !rebooted {
-		s.instance.CPUPercent = CPUPercent(
+		s.instance.CPUPercent = CPUPercentWithGap(
 			s.guestPrevCPU.Total, s.guestPrevCPU.Idle,
 			guest.CPUTotal, guest.CPUIdle,
-			now.Sub(s.guestPrevAt),
+			gap, maxGap,
 		)
 	} else {
 		s.instance.CPUPercent = MetricPercent{}
 	}
+	if guest.PerCPUKnown {
+		s.instance.PerCPU = ComputePerVCPU(s.guestPrevPerCPU, guest.PerCPU, gap, maxGap, s.guestHasPrev, rebooted)
+		s.guestPrevPerCPU = slices.Clone(guest.PerCPU)
+	} else {
+		s.instance.PerCPU = nil
+		s.guestPrevPerCPU = nil
+	}
+	if s.instance.CPUPercent.Known {
+		s.history.RecordInstancePoint(s.selectedName, ChartGuestCPU,
+			HistoryPoint{At: now, Value: s.instance.CPUPercent.Value, Valid: true}, s.retention)
+	} else {
+		s.history.RecordInstanceGap(s.selectedName, ChartGuestCPU, now, s.retention)
+	}
 	s.guestPrevCPU = CPUTicks{Total: guest.CPUTotal, Idle: guest.CPUIdle}
 	s.guestPrevAt = now
 	s.guestHasPrev = true
+}
+
+func (s *MonitorState) updateGuestActivity(guest GuestSample, rebooted bool, gap, maxGap time.Duration, now time.Time) {
+	if guest.DiskIOKnown {
+		s.instance.StorageIO = ComputeStorageActivity(s.guestPrevDisk, guest.DiskIO, gap, maxGap, s.guestPrevDisk != nil, rebooted)
+		s.guestPrevDisk = cloneDiskCounters(guest.DiskIO)
+	} else {
+		s.instance.StorageIO = StorageActivity{}
+		s.guestPrevDisk = nil
+	}
+	if s.instance.StorageIO.Known {
+		s.history.RecordInstancePoint(s.selectedName, ChartGuestStorageIO,
+			HistoryPoint{At: now, Value: s.instance.StorageIO.ReadBytesPerSec, Secondary: s.instance.StorageIO.WriteBytesPerSec, Valid: true},
+			s.retention)
+	} else {
+		s.history.RecordInstanceGap(s.selectedName, ChartGuestStorageIO, now, s.retention)
+	}
+
+	if guest.NetIOKnown {
+		s.instance.NetworkIO = ComputeNetworkActivity(s.guestPrevNet, guest.NetIO, gap, maxGap, s.guestPrevNet != nil, rebooted)
+		s.guestPrevNet = cloneNetCounters(guest.NetIO)
+	} else {
+		s.instance.NetworkIO = NetworkActivity{}
+		s.guestPrevNet = nil
+	}
+	if s.instance.NetworkIO.RatesKnown {
+		s.history.RecordInstancePoint(s.selectedName, ChartGuestNetworkIO,
+			HistoryPoint{At: now, Value: s.instance.NetworkIO.RXBitsPerSec, Secondary: s.instance.NetworkIO.TXBitsPerSec, Valid: true},
+			s.retention)
+	} else {
+		s.history.RecordInstanceGap(s.selectedName, ChartGuestNetworkIO, now, s.retention)
+	}
 }
 
 func (s *MonitorState) updateGuestUptime(guest GuestSample) {
@@ -656,5 +799,56 @@ func (s *MonitorState) HostSnapshot() HostSnapshot {
 func (s *MonitorState) InstanceSnapshot() InstanceMonitorSnapshot {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return s.instance
+	snap := s.instance
+	snap.PerCPU = slices.Clone(s.instance.PerCPU)
+	return snap
+}
+
+// HistorySnapshot returns an immutable time-series view for a host or instance metric.
+func (s *MonitorState) HistorySnapshot(instanceName string, metric ChartMetric, now time.Time) HistoryView {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if metric == ChartHostCPU || metric == ChartHostMemory {
+		return HistoryView{
+			TargetName:  "Host",
+			Metric:      metric,
+			Retention:   s.retention,
+			Interval:    s.interval,
+			Status:      s.host.Status,
+			Points:      s.history.HostSeries(metric, now, s.retention),
+			LastUpdated: s.host.LastUpdated,
+		}
+	}
+	pts := s.history.InstanceSeries(instanceName, metric, now, s.retention)
+	view := HistoryView{
+		TargetName: instanceName,
+		Metric:     metric,
+		Retention:  s.retention,
+		Interval:   s.interval,
+		Points:     pts,
+	}
+	if s.selectedKnown && s.selectedName == instanceName {
+		view.Status = s.instance.Status
+		view.LastUpdated = s.instance.LastUpdated
+		if metric == ChartGuestCPU {
+			view.PerCPU = slices.Clone(s.instance.PerCPU)
+		}
+		if s.instance.Status != MonitorCurrent && s.instance.Status != MonitorCollecting &&
+			s.instance.Status != MonitorStale && hasValidPoints(pts) {
+			view.HistoricalOnly = true
+		}
+	} else if hasValidPoints(pts) {
+		view.Status = MonitorNotRunning
+		view.HistoricalOnly = true
+	}
+	return view
+}
+
+func hasValidPoints(pts []HistoryPoint) bool {
+	for _, p := range pts {
+		if p.Valid {
+			return true
+		}
+	}
+	return false
 }

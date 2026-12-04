@@ -27,7 +27,7 @@ func TestClientGuestMetricsCommand(t *testing.T) {
 	if len(command.Args) != 7 || !slices.Equal(command.Args[:6], wantPrefix) {
 		t.Errorf("args = %q, want prefix %q + script", command.Args, wantPrefix)
 	}
-	if command.Detached || command.StdoutLimit != 64<<10 {
+	if command.Detached || command.StdoutLimit != 128<<10 {
 		t.Errorf("command = %+v", command)
 	}
 	if runner.deadline <= 0 || runner.deadline > 15*time.Second {
@@ -59,6 +59,22 @@ func TestParseGuestMetricsDebian(t *testing.T) {
 	}
 }
 
+func TestParseGuestMetricsDebianActivity(t *testing.T) {
+	got, err := ParseGuestMetrics(fixture(t, "guest", "metrics-debian.txt"), Redactor{})
+	if err != nil {
+		t.Fatalf("ParseGuestMetrics() error = %v", err)
+	}
+	if !got.PerCPUKnown || len(got.PerCPU) != 2 || got.PerCPU[0].Total != 525072 || got.PerCPU[1].Total != 525075 {
+		t.Errorf("PerCPU = (%t, %+v)", got.PerCPUKnown, got.PerCPU)
+	}
+	if !got.DiskIOKnown || len(got.DiskIO) != 1 || got.DiskIO["vda"] != (GuestDiskCounters{ReadBytes: 409600 * 512, WriteBytes: 204800 * 512}) {
+		t.Errorf("DiskIO = (%t, %+v)", got.DiskIOKnown, got.DiskIO)
+	}
+	if !got.NetIOKnown || len(got.NetIO) != 1 || got.NetIO["eth0"] != (GuestNetCounters{RXBytes: 104857600, TXBytes: 52428800}) {
+		t.Errorf("NetIO = (%t, %+v)", got.NetIOKnown, got.NetIO)
+	}
+}
+
 func TestParseGuestMetricsAlpineNoSwap(t *testing.T) {
 	got, err := ParseGuestMetrics(fixture(t, "guest", "metrics-alpine-noswap.txt"), Redactor{})
 	if err != nil {
@@ -69,6 +85,37 @@ func TestParseGuestMetricsAlpineNoSwap(t *testing.T) {
 	}
 	if got.Kernel != "6.12.15-0-virt" || got.RootStorage.Total != 19986432*1024 {
 		t.Errorf("Alpine root/kernel = %+v", got)
+	}
+	if !got.PerCPUKnown || len(got.PerCPU) != 4 || !got.DiskIOKnown || !got.NetIOKnown {
+		t.Errorf("Alpine activity flags = perCPU:%t(%d) disk:%t net:%t", got.PerCPUKnown, len(got.PerCPU), got.DiskIOKnown, got.NetIOKnown)
+	}
+}
+
+func TestParseGuestMetricsBlockAndNetFilters(t *testing.T) {
+	// Without ===BLOCK===, fallback still filters partitions and virtual/stacked devices.
+	raw := "===DISKSTATS===\n" +
+		"   7 0 loop0 1 0 2 0 0 0 0 0 0 0 0\n" +
+		" 253 0 dm-0 10 0 200 0 5 0 100 0 0 0 0\n" +
+		" 259 0 nvme0n1 10 0 100 0 20 0 200 0 0 0 0\n" +
+		" 259 1 nvme0n1p1 10 0 100 0 20 0 200 0 0 0 0\n" +
+		"===NETDEV===\n" +
+		"Inter-| Receive | Transmit\n" +
+		" face |bytes packets errs drop fifo frame compressed multicast|bytes packets errs drop fifo colls carrier compressed\n" +
+		"    lo: 9999 10 0 0 0 0 0 0 9999 10 0 0 0 0 0 0\n" +
+		"docker0: 500 1 0 0 0 0 0 0 500 1 0 0 0 0 0 0\n" +
+		"podman0: 500 1 0 0 0 0 0 0 500 1 0 0 0 0 0 0\n" +
+		"virbr0: 500 1 0 0 0 0 0 0 500 1 0 0 0 0 0 0\n" +
+		"cni-podman0: 500 1 0 0 0 0 0 0 500 1 0 0 0 0 0 0\n" +
+		"lima0:12345 5 0 0 0 0 0 0 67890 8 0 0 0 0 0 0\n"
+	got, err := ParseGuestMetrics([]byte(raw), Redactor{})
+	if err != nil {
+		t.Fatalf("ParseGuestMetrics() error = %v", err)
+	}
+	if !got.DiskIOKnown || len(got.DiskIO) != 1 || got.DiskIO["nvme0n1"].ReadBytes != 100*512 {
+		t.Errorf("DiskIO = (%t, %+v)", got.DiskIOKnown, got.DiskIO)
+	}
+	if !got.NetIOKnown || len(got.NetIO) != 1 || got.NetIO["lima0"] != (GuestNetCounters{RXBytes: 12345, TXBytes: 67890}) {
+		t.Errorf("NetIO = (%t, %+v)", got.NetIOKnown, got.NetIO)
 	}
 }
 

@@ -31,11 +31,13 @@ type resourcesDialog struct {
 	disabledNote *widget.Label
 	hostGrid     *fyne.Container
 
-	logicalCPUs *widget.Label
-	hostCPU     *widget.Label
-	hostMemory  *widget.Label
-	limaStorage *widget.Label
-	lastUpdated *widget.Label
+	logicalCPUs   *widget.Label
+	hostCPU       *widget.Label
+	hostMemory    *widget.Label
+	limaStorage   *widget.Label
+	lastUpdated   *widget.Label
+	cpuTrigger    *metricTrigger
+	memoryTrigger *metricTrigger
 
 	instancesUnavailable *widget.Label
 	summaryGrid          *fyne.Container
@@ -51,14 +53,24 @@ func (w *Window) showResources(opener fyne.Focusable) {
 	if w.resourcing != nil || w.window.Canvas().Overlays().Top() != nil {
 		return
 	}
+	var area *dialog.CustomDialog
+	closeDialog := func() { area.Hide() }
+
 	cell := func(title string) (fyne.CanvasObject, *widget.Label) {
 		value := newMonitoringValueLabel()
 		return tightBox(detailCaptionLabel(title), value), value
 	}
+	triggerCell := func(title string, metric inventory.ChartMetric) (fyne.CanvasObject, *metricTrigger, *widget.Label) {
+		value := newMonitoringValueLabel()
+		trigger := newMetricTrigger(title, func(opener fyne.Focusable) {
+			w.showChart("Host", metric, opener)
+		}, closeDialog)
+		return tightBox(trigger, value), trigger, value
+	}
 
 	logicalBox, logicalCPUs := cell("Logical CPUs")
-	cpuBox, hostCPU := cell("Host CPU")
-	memBox, hostMemory := cell("Host memory")
+	cpuBox, cpuTrigger, hostCPU := triggerCell("Host CPU", inventory.ChartHostCPU)
+	memBox, memTrigger, hostMemory := triggerCell("Host memory", inventory.ChartHostMemory)
 	storageBox, limaStorage := cell("Lima storage")
 	updatedBox, lastUpdated := cell("Last updated")
 
@@ -108,6 +120,8 @@ func (w *Window) showResources(opener fyne.Focusable) {
 		hostMemory:           hostMemory,
 		limaStorage:          limaStorage,
 		lastUpdated:          lastUpdated,
+		cpuTrigger:           cpuTrigger,
+		memoryTrigger:        memTrigger,
 		instancesUnavailable: instancesUnavailable,
 		summaryGrid:          summaryGrid,
 		instancesCount:       instancesCount,
@@ -118,8 +132,6 @@ func (w *Window) showResources(opener fyne.Focusable) {
 	w.resourcing = d
 	d.refresh()
 
-	var area *dialog.CustomDialog
-	closeDialog := func() { area.Hide() }
 	closer := newKeyButton("Close", nil, closeDialog, closeDialog)
 	area = dialog.NewCustomWithoutButtons(resourcesDialogTitle, body, w.window)
 	area.SetButtons([]fyne.CanvasObject{closer})
