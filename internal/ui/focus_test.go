@@ -52,7 +52,7 @@ func TestFocusedListMarksTheSelectedRow(t *testing.T) {
 // The bar never moves the content of a row.
 func TestFocusBarKeepsTheRowLayout(t *testing.T) {
 	test.NewTempApp(t)
-	row := newInstanceRow()
+	row := newInstanceRow(false)
 	test.NewTempWindow(t, row).Resize(fyne.NewSize(500, row.MinSize().Height))
 	ignore := func(lima.Action, fyne.Focusable) {}
 	row.show(sampleInstance("dev", lima.StateStopped), rowState{}, ignore)

@@ -29,6 +29,7 @@ func (w *Window) setHostMonitoring(enabled bool) {
 	if w.resourcing != nil {
 		w.resourcing.refresh()
 	}
+	w.listing.setUsageVisible(enabled)
 }
 
 func (w *Window) setInstanceMonitoring(enabled bool) {
@@ -86,6 +87,7 @@ func (w *Window) collectHostOnce(cycleCtx context.Context, env environment.Envir
 	now := w.dispatch.now()
 	w.monitor.RecordHost(gen, sample, formattedErr, now)
 	w.collectAggregatedHostProcesses(cycleCtx, gen, env, now)
+	w.collectInstanceDiskUsage(cycleCtx, gen)
 	w.notifyHostMonitoringUI(cycleCtx)
 }
 
@@ -126,6 +128,28 @@ func (w *Window) collectAggregatedHostProcesses(
 	)
 }
 
+// collectInstanceDiskUsage measures the directory of each running instance for
+// the usage summary of the instance list.
+func (w *Window) collectInstanceDiskUsage(ctx context.Context, gen uint64) {
+	if w.services.AllocatedDirSize == nil || ctx.Err() != nil {
+		return
+	}
+	snap := w.store.Snapshot()
+	if !snap.Loaded || snap.Err != nil {
+		return
+	}
+	used := map[string]uint64{}
+	for _, inst := range snap.Instances {
+		if inst.State != lima.StateRunning || inst.Dir == "" {
+			continue
+		}
+		if size, ok := w.services.AllocatedDirSize(inst.Dir); ok {
+			used[inst.Name] = size
+		}
+	}
+	w.monitor.RecordInstanceDiskUsage(gen, used)
+}
+
 func (w *Window) notifyHostMonitoringUI(ctx context.Context) {
 	if w.ctx.Err() != nil || ctx.Err() != nil {
 		return
@@ -137,6 +161,7 @@ func (w *Window) notifyHostMonitoringUI(ctx context.Context) {
 		if w.resourcing != nil {
 			w.resourcing.refresh()
 		}
+		w.listing.widget.Refresh()
 	})
 }
 

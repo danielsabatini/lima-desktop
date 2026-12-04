@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"fmt"
 	"image/color"
 	"runtime"
 	"strings"
@@ -11,9 +12,36 @@ import (
 	"fyne.io/fyne/v2/layout"
 	"fyne.io/fyne/v2/theme"
 	"fyne.io/fyne/v2/widget"
+
+	"lima-desktop/internal/inventory"
 )
 
 const usageBarHeight = 6
+
+// noUsage stands for a usage that is not known, such as on a stopped instance.
+const noUsage = "—"
+
+// usageLevel tells how high a usage is, which the bar shows with its color.
+type usageLevel int
+
+const (
+	usageNormal usageLevel = iota
+	usageWarning
+	usageCritical
+)
+
+// usageLevelFor returns the level of a percentage: warning from 80% and
+// critical from 90%.
+func usageLevelFor(percent float64) usageLevel {
+	switch {
+	case percent >= 90:
+		return usageCritical
+	case percent >= 80:
+		return usageWarning
+	default:
+		return usageNormal
+	}
+}
 
 // usageBar is a thin, rounded progress track used by monitoring cards. Unlike
 // widget.ProgressBar it shows no text and follows theme changes on Refresh.
@@ -21,7 +49,7 @@ type usageBar struct {
 	widget.BaseWidget
 	fraction float64
 	known    bool
-	warn     bool
+	level    usageLevel
 }
 
 func newUsageBar() *usageBar {
@@ -31,13 +59,13 @@ func newUsageBar() *usageBar {
 }
 
 // set updates the filled fraction (clamped to 0..1); unknown values show an
-// empty track, and warn paints the fill with the warning color.
-func (b *usageBar) set(fraction float64, known, warn bool) {
+// empty track, and the level chooses the color of the fill.
+func (b *usageBar) set(fraction float64, known bool, level usageLevel) {
 	fraction = min(max(fraction, 0), 1)
-	if b.fraction == fraction && b.known == known && b.warn == warn {
+	if b.fraction == fraction && b.known == known && b.level == level {
 		return
 	}
-	b.fraction, b.known, b.warn = fraction, known, warn
+	b.fraction, b.known, b.level = fraction, known, level
 	b.Refresh()
 }
 
@@ -75,8 +103,11 @@ func (r *usageBarRenderer) MinSize() fyne.Size {
 func (r *usageBarRenderer) Refresh() {
 	r.track.FillColor = theme.ColorForWidget(theme.ColorNameSeparator, r.bar)
 	fill := theme.ColorNamePrimary
-	if r.bar.warn {
+	switch r.bar.level {
+	case usageWarning:
 		fill = theme.ColorNameWarning
+	case usageCritical:
+		fill = theme.ColorNameError
 	}
 	r.fill.FillColor = theme.ColorForWidget(fill, r.bar)
 	r.Layout(r.size)
@@ -117,7 +148,7 @@ func newUsageRow(title fyne.CanvasObject) *usageRow {
 }
 
 // show writes the row; an empty detail hides the secondary line.
-func (r *usageRow) show(value, detail string, fraction float64, known, warn bool) {
+func (r *usageRow) show(value, detail string, fraction float64, known bool) {
 	setText(r.value, value)
 	setText(r.detail, detail)
 	if detail == "" {
@@ -125,7 +156,7 @@ func (r *usageRow) show(value, detail string, fraction float64, known, warn bool
 	} else {
 		r.detail.Show()
 	}
-	r.bar.set(fraction, known, warn)
+	r.bar.set(fraction, known, usageNormal)
 }
 
 // newRowTitle creates the bold, non-clickable title of a usage row.
@@ -145,6 +176,40 @@ func newCardValueLabel() *widget.Label {
 	label.TextStyle = fyne.TextStyle{Bold: true}
 	label.Alignment = fyne.TextAlignTrailing
 	return label
+}
+
+// miniUsage is a compact usage for the instance list: a caption, a
+// percentage on the right and a bar below.
+type miniUsage struct {
+	content fyne.CanvasObject
+	value   *widget.Label
+	bar     *usageBar
+}
+
+func newMiniUsage(caption string) *miniUsage {
+	value := detailCaptionLabel(noUsage)
+	value.TextStyle = fyne.TextStyle{Bold: true}
+	value.Alignment = fyne.TextAlignTrailing
+	bar := newUsageBar()
+	pad := theme.InnerPadding()
+	return &miniUsage{
+		content: container.New(layout.NewCustomPaddedVBoxLayout(0),
+			container.NewBorder(nil, nil, detailCaptionLabel(caption), value),
+			container.New(layout.NewCustomPaddedLayout(0, 0, pad, pad), bar)),
+		value: value,
+		bar:   bar,
+	}
+}
+
+// show writes a whole percentage, or noUsage with an empty bar.
+func (m *miniUsage) show(percent inventory.MetricPercent) {
+	if !percent.Known {
+		setText(m.value, noUsage)
+		m.bar.set(0, false, usageNormal)
+		return
+	}
+	setText(m.value, fmt.Sprintf("%.0f%%", percent.Value))
+	m.bar.set(usageFraction(percent.Value), true, usageLevelFor(percent.Value))
 }
 
 // metricTile stacks a caption over a prominent value, used for the 2×2 grid of

@@ -97,7 +97,7 @@ func TestInstanceRowIsCompact(t *testing.T) {
 	test.NewTempApp(t)
 	line := widget.NewLabel("x").MinSize().Height
 
-	got := newInstanceRow().MinSize().Height
+	got := newInstanceRow(false).MinSize().Height
 
 	if got >= 3*line {
 		t.Errorf("row height = %v, want less than three spaced lines of %v", got, line)
@@ -178,7 +178,7 @@ func assertButtonsPlaced(t *testing.T, row *instanceRow) {
 // The name stands out from the secondary metadata lines (FR-004).
 func TestRowHierarchy(t *testing.T) {
 	test.NewTempApp(t)
-	row := newInstanceRow()
+	row := newInstanceRow(false)
 
 	if !row.name.TextStyle.Bold || row.name.SizeName != "" {
 		t.Errorf("name = %+v %q", row.name.TextStyle, row.name.SizeName)
@@ -194,7 +194,7 @@ func TestFiveInstancesAreVisible(t *testing.T) {
 	window := openWindow(t, runningAndStopped())
 	window.window.Resize(fyne.NewSize(windowWidth, windowHeight))
 
-	row := newInstanceRow().MinSize().Height + theme.Padding()
+	row := newInstanceRow(false).MinSize().Height + theme.Padding()
 
 	if got := window.listing.widget.Size().Height / row; got < 5 {
 		t.Errorf("visible instances = %.1f, want at least 5", got)

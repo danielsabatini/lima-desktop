@@ -146,13 +146,13 @@ func (d *resourcesDialog) updateHost(snap inventory.HostSnapshot) {
 	if snap.CPUPercent.Known {
 		cpu = FormatPercent(snap.CPUPercent.Value)
 	}
-	d.cpuRow.show(cpu, logical, usageFraction(snap.CPUPercent.Value), snap.CPUPercent.Known, false)
+	d.cpuRow.show(cpu, logical, usageFraction(snap.CPUPercent.Value), snap.CPUPercent.Known)
 	d.memoryRow.show(formatUsedOfTotal(snap.Memory.Used, snap.Memory.Total, snap.Memory.Known),
 		formatAvailable(snap.Memory.Available, snap.Memory.Known),
-		usageFraction(snap.Memory.Percent), snap.Memory.Known, false)
+		usageFraction(snap.Memory.Percent), snap.Memory.Known)
 	d.storageRow.show(formatUsedOfTotal(snap.Storage.Used, snap.Storage.Total, snap.Storage.Known),
 		formatAvailable(snap.Storage.Available, snap.Storage.Known),
-		usageFraction(snap.Storage.Percent), snap.Storage.Known, false)
+		usageFraction(snap.Storage.Percent), snap.Storage.Known)
 	d.updateHostIO(snap)
 }
 

@@ -55,7 +55,7 @@ func TestRowActionsFollowTheState(t *testing.T) {
 
 func enabledRowActions(t *testing.T, window *Window, name string) []string {
 	t.Helper()
-	instanceRow := newInstanceRow()
+	instanceRow := newInstanceRow(false)
 	for _, instance := range window.listing.instances {
 		if instance.Name == name {
 			instanceRow.show(instance, window.rowState(instance), func(lima.Action, fyne.Focusable) {})
