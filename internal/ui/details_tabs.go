@@ -19,16 +19,14 @@ const (
 	tabOverview detailTab = iota
 	tabStorage
 	tabNetwork
-	tabMonitoring
 	tabCount
 )
 
 const (
-	overviewLabel   = "Overview"
-	storageLabel    = "Storage"
-	networkLabel    = "Network"
-	monitoringLabel = "Monitoring"
-	tabMarkHeight   = 2
+	overviewLabel = "Overview"
+	storageLabel  = "Storage"
+	networkLabel  = "Network"
+	tabMarkHeight = 2
 )
 
 // detailTabs switches the configuration frame between its parts. The tabs of
@@ -46,10 +44,10 @@ type detailTabs struct {
 
 // newDetailTabs builds the tabs. The frame always has the height of the
 // overview, so that nothing moves when the tab changes: the others must scroll.
-func newDetailTabs(overview, storage, network, monitoring fyne.CanvasObject) *detailTabs {
-	t := &detailTabs{parts: [tabCount]fyne.CanvasObject{overview, storage, network, monitoring}}
+func newDetailTabs(overview, storage, network fyne.CanvasObject) *detailTabs {
+	t := &detailTabs{parts: [tabCount]fyne.CanvasObject{overview, storage, network}}
 	t.bar = container.NewHBox()
-	for i, label := range []string{overviewLabel, storageLabel, networkLabel, monitoringLabel} {
+	for i, label := range []string{overviewLabel, storageLabel, networkLabel} {
 		tab := detailTab(i)
 		button := newKeyButton(label, nil, func() { t.selectTab(tab) }, func() {
 			// There is nothing for Escape to cancel outside a dialog.
@@ -59,7 +57,7 @@ func newDetailTabs(overview, storage, network, monitoring fyne.CanvasObject) *de
 		t.marks[i] = newTabMark()
 		t.bar.Add(container.New(layout.NewCustomPaddedVBoxLayout(0), button, t.marks[i]))
 	}
-	t.body = container.New(heightOf{reference: overview}, overview, storage, network, monitoring)
+	t.body = container.New(heightOf{reference: overview}, overview, storage, network)
 	t.selectTab(tabOverview)
 	return t
 }

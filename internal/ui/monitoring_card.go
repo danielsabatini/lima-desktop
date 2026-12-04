@@ -11,8 +11,6 @@ import (
 	"fyne.io/fyne/v2/layout"
 	"fyne.io/fyne/v2/theme"
 	"fyne.io/fyne/v2/widget"
-
-	"lima-desktop/internal/inventory"
 )
 
 const usageBarHeight = 6
@@ -138,14 +136,6 @@ func newRowTitle(text string) *widget.Label {
 	return label
 }
 
-// newRowTrigger creates a usage row title that opens a history chart.
-func newRowTrigger(title string, onActivate func(fyne.Focusable), onEscape func()) *metricTrigger {
-	trigger := newMetricTrigger(title, onActivate, onEscape)
-	trigger.sizeName = sizeDetailText
-	trigger.Refresh()
-	return trigger
-}
-
 // newCardValueLabel is the bold, single-line value aligned to the right of a
 // usage row or a key/value row.
 func newCardValueLabel() *widget.Label {
@@ -167,17 +157,33 @@ func metricTile(caption fyne.CanvasObject) (fyne.CanvasObject, *widget.Label) {
 	return container.New(layout.NewCustomPaddedVBoxLayout(0), caption, value), value
 }
 
+// addRateGrid appends the 2×2 grid of disk and network rates to box and
+// returns its value labels.
+func addRateGrid(box *fyne.Container) (diskRead, diskWrite, netRX, netTX *widget.Label) {
+	readTile, diskRead := metricTile(detailCaptionLabel("Disk read"))
+	writeTile, diskWrite := metricTile(detailCaptionLabel("Disk write"))
+	rxTile, netRX := metricTile(detailCaptionLabel("Network RX"))
+	txTile, netTX := metricTile(detailCaptionLabel("Network TX"))
+	box.Add(container.NewGridWithColumns(2, readTile, writeTile, rxTile, txTile))
+	return diskRead, diskWrite, netRX, netTX
+}
+
 // keyValueRow shows a caption on the left and a bold value on the right.
 func keyValueRow(caption string) (fyne.CanvasObject, *widget.Label) {
 	value := newCardValueLabel()
 	return container.NewBorder(nil, nil, detailCaptionLabel(caption), value), value
 }
 
-// cardHeader shows an icon, a title with a subtitle and a status on the right.
-func cardHeader(icon fyne.Resource, title, subtitle, status *widget.Label) fyne.CanvasObject {
+// cardHeader shows an icon, a title with a subtitle and, when given, a state
+// on the right.
+func cardHeader(icon fyne.Resource, title, subtitle, state *widget.Label) fyne.CanvasObject {
+	var right fyne.CanvasObject
+	if state != nil {
+		right = container.NewCenter(state)
+	}
 	return container.NewBorder(nil, nil,
 		container.NewCenter(widget.NewIcon(icon)),
-		container.NewCenter(status),
+		right,
 		compactBox(title, subtitle),
 	)
 }
@@ -197,25 +203,9 @@ func newCardSubtitle(text string) *widget.Label {
 }
 
 func newStatusLabel() *widget.Label {
-	label := detailCaptionLabel(monitoringDisabledLabel)
+	label := detailCaptionLabel("")
 	label.TextStyle = fyne.TextStyle{Bold: true}
 	return label
-}
-
-// showStatus writes the collection status and colors it by severity.
-func showStatus(label *widget.Label, status inventory.CollectionStatus, text string) {
-	importance := widget.MediumImportance
-	switch status {
-	case inventory.MonitorCurrent:
-		importance = widget.SuccessImportance
-	case inventory.MonitorStale, inventory.MonitorFailed:
-		importance = widget.WarningImportance
-	}
-	if label.Importance != importance {
-		label.Importance = importance
-		label.Refresh()
-	}
-	setText(label, text)
 }
 
 // hostPlatformName names the operating system and architecture of this computer.

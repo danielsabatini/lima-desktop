@@ -15,12 +15,22 @@ import (
 	"lima-desktop/internal/lima"
 )
 
+// openMonitoringTab opens the Instance monitoring dialog of the selected
+// instance from the actions, closing a previous one first.
 func openMonitoringTab(window *Window) {
-	test.Tap(&window.details.tabs.button(tabMonitoring).Button)
+	closeInstanceMonitoring(window)
+	test.Tap(window.actions.monitor)
+}
+
+func closeInstanceMonitoring(window *Window) {
+	if window.monitoring != nil {
+		pressKey(window, fyne.KeyEscape)
+	}
 }
 
 func openResourcesDialog(t *testing.T, window *Window) {
 	t.Helper()
+	closeInstanceMonitoring(window)
 	test.Tap(window.bar.resources)
 	if window.resourcing == nil {
 		t.Fatal("Resources dialog did not open")
@@ -106,22 +116,22 @@ func TestMonitoringDisabledByDefaultZeroCollections(t *testing.T) {
 		t.Fatalf("collections ran while disabled: host=%d guest=%v polls=%d",
 			fake.hostMetricsCalls, fake.guestMetricsQueries, len(fake.monitorPolls))
 	}
-	assertShows(t, window, "Monitoring", enableInstanceMonitoringLabel, instanceMonitoringDisabledNote)
-	if window.details.monitoring.toggle.Check.Checked {
+	assertShows(t, window, instanceMonitoringDialogTitle, enableInstanceMonitoringLabel, instanceMonitoringDisabledNote)
+	if window.monitoring.toggle.Check.Checked {
 		t.Error("instance monitoring toggle should be unchecked by default")
 	}
 
-	// Resources dialog starts with host monitoring disabled while showing allocated summary.
+	// Resources dialog starts with host monitoring disabled and shows only the host card.
 	openResourcesDialog(t, window)
-	assertShows(t, window, resourcesDialogTitle, enableHostMonitoringLabel, hostMonitoringDisabledNote,
-		"Instances summary", "4 total · 3 running · 1 stopped", "12 / 8 host CPUs · exceeds host",
-		"24 GiB / 16 GiB host · exceeds host", allocationSummaryNote)
+	assertShows(t, window, resourcesDialogTitle, enableHostMonitoringLabel, hostMonitoringDisabledNote, "Host overview")
+	assertHides(t, window, "Instances summary")
 	if window.resourcing.toggle.Check.Checked {
 		t.Error("host monitoring toggle should be unchecked by default")
 	}
 	pressKey(window, fyne.KeyEscape)
 
 	// Settings keeps Troubleshoot selected at index 0 and exposes Monitoring section.
+	closeInstanceMonitoring(window)
 	test.Tap(window.bar.settings)
 	assertShows(t, window, "Troubleshoot", "Monitoring", "Open logs folder")
 	var sections *keyList
@@ -150,11 +160,12 @@ func TestMonitoringSettingsSyncAndPersistence(t *testing.T) {
 	openMonitoringTab(w1)
 
 	// Enable instance monitoring via quick toggle on the tab.
-	test.Tap(w1.details.monitoring.toggle.Check)
+	test.Tap(w1.monitoring.toggle.Check)
 	if !w1.monitor.InstanceSnapshot().Enabled {
 		t.Fatal("instance monitoring did not enable")
 	}
 	// Enable host monitoring via Settings -> Monitoring.
+	closeInstanceMonitoring(w1)
 	test.Tap(w1.bar.settings)
 	var sections *keyList
 	walk(w1.window.Canvas().Overlays().Top(), func(o fyne.CanvasObject) {
@@ -202,11 +213,11 @@ func TestSelectedInstanceGuestMonitoringFlowAndEdgeCases(t *testing.T) {
 	openMonitoringTab(window)
 
 	// Enable monitoring -> 1st sample has CPU Not available and all instant metrics populated.
-	test.Tap(window.details.monitoring.toggle.Check)
+	test.Tap(window.monitoring.toggle.Check)
 	if !slices.Equal(fake.guestMetricsQueries, []string{"web"}) {
 		t.Fatalf("queried instances = %v, want only selected [web]", fake.guestMetricsQueries)
 	}
-	assertShows(t, window,
+	assertShows(t, window, instanceMonitoringDialogTitle, "web", "Linux · QEMU · 4 vCPUs", "Running",
 		"2 vCPUs",
 		"1 GiB / 4 GiB", "3 GiB available",
 		"5 GiB / 20 GiB", "14 GiB available",
@@ -227,25 +238,31 @@ func TestSelectedInstanceGuestMonitoringFlowAndEdgeCases(t *testing.T) {
 	fake.clock = fake.clock.Add(5 * time.Second)
 	fake.guestMetricsErr = errors.New("ssh timeout")
 	poll.cycle(poll.ctx)
-	assertShows(t, window, "Stale", "Could not read guest metrics: ssh timeout.", "25.0%")
+	assertShows(t, window, "Could not read guest metrics: ssh timeout.", "25.0%")
 	fake.guestMetricsErr = nil
 
-	// Stopped instance shows Not running, never queries guest, keeps Host disk used.
+	// Stopped instance shows its state and why there are no guest metrics, and is never queried.
+	closeInstanceMonitoring(window)
 	selectInstance(t, window, "db")
+	openMonitoringTab(window)
 	if slices.Contains(fake.guestMetricsQueries, "db") {
 		t.Fatal("stopped instance db was queried for guest metrics")
 	}
-	assertShows(t, window, monitoringNotRunningLabel, instanceMonitoringNotRunning)
+	assertShows(t, window, "db", "Stopped", instanceMonitoringNotRunning)
 
-	// Non-Linux guest shows Linux guests only, never queries guest, keeps Host disk used.
+	// Non-Linux guest is never queried.
+	closeInstanceMonitoring(window)
 	selectInstance(t, window, "win")
+	openMonitoringTab(window)
 	if slices.Contains(fake.guestMetricsQueries, "win") {
 		t.Fatal("non-Linux instance win was queried for guest metrics")
 	}
-	assertShows(t, window, monitoringUnsupportedOSLabel, instanceMonitoringLinuxOnly)
+	assertShows(t, window, "Windows · QEMU · 4 vCPUs", instanceMonitoringLinuxOnly)
 
 	// Another running Linux instance shows its own guest usage.
+	closeInstanceMonitoring(window)
 	selectInstance(t, window, "api")
+	openMonitoringTab(window)
 	assertShows(t, window, "2 GiB / 8 GiB", "6 GiB available", "4 vCPUs")
 }
 
@@ -258,7 +275,7 @@ func TestMonitoringDiscardsStaleSampleOnRapidSelectionSwitch(t *testing.T) {
 	// Hold background collection so the sample for "web" completes after switching to "api".
 	var held []func()
 	fake.held = &held
-	test.Tap(window.details.monitoring.toggle.Check)
+	test.Tap(window.monitoring.toggle.Check)
 	if len(held) == 0 {
 		t.Fatal("expected pending collection for web")
 	}
@@ -266,7 +283,9 @@ func TestMonitoringDiscardsStaleSampleOnRapidSelectionSwitch(t *testing.T) {
 	held = held[1:]
 
 	// Switch rapidly to "api" and complete api's work first, then run stale web work.
+	closeInstanceMonitoring(window)
 	selectInstance(t, window, "api")
+	openMonitoringTab(window)
 	for _, work := range held {
 		work()
 	}
@@ -284,7 +303,7 @@ func TestHostResourcesDialogZeroInstancesSetupAndLifecycle(t *testing.T) {
 	fake.instances = nil
 	window := openWindow(t, fake)
 	openResourcesDialog(t, window)
-	assertShows(t, window, "0 total · 0 running · 0 stopped")
+	assertShows(t, window, "Host overview")
 
 	test.Tap(window.resourcing.toggle.Check)
 	assertShows(t, window, "8 logical CPUs", "6 GiB / 16 GiB", "10 GiB available",
@@ -316,13 +335,12 @@ func TestHostResourcesDialogZeroInstancesSetupAndLifecycle(t *testing.T) {
 		t.Errorf("focus = %v, want Resources button", window.window.Canvas().Focused())
 	}
 
-	// Setup view (Lima unavailable): Resources still opens, Instances summary shows Not available.
+	// Setup view (Lima unavailable): Resources still opens with the host card.
 	setupFake := monitoringServices()
 	setupFake.env = environment.Environment{HostOS: "linux", HostArch: "x86_64", Readiness: environment.LimaMissing}
 	setupWindow := openWindow(t, setupFake)
 	openResourcesDialog(t, setupWindow)
-	assertShows(t, setupWindow, "Instances summary", notAvailable)
-	assertHides(t, setupWindow, "0 total")
+	assertShows(t, setupWindow, "Host overview", enableHostMonitoringLabel)
 }
 
 func TestMonitoringScreensFitWindowSizesAndThemes(t *testing.T) {
@@ -347,7 +365,7 @@ func assertMonitoringScreensFit(t *testing.T, choice themeChoice, size fyne.Size
 	before := window.details.others.MinSize().Height
 
 	openMonitoringTab(window)
-	test.Tap(window.details.monitoring.toggle.Check)
+	test.Tap(window.monitoring.toggle.Check)
 	assertDetailsFit(t, window, string(choice)+" monitoring tab")
 	if after := window.details.others.MinSize().Height; after != before {
 		t.Errorf("%s %v: tab frame height changed from %v to %v", choice, size, before, after)
@@ -358,6 +376,7 @@ func assertMonitoringScreensFit(t *testing.T, choice themeChoice, size fyne.Size
 	assertCloseFits(t, window, choice, size, "Resources")
 	pressKey(window, fyne.KeyEscape)
 
+	closeInstanceMonitoring(window)
 	test.Tap(window.bar.settings)
 	selectSettingsSection(t, window, 1)
 	assertCloseFits(t, window, choice, size, "Settings")
@@ -396,7 +415,7 @@ func TestRestartResetsGuestCPUBaseline(t *testing.T) {
 	window := openWindow(t, fake)
 	selectInstance(t, window, "web")
 	openMonitoringTab(window)
-	test.Tap(window.details.monitoring.toggle.Check)
+	test.Tap(window.monitoring.toggle.Check)
 
 	fake.clock = fake.clock.Add(5 * time.Second)
 	webSample := fake.guestMetrics["web"]
@@ -409,8 +428,8 @@ func TestRestartResetsGuestCPUBaseline(t *testing.T) {
 	// Restart clears CPU baseline -> next sample shows Not available until another baseline settles.
 	test.Tap(window.actions.button(lima.ActionRestart))
 	pressKey(window, fyne.KeyReturn)
-	if !strings.Contains(window.details.monitoring.cpu.Text, notAvailable) {
-		t.Errorf("post-restart CPU = %q, want Not available", window.details.monitoring.cpu.Text)
+	if !strings.Contains(window.monitoring.cpu.Text, notAvailable) {
+		t.Errorf("post-restart CPU = %q, want Not available", window.monitoring.cpu.Text)
 	}
 }
 
@@ -443,17 +462,10 @@ func TestResourcesDialogCheckboxAndNoOverlappingRows(t *testing.T) {
 		t.Fatal("Enable host monitoring checkbox did not stay checked after tap")
 	}
 
-	driver := fyne.CurrentApp().Driver()
-	// Trigger hit-box must not overlap its selectable value label (so clicks open the chart).
-	assertNoOverlap(t, "Host CPU trigger", window.resourcing.cpuTrigger, window.resourcing.hostCPU)
-	assertNoOverlap(t, "Host memory trigger", window.resourcing.memoryTrigger, window.resourcing.memoryRow.value)
-	// Host section must end before Instances summary starts.
-	hostBottom := driver.AbsolutePositionForObject(window.resourcing.hostGrid).Y +
-		window.resourcing.hostGrid.Size().Height
-	summaryTop := driver.AbsolutePositionForObject(window.resourcing.summaryGrid).Y
-	if summaryTop < hostBottom {
-		t.Errorf("hostGrid bottom (%v) overlaps summaryGrid top (%v)", hostBottom, summaryTop)
-	}
+	// Values must not overlap their usage bars, even with long texts.
+	assertNoOverlap(t, "Host CPU value", window.resourcing.cpuRow.bar, window.resourcing.hostCPU)
+	assertNoOverlap(t, "Host memory value", window.resourcing.memoryRow.bar, window.resourcing.memoryRow.value)
+	assertNoOverlap(t, "Host storage value", window.resourcing.storageRow.bar, window.resourcing.storageRow.detail)
 	pressKey(window, fyne.KeyEscape)
 
 	// Same hit-box and native checkbox checks on the Monitoring tab.
@@ -461,22 +473,20 @@ func TestResourcesDialogCheckboxAndNoOverlappingRows(t *testing.T) {
 	openMonitoringTab(window)
 	var foundTabCheck bool
 	walkWindow(window, func(o fyne.CanvasObject) {
-		if o == window.details.monitoring.toggle.Check {
+		if o == window.monitoring.toggle.Check {
 			foundTabCheck = true
 		}
 	})
 	if !foundTabCheck {
 		t.Fatal("native *widget.Check was not placed directly in the Monitoring tab")
 	}
-	test.Tap(window.details.monitoring.toggle.Check)
-	if !window.details.monitoring.toggle.Check.Checked {
+	test.Tap(window.monitoring.toggle.Check)
+	if !window.monitoring.toggle.Check.Checked {
 		t.Fatal("Enable instance monitoring checkbox did not stay checked after tap")
 	}
-	view := window.details.monitoring
-	assertNoOverlap(t, "Guest CPU trigger", view.cpuTrigger, view.cpu)
-	assertNoOverlap(t, "Guest memory trigger", view.memoryTrigger, view.memory)
-	assertNoOverlap(t, "Disk read trigger", view.diskTrigger, view.diskRead)
-	assertNoOverlap(t, "Network RX trigger", view.netTrigger, view.netRX)
+	view := window.monitoring
+	assertNoOverlap(t, "Guest CPU value", view.cpuRow.bar, view.cpu)
+	assertNoOverlap(t, "Guest memory value", view.memoryRow.bar, view.memory)
 }
 
 // assertNoOverlap fails when the absolute bounds of a and b intersect.

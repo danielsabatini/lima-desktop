@@ -82,7 +82,6 @@ func (w *Window) showSettings(operation *inventory.Operation, opener fyne.Focusa
 		w.settingsHostCheck = nil
 		w.settingsInstanceCheck = nil
 		w.settingsIntervalEntry = nil
-		w.settingsRetentionEntry = nil
 	})
 }
 
@@ -94,22 +93,18 @@ func (w *Window) monitoringSettingsContent(closeDialog func()) fyne.CanvasObject
 	w.settingsHostCheck = hostCheck
 	w.settingsInstanceCheck = instanceCheck
 
-	interval, retention := w.monitor.Timing()
+	interval, _ := w.monitor.Timing()
 	intervalEntry := newConfirmEntry(closeDialog)
 	intervalEntry.SetText(strconv.Itoa(max(1, int(interval/time.Second))))
-	retentionEntry := newConfirmEntry(closeDialog)
-	retentionEntry.SetText(strconv.Itoa(max(1, int(retention/time.Minute))))
 	w.settingsIntervalEntry = intervalEntry
-	w.settingsRetentionEntry = retentionEntry
 
 	statusLabel := wrappedCaption("")
 	applyBtn := newKeyButton("Apply", nil, func() {
-		w.applyMonitoringTimingFromSettings(intervalEntry.Text, retentionEntry.Text, statusLabel)
+		w.applyMonitoringIntervalFromSettings(intervalEntry.Text, statusLabel)
 	}, closeDialog)
 
 	timingRow := container.NewGridWithColumns(2,
 		tightBox(detailCaptionLabel("Collection interval (seconds)"), intervalEntry, detailCaptionLabel("Allowed: 2 to 60 seconds")),
-		tightBox(detailCaptionLabel("History retention (minutes)"), retentionEntry, detailCaptionLabel("Allowed: 5 to 60 minutes")),
 	)
 
 	return container.NewVBox(
@@ -125,20 +120,14 @@ func (w *Window) monitoringSettingsContent(closeDialog func()) fyne.CanvasObject
 	)
 }
 
-func (w *Window) applyMonitoringTimingFromSettings(rawInterval, rawRetention string, status *widget.Label) {
+func (w *Window) applyMonitoringIntervalFromSettings(rawInterval string, status *widget.Label) {
 	intervalSeconds, err := ParseMonitoringInterval(rawInterval)
 	if err != nil {
 		status.Importance = widget.WarningImportance
 		setText(status, err.Error())
 		return
 	}
-	retentionMinutes, err := ParseMonitoringRetention(rawRetention)
-	if err != nil {
-		status.Importance = widget.WarningImportance
-		setText(status, err.Error())
-		return
-	}
-	if err := w.setMonitoringTiming(intervalSeconds, retentionMinutes); err != nil {
+	if err := w.setMonitoringInterval(intervalSeconds); err != nil {
 		status.Importance = widget.WarningImportance
 		setText(status, err.Error())
 		return

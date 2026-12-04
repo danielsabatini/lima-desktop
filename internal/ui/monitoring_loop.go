@@ -37,7 +37,7 @@ func (w *Window) setInstanceMonitoring(enabled bool) {
 	if w.settingsInstanceCheck != nil {
 		w.settingsInstanceCheck.setChecked(enabled)
 	}
-	w.details.showMonitoring(w.monitor.InstanceSnapshot())
+	w.showMonitoring(w.monitor.InstanceSnapshot())
 	if !enabled {
 		w.stopInstanceMonitor()
 		return
@@ -137,9 +137,6 @@ func (w *Window) notifyHostMonitoringUI(ctx context.Context) {
 		if w.resourcing != nil {
 			w.resourcing.refresh()
 		}
-		if w.charting != nil && (w.charting.metric == inventory.ChartHostCPU || w.charting.metric == inventory.ChartHostMemory) {
-			w.charting.refresh()
-		}
 	})
 }
 
@@ -176,23 +173,20 @@ func (w *Window) restartInstanceMonitor() {
 	})
 }
 
-func (w *Window) setMonitoringTiming(intervalSeconds, retentionMinutes int) error {
+func (w *Window) setMonitoringInterval(intervalSeconds int) error {
 	interval := time.Duration(intervalSeconds) * time.Second
-	retention := time.Duration(retentionMinutes) * time.Minute
+	_, retention := w.monitor.Timing()
 	if err := w.monitor.SetTiming(interval, retention, w.dispatch.now()); err != nil {
 		return err
 	}
-	saveMonitoringTimingPrefs(w.preferences, intervalSeconds, retentionMinutes)
+	saveMonitoringTimingPrefs(w.preferences, intervalSeconds, int(retention/time.Minute))
 	if w.monitor.HostSnapshot().Enabled {
 		w.startHostMonitor()
 	}
 	if w.monitor.InstanceSnapshot().Enabled {
 		w.restartInstanceMonitor()
 	}
-	w.details.showMonitoring(w.monitor.InstanceSnapshot())
-	if w.charting != nil {
-		w.charting.refresh()
-	}
+	w.showMonitoring(w.monitor.InstanceSnapshot())
 	return nil
 }
 
@@ -329,11 +323,7 @@ func (w *Window) notifyMonitoringUI(ctx context.Context) {
 		if w.ctx.Err() != nil {
 			return
 		}
-		snap := w.monitor.InstanceSnapshot()
-		w.details.showMonitoring(snap)
-		if w.charting != nil && w.charting.targetName == snap.InstanceName {
-			w.charting.refresh()
-		}
+		w.showMonitoring(w.monitor.InstanceSnapshot())
 	})
 }
 
@@ -391,50 +381,4 @@ func monitoringProblem(what string, err error) string {
 		return FormatError("Could not "+structured.Context, structured.Cause, structured.SuggestedAction)
 	}
 	return FormatError("Could not "+what, err.Error(), "")
-}
-
-func (w *Window) reconcileOpenChart(instances []lima.Instance, instancesKnown bool) {
-	if w.charting == nil {
-		return
-	}
-	if w.charting.metric == inventory.ChartHostCPU || w.charting.metric == inventory.ChartHostMemory {
-		w.charting.refresh()
-		return
-	}
-	if instancesKnown {
-		found := false
-		for _, inst := range instances {
-			if inst.Name == w.charting.targetName {
-				found = true
-				break
-			}
-		}
-		if !found {
-			w.charting.close()
-			return
-		}
-	}
-	w.charting.refresh()
-}
-
-func (w *Window) allocationSummary(hostSnap inventory.HostSnapshot) inventory.AllocationSummary {
-	snap := w.store.Snapshot()
-	hostCPUs, hostCPUsKnown := hostSnap.LogicalCPUs, hostSnap.LogicalCPUsKnown
-	hostMem, hostMemKnown := hostSnap.Memory.Total, hostSnap.Memory.Known
-	if (!hostCPUsKnown || !hostMemKnown) && w.services.HostResources != nil {
-		fallback := w.services.HostResources(w.env)
-		if !hostCPUsKnown && fallback.CPUs > 0 {
-			hostCPUs, hostCPUsKnown = fallback.CPUs, true
-		}
-		if !hostMemKnown && fallback.MemoryGiB > 0 {
-			hostMem, hostMemKnown = uint64(fallback.MemoryGiB)<<30, true
-		}
-	}
-	summary := inventory.BuildAllocationSummary(
-		snap.Instances, snap.Loaded && snap.Err == nil,
-		hostCPUs, hostCPUsKnown,
-		hostMem, hostMemKnown,
-	)
-	summary.EffectiveConsumption = w.monitor.AggregatedConsumption()
-	return summary
 }
