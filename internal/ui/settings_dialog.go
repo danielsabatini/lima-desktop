@@ -112,13 +112,13 @@ func (w *Window) monitoringSettingsContent(closeDialog func()) fyne.CanvasObject
 		tightBox(detailCaptionLabel("History retention (minutes)"), retentionEntry, detailCaptionLabel("Allowed: 5 to 60 minutes")),
 	)
 
-	return compactBox(
+	return container.NewVBox(
 		sectionTitle("Monitoring"),
 		wrappedCaption("Read-only local collection without agents or elevated privileges. Instance monitoring queries only the selected Linux instance."),
-		hostCheck,
+		hostCheck.Check,
 		wrappedCaption("Collect CPU, memory and Lima storage usage of this computer."),
-		instanceCheck,
-		wrappedCaption("Collect live CPU, memory, I/O and host disk usage for the selected Linux instance."),
+		instanceCheck.Check,
+		wrappedCaption("Collect live CPU, memory, storage and I/O usage for the selected Linux instance."),
 		widget.NewSeparator(),
 		timingRow,
 		container.NewBorder(nil, nil, applyBtn, nil, container.NewCenter(statusLabel)),

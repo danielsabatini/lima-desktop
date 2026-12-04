@@ -23,17 +23,15 @@ snapshots de instâncias e o gerenciamento de discos e de redes do Lima estão i
   gateway, o acesso SSH, o *hostname* e, a partir do Lima 2.1.0, as portas encaminhadas ao vivo pelo
   Lima (**Forwarded ports**, com aviso em **Instance information** quando alguma porta está exposta
   fora de `127.0.0.1`); **Monitoring** (desabilitado por padrão) mostra o consumo atual do convidado
-  Linux selecionado (CPU %, load average, memória, swap, sistema de arquivos raiz, taxas de leitura/escrita
-  de disco, taxas RX/TX e volumes acumulados de rede, kernel e uptime), o espaço real ocupado pelo
-  diretório da instância no computador e o consumo de CPU e memória no computador atribuível aos
-  processos da instância (inclusive em convidados não-Linux quando suportado pelo driver, sem
-  heurísticas por nome e sem dupla contagem de páginas compartilhadas). Os títulos informam quantos
-  discos (com o raiz) e interfaces de rede (com a `eth0`) há.
-- Acompanhar os recursos do computador, a soma dos recursos configurados nas instâncias em execução e
+  Linux selecionado em barras de uso (CPU, memória e sistema de arquivos raiz, com o espaço
+  disponível), as taxas de leitura/escrita de disco e RX/TX de rede e o uptime. Os títulos informam
+  quantos discos (com o raiz) e interfaces de rede (com a `eth0`) há.
+- Acompanhar os recursos do computador (CPU, memória e armazenamento do Lima em barras de uso), a
+  soma dos recursos configurados nas instâncias em execução e
   o consumo agregado efetivo das instâncias (identificado como parcial quando alguma instância em
   execução não tiver leitura completa) pelo botão **Resources** da barra superior (disponível mesmo
   sem instâncias ligadas), abrir gráficos temporais recentes sob demanda ao clicar nas métricas (com
-  detalhamento por vCPU no gráfico de CPU da VM, consumo no host e lacunas reais sem interpolação) e
+  detalhamento por vCPU no gráfico de CPU da VM e lacunas reais sem interpolação) e
   ajustar intervalo de coleta (`2`–`60 s`) e janela de retenção (`5`–`60 min`) em **Settings →
   Monitoring** (preferências persistidas, histórico limitado em memória sem banco de dados e sem
   agentes nas VMs).

@@ -56,49 +56,6 @@ func stepHostProcs(fake *fakeServices, secs uint64) {
 	update("win", secs*200)
 }
 
-func TestMonitoringTabHostConsumptionLinuxAndNonLinux(t *testing.T) {
-	fake := hostConsumptionServices()
-	window := openWindow(t, fake)
-	selectInstance(t, window, "web")
-	openMonitoringTab(window)
-
-	// 1st sample: Host CPU Not available, Host memory shown in IEC.
-	test.Tap(window.details.monitoring.toggle.Check)
-	if window.details.monitoring.hostCPU.Text != notAvailable {
-		t.Fatalf("1st Host CPU = %q, want Not available", window.details.monitoring.hostCPU.Text)
-	}
-	assertShows(t, window, "1.5 GiB")
-
-	// 2nd sample: Host CPU shows % of host + equivalent CPUs.
-	stepHostProcs(fake, 5)
-	advanceWebActivitySample(fake, 5)
-	poll := fake.monitorPolls[len(fake.monitorPolls)-1]
-	poll.cycle(poll.ctx)
-	assertShows(t, window, "12.5% of host · 1.0 CPUs", "1.5 GiB")
-
-	// Partial/RSS limitation shown explicitly for api.
-	selectInstance(t, window, "api")
-	assertShows(t, window, "512 MiB (partial)", "Only part of the instance process tree could be read.")
-
-	// Running non-Linux guest ("win"): guest internals stay unavailable, host consumption works.
-	guestBefore := len(fake.guestMetricsQueries)
-	selectInstance(t, window, "win")
-	if len(fake.guestMetricsQueries) != guestBefore {
-		t.Fatal("Windows guest should not run internal guest collection")
-	}
-	winPoll := fake.monitorPolls[len(fake.monitorPolls)-1]
-	stepHostProcs(fake, 5)
-	winPoll.cycle(winPoll.ctx)
-	assertShows(t, window, "Linux guests only", "25.0% of host · 2.0 CPUs", "3 GiB")
-
-	// Stopped instance clears Host CPU and Host memory back to Not available.
-	selectInstance(t, window, "db")
-	if window.details.monitoring.hostCPU.Text != notAvailable || window.details.monitoring.hostMemory.Text != notAvailable {
-		t.Fatalf("stopped host consumption = cpu:%q mem:%q",
-			window.details.monitoring.hostCPU.Text, window.details.monitoring.hostMemory.Text)
-	}
-}
-
 func TestResourcesDialogAggregatedConsumptionAndPartiality(t *testing.T) {
 	fake := hostConsumptionServices()
 	window := openWindow(t, fake)
@@ -127,7 +84,7 @@ func TestResourcesDialogAggregatedConsumptionAndPartiality(t *testing.T) {
 	assertShows(t, zeroWindow, "0.0% of host · 0.0 CPUs", "0 B", "0 running")
 }
 
-func TestHostConsumptionClickToChartAndLayoutFit(t *testing.T) {
+func TestHostConsumptionLayoutFit(t *testing.T) {
 	fake := hostConsumptionServices()
 	window := openWindow(t, fake)
 	selectInstance(t, window, "web")
@@ -137,24 +94,6 @@ func TestHostConsumptionClickToChartAndLayoutFit(t *testing.T) {
 	poll := fake.monitorPolls[len(fake.monitorPolls)-1]
 	stepHostProcs(fake, 5)
 	poll.cycle(poll.ctx)
-	stepHostProcs(fake, 5)
-	poll.cycle(poll.ctx)
-
-	// Open Host CPU chart.
-	test.Tap(window.details.monitoring.hostCPUTrigger)
-	if window.charting == nil {
-		t.Fatal("Host CPU chart did not open")
-	}
-	assertShows(t, window, "web — Host CPU", "Solid line: CPU % of host", "Current: 12.5%")
-	pressKey(window, fyne.KeyEscape)
-	if window.window.Canvas().Focused() != window.details.monitoring.hostCPUTrigger {
-		t.Errorf("focus = %v, want hostCPUTrigger", window.window.Canvas().Focused())
-	}
-
-	// Open Host memory chart via keyboard.
-	window.details.monitoring.hostMemoryTrigger.TypedKey(&fyne.KeyEvent{Name: fyne.KeyReturn})
-	assertShows(t, window, "web — Host memory", "Solid line: Host memory (IEC)", "Current: 1.5 GiB")
-	pressKey(window, fyne.KeyEscape)
 
 	// Verify 800x600 and 1024x768 fit in light and dark themes.
 	for _, choice := range []themeChoice{themeLight, themeDark} {

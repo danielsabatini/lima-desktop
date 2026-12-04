@@ -13,8 +13,21 @@ O formato segue [Keep a Changelog 1.1](https://keepachangelog.com/en/1.1.0/), e 
   usam nomes próprios e mantêm os pontos de montagem no convidado.
 - **Disks** mostra o ponto de montagem configurado na instância e identifica o caminho padrão
   quando não há configuração disponível.
+- A aba **Monitoring** e o diálogo **Resources** mostram o uso em cartões com barras: **CPU**,
+  **Memory** e **Storage** com o espaço disponível, taxas de disco e rede em grade e uptime na
+  instância; **Host overview** e **Instances summary** em **Resources**, com barra de alerta quando a
+  alocação excede o computador.
+
+### Removed
+
+- A aba **Monitoring** deixou de mostrar **Host CPU**, **Host memory** e **Host disk used** da
+  instância, **Load average**, **Swap**, **Kernel**, **Network total** e **Last updated**. O consumo
+  agregado das instâncias continua em **Resources**.
 
 ### Fixed
+
+- O checkbox **Enable host monitoring** / **Enable instance monitoring** passou a marcar no primeiro
+  clique, e os títulos das métricas não ficam mais sobrepostos aos valores.
 
 - Os detalhes de uma operação de disco não mostram mais o estado de uma instância de mesmo nome.
 - Um disco só pode ser anexado a uma instância pelo **Edit**; discos já compartilhados são

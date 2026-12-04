@@ -20,10 +20,20 @@ type metricTrigger struct {
 	hovered    bool
 	onActivate func(opener fyne.Focusable)
 	onEscape   func()
+	// sizeName, when set, replaces the default compact caption size so the
+	// trigger can act as the title of a usage row.
+	sizeName fyne.ThemeSizeName
+}
+
+func (t *metricTrigger) textSize() float32 {
+	if t.sizeName != "" {
+		return theme.Size(t.sizeName)
+	}
+	return max(9, theme.Size(theme.SizeNameCaptionText)-2)
 }
 
 func newMetricTrigger(title string, onActivate func(fyne.Focusable), onEscape func()) *metricTrigger {
-	text := canvas.NewText(title+" ↗", theme.Color(theme.ColorNamePrimary))
+	text := canvas.NewText(title+" ›", theme.Color(theme.ColorNamePrimary))
 	text.TextSize = max(9, theme.Size(theme.SizeNameCaptionText)-2)
 	text.TextStyle = fyne.TextStyle{Bold: true}
 	t := &metricTrigger{
@@ -100,21 +110,24 @@ type metricTriggerRenderer struct {
 }
 
 func (r *metricTriggerRenderer) Layout(size fyne.Size) {
+	pad := theme.InnerPadding()
 	textSize := r.trigger.label.MinSize()
-	r.trigger.label.Move(fyne.NewPos(0, 0))
-	r.trigger.label.Resize(fyne.NewSize(size.Width, textSize.Height))
-	r.trigger.underline.Move(fyne.NewPos(0, textSize.Height))
-	r.trigger.underline.Resize(fyne.NewSize(min(textSize.Width, size.Width), 1.5))
+	availW := max(0, size.Width-2*pad)
+	r.trigger.label.Move(fyne.NewPos(pad, pad))
+	r.trigger.label.Resize(fyne.NewSize(availW, textSize.Height))
+	r.trigger.underline.Move(fyne.NewPos(pad, pad+textSize.Height+1))
+	r.trigger.underline.Resize(fyne.NewSize(min(textSize.Width, availW), 1.5))
 }
 
 func (r *metricTriggerRenderer) MinSize() fyne.Size {
+	pad := theme.InnerPadding()
 	textSize := r.trigger.label.MinSize()
-	return fyne.NewSize(textSize.Width, textSize.Height+2)
+	return fyne.NewSize(textSize.Width+2*pad, textSize.Height+pad+3)
 }
 
 func (r *metricTriggerRenderer) Refresh() {
 	r.trigger.label.Color = theme.Color(theme.ColorNamePrimary)
-	r.trigger.label.TextSize = max(9, theme.Size(theme.SizeNameCaptionText)-2)
+	r.trigger.label.TextSize = r.trigger.textSize()
 	if r.trigger.focused || r.trigger.hovered {
 		r.trigger.underline.FillColor = theme.Color(theme.ColorNamePrimary)
 	} else {

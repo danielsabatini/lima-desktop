@@ -8,7 +8,7 @@ import (
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/container"
 	"fyne.io/fyne/v2/dialog"
-	"fyne.io/fyne/v2/layout"
+	"fyne.io/fyne/v2/theme"
 	"fyne.io/fyne/v2/widget"
 
 	"lima-desktop/internal/inventory"
@@ -24,26 +24,27 @@ const (
 type resourcesDialog struct {
 	window *Window
 	shown  *dialog.CustomDialog
+	body   *container.Scroll
 
 	toggle       *syncedCheck
 	status       *widget.Label
+	hostSubtitle *widget.Label
 	hostError    *widget.Label
 	disabledNote *widget.Label
 	hostGrid     *fyne.Container
 
-	logicalCPUs   *widget.Label
+	cpuRow        *usageRow
+	memoryRow     *usageRow
+	storageRow    *usageRow
 	hostCPU       *widget.Label
-	hostMemory    *widget.Label
-	limaStorage   *widget.Label
-	lastUpdated   *widget.Label
 	cpuTrigger    *metricTrigger
 	memoryTrigger *metricTrigger
 
 	instancesUnavailable *widget.Label
 	summaryGrid          *fyne.Container
 	instancesCount       *widget.Label
-	allocatedCPUs        *widget.Label
-	allocatedMemory      *widget.Label
+	allocatedCPURow      *usageRow
+	allocatedMemoryRow   *usageRow
 	instancesHostCPU     *widget.Label
 	instancesHostMemory  *widget.Label
 	measuredInstances    *widget.Label
@@ -51,95 +52,94 @@ type resourcesDialog struct {
 	consumptionNote      *widget.Label
 }
 
-// showResources opens the modal Resources dialog showing host utilization (when
-// enabled) and the consolidated allocation summary across observed instances.
+// showResources opens the modal Resources dialog: an overview card of this
+// computer (when host monitoring is enabled) and a card summarizing what the
+// observed instances allocate and consume.
 func (w *Window) showResources(opener fyne.Focusable) {
 	if w.resourcing != nil || w.window.Canvas().Overlays().Top() != nil {
 		return
 	}
 	var area *dialog.CustomDialog
 	closeDialog := func() { area.Hide() }
-
-	cell := func(title string) (fyne.CanvasObject, *widget.Label) {
-		value := newMonitoringValueLabel()
-		return tightBox(detailCaptionLabel(title), value), value
-	}
-	triggerCell := func(title string, metric inventory.ChartMetric) (fyne.CanvasObject, *metricTrigger, *widget.Label) {
-		value := newMonitoringValueLabel()
-		trigger := newMetricTrigger(title, func(opener fyne.Focusable) {
-			w.showChart("Host", metric, opener)
-		}, closeDialog)
-		return tightBox(trigger, value), trigger, value
+	open := func(metric inventory.ChartMetric) func(fyne.Focusable) {
+		return func(opener fyne.Focusable) { w.showChart("Host", metric, opener) }
 	}
 
-	logicalBox, logicalCPUs := cell("Logical CPUs")
-	cpuBox, cpuTrigger, hostCPU := triggerCell("Host CPU", inventory.ChartHostCPU)
-	memBox, memTrigger, hostMemory := triggerCell("Host memory", inventory.ChartHostMemory)
-	storageBox, limaStorage := cell("Lima storage")
-	updatedBox, lastUpdated := cell("Last updated")
+	cpuTrigger := newRowTrigger("CPU", open(inventory.ChartHostCPU), closeDialog)
+	memTrigger := newRowTrigger("Memory", open(inventory.ChartHostMemory), closeDialog)
+	cpuRow := newUsageRow(cpuTrigger)
+	memRow := newUsageRow(memTrigger)
+	storageRow := newUsageRow(newRowTitle("Storage"))
 
-	countBox, instancesCount := cell("Instances")
-	allocCPUBox, allocatedCPUs := cell("Allocated vCPUs (running)")
-	allocMemBox, allocatedMemory := cell("Allocated memory (running)")
-	effCPUBox, instancesHostCPU := cell("Instances host CPU")
-	effMemBox, instancesHostMemory := cell("Instances host memory")
-	measuredBox, measuredInstances := cell("Measured instances")
-
-	status := detailCaptionLabel(monitoringDisabledLabel)
-	status.TextStyle = fyne.TextStyle{Bold: true}
+	status := newStatusLabel()
+	hostSubtitle := newCardSubtitle(hostPlatformName())
 	toggle := newSyncedCheck(enableHostMonitoringLabel, w.setHostMonitoring)
 
 	hostError := wrappedCaption("")
 	hostError.Importance = widget.WarningImportance
 	hostError.Hide()
 	disabledNote := wrappedLabel(hostMonitoringDisabledNote)
-	hostGrid := compactBox(
-		container.NewGridWithColumns(3, logicalBox, cpuBox, memBox),
-		container.NewGridWithColumns(3, storageBox, updatedBox, layout.NewSpacer()),
+	hostGrid := container.NewVBox(
+		widget.NewSeparator(),
+		cpuRow.content,
+		memRow.content,
+		storageRow.content,
 	)
+	hostCard := newFrame(container.NewVBox(
+		cardHeader(theme.ComputerIcon(), newCardTitle("Host overview"), hostSubtitle, status),
+		hostError,
+		disabledNote,
+		hostGrid,
+	))
 
+	allocCPURow := newUsageRow(newRowTitle("Allocated vCPUs"))
+	allocMemRow := newUsageRow(newRowTitle("Allocated memory"))
+	effCPUTile, instancesHostCPU := metricTile(detailCaptionLabel("Instances host CPU"))
+	effMemTile, instancesHostMemory := metricTile(detailCaptionLabel("Instances host memory"))
+	measuredRow, measuredInstances := keyValueRow("Measured instances")
+	instancesCount := newCardSubtitle("")
 	instancesUnavailable := wrappedLabel(notAvailable)
-	summaryGrid := compactBox(
-		container.NewGridWithColumns(3, countBox, allocCPUBox, allocMemBox),
-		container.NewGridWithColumns(3, effCPUBox, effMemBox, measuredBox),
+	summaryGrid := container.NewVBox(
+		widget.NewSeparator(),
+		allocCPURow.content,
+		allocMemRow.content,
+		widget.NewSeparator(),
+		container.NewGridWithColumns(2, effCPUTile, effMemTile),
+		measuredRow,
 	)
 	summaryNote := wrappedCaption(allocationSummaryNote)
 	consumptionNote := wrappedCaption("")
 	consumptionNote.Hide()
-
-	body := container.NewVScroll(compactBox(
-		container.NewBorder(nil, nil, toggle, container.NewCenter(status)),
-		sectionTitle("Host resources"),
-		hostError,
-		disabledNote,
-		hostGrid,
-		widget.NewSeparator(),
-		sectionTitle("Instances summary"),
+	instancesCard := newFrame(container.NewVBox(
+		cardHeader(theme.StorageIcon(), newCardTitle("Instances summary"), instancesCount, widget.NewLabel("")),
 		instancesUnavailable,
 		summaryGrid,
 		summaryNote,
 		consumptionNote,
 	))
 
+	body := container.NewVScroll(container.NewVBox(toggle.Check, hostCard, instancesCard))
+
 	d := &resourcesDialog{
 		window:               w,
+		body:                 body,
 		toggle:               toggle,
 		status:               status,
+		hostSubtitle:         hostSubtitle,
 		hostError:            hostError,
 		disabledNote:         disabledNote,
 		hostGrid:             hostGrid,
-		logicalCPUs:          logicalCPUs,
-		hostCPU:              hostCPU,
-		hostMemory:           hostMemory,
-		limaStorage:          limaStorage,
-		lastUpdated:          lastUpdated,
+		cpuRow:               cpuRow,
+		memoryRow:            memRow,
+		storageRow:           storageRow,
+		hostCPU:              cpuRow.value,
 		cpuTrigger:           cpuTrigger,
 		memoryTrigger:        memTrigger,
 		instancesUnavailable: instancesUnavailable,
 		summaryGrid:          summaryGrid,
 		instancesCount:       instancesCount,
-		allocatedCPUs:        allocatedCPUs,
-		allocatedMemory:      allocatedMemory,
+		allocatedCPURow:      allocCPURow,
+		allocatedMemoryRow:   allocMemRow,
 		instancesHostCPU:     instancesHostCPU,
 		instancesHostMemory:  instancesHostMemory,
 		measuredInstances:    measuredInstances,
@@ -164,11 +164,24 @@ func (d *resourcesDialog) refresh() {
 	hostSnap := d.window.monitor.HostSnapshot()
 	d.updateHost(hostSnap)
 	d.updateSummary(d.window.allocationSummary(hostSnap), hostSnap.Enabled)
+	d.hostGrid.Refresh()
+	d.summaryGrid.Refresh()
+	d.body.Refresh()
 }
 
 func (d *resourcesDialog) updateHost(snap inventory.HostSnapshot) {
 	d.toggle.setChecked(snap.Enabled)
-	setText(d.status, monitoringStatusText(snap.Status, snap.LastUpdated))
+	showStatus(d.status, snap.Status, monitoringStatusText(snap.Status, snap.LastUpdated))
+
+	logical := ""
+	if snap.LogicalCPUsKnown && snap.LogicalCPUs > 0 {
+		logical = fmt.Sprintf("%d logical CPUs", snap.LogicalCPUs)
+	}
+	subtitle := hostPlatformName()
+	if logical != "" {
+		subtitle += " · " + logical
+	}
+	setText(d.hostSubtitle, subtitle)
 
 	if snap.Status == inventory.MonitorDisabled {
 		d.disabledNote.Show()
@@ -185,19 +198,17 @@ func (d *resourcesDialog) updateHost(snap inventory.HostSnapshot) {
 		d.hostError.Hide()
 	}
 
-	if snap.LogicalCPUsKnown && snap.LogicalCPUs > 0 {
-		setText(d.logicalCPUs, strconv.Itoa(snap.LogicalCPUs))
-	} else {
-		setText(d.logicalCPUs, notAvailable)
-	}
+	cpu := notAvailable
 	if snap.CPUPercent.Known {
-		setText(d.hostCPU, FormatPercent(snap.CPUPercent.Value))
-	} else {
-		setText(d.hostCPU, notAvailable)
+		cpu = FormatPercent(snap.CPUPercent.Value)
 	}
-	setText(d.hostMemory, formatMemoryUsage(snap.Memory))
-	setText(d.limaStorage, formatStorageUsage(snap.Storage))
-	setText(d.lastUpdated, formatLastUpdated(snap.LastUpdated))
+	d.cpuRow.show(cpu, logical, usageFraction(snap.CPUPercent.Value), snap.CPUPercent.Known, false)
+	d.memoryRow.show(formatUsedOfTotal(snap.Memory.Used, snap.Memory.Total, snap.Memory.Known),
+		formatAvailable(snap.Memory.Available, snap.Memory.Known),
+		usageFraction(snap.Memory.Percent), snap.Memory.Known, false)
+	d.storageRow.show(formatUsedOfTotal(snap.Storage.Used, snap.Storage.Total, snap.Storage.Known),
+		formatAvailable(snap.Storage.Available, snap.Storage.Known),
+		usageFraction(snap.Storage.Percent), snap.Storage.Known, false)
 }
 
 func (d *resourcesDialog) updateSummary(summary inventory.AllocationSummary, hostEnabled bool) {
@@ -214,8 +225,17 @@ func (d *resourcesDialog) updateSummary(summary inventory.AllocationSummary, hos
 
 	setText(d.instancesCount, fmt.Sprintf("%d total · %d running · %d stopped",
 		summary.TotalInstances, summary.RunningInstances, summary.StoppedInstances))
-	setText(d.allocatedCPUs, formatAllocatedCPUsSummary(summary))
-	setText(d.allocatedMemory, formatAllocatedMemorySummary(summary))
+	cpuFraction, memFraction := 0.0, 0.0
+	if summary.HostCPUs > 0 {
+		cpuFraction = float64(summary.RunningCPUs) / float64(summary.HostCPUs)
+	}
+	if summary.HostMemory > 0 {
+		memFraction = float64(summary.RunningMemory) / float64(summary.HostMemory)
+	}
+	d.allocatedCPURow.show(formatAllocatedCPUsSummary(summary), "Running instances",
+		cpuFraction, summary.HostCPUsKnown, summary.CPUsOvercommitted)
+	d.allocatedMemoryRow.show(formatAllocatedMemorySummary(summary), "Running instances",
+		memFraction, summary.HostMemoryKnown, summary.MemoryOvercommitted)
 	setText(d.instancesHostCPU, formatAggregatedHostCPU(summary.EffectiveConsumption, hostEnabled))
 	setText(d.instancesHostMemory, formatAggregatedHostMemory(summary.EffectiveConsumption, hostEnabled))
 	setText(d.measuredInstances, formatMeasuredInstancesCount(summary.EffectiveConsumption, summary.RunningInstances, hostEnabled))
