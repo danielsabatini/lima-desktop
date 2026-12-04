@@ -641,9 +641,11 @@ func (w *Window) render() {
 		w.selectionLost(selected)
 	}
 	prevName, _, prevGen, prevGuest, prevDisk := w.monitor.InstanceTarget()
+	_, _, _, _, prevProcs := w.monitor.InstanceHostTarget()
 	w.monitor.ObserveInstances(snapshot.Instances, snapshot.Err == nil && snapshot.Loaded, w.isInstanceStarting)
 	newName, _, newGen, newGuest, newDisk := w.monitor.InstanceTarget()
-	if newName != prevName || newGen != prevGen || newGuest != prevGuest || newDisk != prevDisk {
+	_, _, _, _, newProcs := w.monitor.InstanceHostTarget()
+	if newName != prevName || newGen != prevGen || newGuest != prevGuest || newDisk != prevDisk || newProcs != prevProcs {
 		w.details.showMonitoring(w.monitor.InstanceSnapshot())
 		w.restartInstanceMonitor()
 	}
@@ -694,10 +696,12 @@ func observedState(instances []lima.Instance) func(name string) (lima.State, boo
 // showSelection fills the details panel; instance is nil without a selection.
 func (w *Window) showSelection(instance *lima.Instance) {
 	prevName, _, prevGen, prevGuest, prevDisk := w.monitor.InstanceTarget()
+	_, _, _, _, prevProcs := w.monitor.InstanceHostTarget()
 	starting := instance != nil && w.isInstanceStarting(instance.Name)
 	w.monitor.SelectInstance(instance, starting)
 	newName, _, newGen, newGuest, newDisk := w.monitor.InstanceTarget()
-	if newName != prevName || newGen != prevGen || newGuest != prevGuest || newDisk != prevDisk {
+	_, _, _, _, newProcs := w.monitor.InstanceHostTarget()
+	if newName != prevName || newGen != prevGen || newGuest != prevGuest || newDisk != prevDisk || newProcs != prevProcs {
 		w.restartInstanceMonitor()
 	}
 	if instance == nil {

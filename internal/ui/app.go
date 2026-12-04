@@ -56,6 +56,8 @@ type Services struct {
 	HostResources func(environment.Environment) inventory.HostResources
 	// ReadHostMetrics reads live CPU, memory and Lima storage usage of the host.
 	ReadHostMetrics func(context.Context, environment.Environment) (inventory.HostSample, error)
+	// ReadHostProcesses attributes host CPU and memory consumption to running instances.
+	ReadHostProcesses func(context.Context, environment.Environment, []inventory.HostProcessTarget) (inventory.HostProcessSnapshot, error)
 	// NewGuestMetrics returns how to read live metrics from a running Linux guest.
 	NewGuestMetrics func(environment.Environment) GuestMetricsFunc
 	// DirSize measures what a directory occupies; it may block. ok is false if

@@ -48,6 +48,10 @@ func describeChartMetric(metric inventory.ChartMetric) chartMeta {
 			legend:   "Solid line: RX   |   Dashed line: TX",
 			unitKind: chartUnitBitRate,
 		}
+	case inventory.ChartInstanceHostCPU:
+		return chartMeta{label: "Host CPU", legend: "Solid line: CPU % of host", unitKind: chartUnitPercent}
+	case inventory.ChartInstanceHostMemory:
+		return chartMeta{label: "Host memory", legend: "Solid line: Host memory (IEC)", unitKind: chartUnitBytes}
 	default:
 		return chartMeta{label: "Monitoring", unitKind: chartUnitPercent}
 	}
@@ -158,6 +162,9 @@ func (d *chartDialog) refresh() {
 	case view.Status == inventory.MonitorDisabled:
 		setText(d.notice, "Monitoring is disabled.")
 		d.notice.Show()
+	case view.Limitation != "" && (d.metric == inventory.ChartInstanceHostCPU || d.metric == inventory.ChartInstanceHostMemory):
+		setText(d.notice, view.Limitation)
+		d.notice.Show()
 	default:
 		d.notice.Hide()
 	}
@@ -182,6 +189,8 @@ func formatChartSummary(view inventory.HistoryView, meta chartMeta) string {
 			return FormatByteRate(v)
 		case chartUnitBitRate:
 			return FormatBitRate(v)
+		case chartUnitBytes:
+			return FormatIECBytes(uint64(max(0, v)))
 		default:
 			return FormatPercent(v)
 		}
