@@ -11,8 +11,8 @@ import (
 	"syscall"
 )
 
-// ReadHostSample reads CPU ticks, memory and Lima filesystem usage on Linux
-// without elevated privileges or external commands.
+// ReadHostSample reads CPU ticks, memory, Lima filesystem usage and disk and
+// network counters on Linux without elevated privileges or external commands.
 func ReadHostSample(limaDir string) HostSample {
 	sample := HostSample{LogicalCPUs: runtime.NumCPU()}
 	if statContent, err := os.ReadFile("/proc/stat"); err == nil {
@@ -22,6 +22,7 @@ func ReadHostSample(limaDir string) HostSample {
 		sample.Memory, sample.MemoryKnown = parseHostMemory(memContent)
 	}
 	sample.Storage, sample.StorageKnown = readFilesystemUsage(limaDir)
+	readHostIO(&sample)
 	return sample
 }
 
