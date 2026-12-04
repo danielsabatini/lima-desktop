@@ -9,9 +9,6 @@ import (
 	"lima-desktop/internal/lima"
 )
 
-func intPtr(v int) *int       { return &v }
-func int64Ptr(v int64) *int64 { return &v }
-
 func TestCPUPercentCalculations(t *testing.T) {
 	tests := []struct {
 		name                string
@@ -34,7 +31,7 @@ func TestCPUPercentCalculations(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got := CPUPercent(tt.prevTotal, tt.prevIdle, tt.currTotal, tt.currIdle, tt.gap)
+			got := CPUPercentWithGap(tt.prevTotal, tt.prevIdle, tt.currTotal, tt.currIdle, tt.gap, maxSampleGap)
 			if got.Known != tt.wantKnown {
 				t.Fatalf("Known = %t, want %t", got.Known, tt.wantKnown)
 			}
@@ -45,7 +42,7 @@ func TestCPUPercentCalculations(t *testing.T) {
 	}
 }
 
-func TestMemorySwapAndStorageCalculations(t *testing.T) {
+func TestMemoryAndStorageCalculations(t *testing.T) {
 	mem := ComputeMemoryUsage(1000, 750)
 	if !mem.Known || mem.Used != 250 || mem.Available != 750 || mem.Percent != 25 {
 		t.Errorf("ComputeMemoryUsage() = %+v", mem)
@@ -55,16 +52,6 @@ func TestMemorySwapAndStorageCalculations(t *testing.T) {
 	}
 	if unknown := ComputeMemoryUsage(0, 100); unknown.Known {
 		t.Errorf("zero total memory should be unknown: %+v", unknown)
-	}
-
-	if unknownSwap := ComputeSwapUsage(0, 0, false); unknownSwap.Known {
-		t.Errorf("unknown swap should stay unknown: %+v", unknownSwap)
-	}
-	if noSwap := ComputeSwapUsage(0, 0, true); !noSwap.Known || noSwap.Total != 0 || noSwap.Used != 0 {
-		t.Errorf("confirmed no swap = %+v", noSwap)
-	}
-	if usedSwap := ComputeSwapUsage(1024, 256, true); !usedSwap.Known || usedSwap.Used != 768 {
-		t.Errorf("used swap = %+v", usedSwap)
 	}
 
 	disk := ComputeStorageUsage(1000, 250, 750)
@@ -78,35 +65,6 @@ func TestMemorySwapAndStorageCalculations(t *testing.T) {
 	}
 	if unknownDisk := ComputeStorageUsage(0, 0, 0); unknownDisk.Known {
 		t.Errorf("zero total storage should be unknown: %+v", unknownDisk)
-	}
-}
-
-func TestBuildAllocationSummary(t *testing.T) {
-	unavailable := BuildAllocationSummary(nil, false, 8, true, 16<<30, true)
-	if unavailable.InstancesKnown || !unavailable.HostCPUsKnown || !unavailable.HostMemoryKnown {
-		t.Errorf("unavailable summary = %+v", unavailable)
-	}
-
-	instances := []lima.Instance{
-		{Name: "a", State: lima.StateRunning, Resources: lima.Resources{CPUs: intPtr(6), Memory: int64Ptr(10 << 30)}},
-		{Name: "b", State: lima.StateRunning, Resources: lima.Resources{CPUs: intPtr(4), Memory: int64Ptr(8 << 30)}},
-		{Name: "c", State: lima.StateStopped, Resources: lima.Resources{CPUs: intPtr(4), Memory: int64Ptr(4 << 30)}},
-	}
-	over := BuildAllocationSummary(instances, true, 8, true, 16<<30, true)
-	if !over.InstancesKnown || over.TotalInstances != 3 || over.RunningInstances != 2 || over.StoppedInstances != 1 ||
-		over.RunningCPUs != 10 || over.RunningMemory != 18<<30 ||
-		!over.CPUsOvercommitted || !over.MemoryOvercommitted ||
-		over.RunningCPUsPartial || over.RunningMemoryPartial {
-		t.Errorf("overcommitted summary = %+v", over)
-	}
-
-	partialInstances := []lima.Instance{
-		{Name: "a", State: lima.StateRunning, Resources: lima.Resources{CPUs: intPtr(2), Memory: nil}},
-		{Name: "b", State: lima.StateBroken, Resources: lima.Resources{}},
-	}
-	partial := BuildAllocationSummary(partialInstances, true, 0, false, 0, false)
-	if partial.RunningCPUsPartial || !partial.RunningMemoryPartial || partial.CPUsOvercommitted || partial.HostCPUsKnown {
-		t.Errorf("partial summary = %+v", partial)
 	}
 }
 
@@ -192,22 +150,21 @@ func TestMonitorStateInstanceEligibility(t *testing.T) {
 	linuxStopped := lima.Instance{Name: "db", State: lima.StateStopped, OS: "Linux", Dir: "/home/u/.lima/db"}
 	windowsRunning := lima.Instance{Name: "win", State: lima.StateRunning, OS: "Windows", Dir: "/home/u/.lima/win"}
 
-	// Stopped instance: no guest collection, host disk footprint allowed.
+	// Stopped instance: no guest collection; a sample is ignored.
 	state.SelectInstance(&linuxStopped, false)
-	name, _, gen, wantGuest, wantDisk := state.InstanceTarget()
-	if name != "db" || wantGuest || !wantDisk {
-		t.Fatalf("stopped target = (%q, %t, %t)", name, wantGuest, wantDisk)
+	name, gen, wantGuest := state.InstanceTarget()
+	if name != "db" || wantGuest {
+		t.Fatalf("stopped target = (%q, %t)", name, wantGuest)
 	}
-	state.RecordInstance("db", gen, GuestSample{}, nil, 2<<30, true, time.Now())
-	if snap := state.InstanceSnapshot(); snap.Status != MonitorNotRunning || !snap.HostDiskKnown || snap.HostDiskBytes != 2<<30 {
+	state.RecordInstance("db", gen, GuestSample{MemTotal: 1, MemoryKnown: true}, nil, time.Now())
+	if snap := state.InstanceSnapshot(); snap.Status != MonitorNotRunning || snap.Memory.Known {
 		t.Fatalf("stopped snapshot = %+v", snap)
 	}
 
 	// Non-Linux guest: UnsupportedOS, no guest collection.
 	state.SelectInstance(&windowsRunning, false)
-	_, _, _, wantGuest, wantDisk = state.InstanceTarget()
-	if wantGuest || !wantDisk {
-		t.Fatalf("windows target = (%t, %t)", wantGuest, wantDisk)
+	if _, _, wantGuest = state.InstanceTarget(); wantGuest {
+		t.Fatal("windows target wants guest collection")
 	}
 	if snap := state.InstanceSnapshot(); snap.Status != MonitorUnsupportedOS {
 		t.Fatalf("windows snapshot = %+v", snap)
@@ -221,15 +178,15 @@ func TestMonitorStateInstanceRebootStopSwitchAndDelete(t *testing.T) {
 	linuxStopped := lima.Instance{Name: "db", State: lima.StateStopped, OS: "Linux", Dir: "/home/u/.lima/db"}
 
 	state.SelectInstance(&linuxRunning, false)
-	name, _, gen, wantGuest, wantDisk := state.InstanceTarget()
-	if name != "web" || !wantGuest || !wantDisk {
-		t.Fatalf("running target = (%q, %t, %t)", name, wantGuest, wantDisk)
+	name, gen, wantGuest := state.InstanceTarget()
+	if name != "web" || !wantGuest {
+		t.Fatalf("running target = (%q, %t)", name, wantGuest)
 	}
 	t0 := time.Date(2026, 12, 3, 10, 0, 0, 0, time.UTC)
 	state.RecordInstance("web", gen, GuestSample{
 		CPUTotal: 1000, CPUIdle: 800, CPUKnown: true,
-		VCPUs: 2, VCPUsKnown: true, UptimeSeconds: 500, UptimeKnown: true, Kernel: "6.12.0", KernelKnown: true,
-	}, nil, 4<<30, true, t0)
+		VCPUs: 2, VCPUsKnown: true, UptimeSeconds: 500, UptimeKnown: true,
+	}, nil, t0)
 	if snap := state.InstanceSnapshot(); snap.Status != MonitorCurrent || snap.CPUPercent.Known || snap.GuestVCPUs != 2 {
 		t.Fatalf("first guest sample = %+v", snap)
 	}
@@ -237,7 +194,7 @@ func TestMonitorStateInstanceRebootStopSwitchAndDelete(t *testing.T) {
 	state.RecordInstance("web", gen, GuestSample{
 		CPUTotal: 2000, CPUIdle: 1400, CPUKnown: true,
 		VCPUs: 2, VCPUsKnown: true, UptimeSeconds: 505, UptimeKnown: true,
-	}, nil, 4<<30, true, t0.Add(5*time.Second))
+	}, nil, t0.Add(5*time.Second))
 	if snap := state.InstanceSnapshot(); !snap.CPUPercent.Known || snap.CPUPercent.Value != 40 {
 		t.Fatalf("second guest sample = %+v, want 40%%", snap)
 	}
@@ -245,7 +202,7 @@ func TestMonitorStateInstanceRebootStopSwitchAndDelete(t *testing.T) {
 	// Guest rebooted between polls (uptime dropped): CPU percent resets to unknown.
 	state.RecordInstance("web", gen, GuestSample{
 		CPUTotal: 300, CPUIdle: 200, CPUKnown: true, UptimeSeconds: 12, UptimeKnown: true,
-	}, nil, 4<<30, true, t0.Add(10*time.Second))
+	}, nil, t0.Add(10*time.Second))
 	if snap := state.InstanceSnapshot(); snap.CPUPercent.Known {
 		t.Fatalf("post-reboot CPU percent should be unknown: %+v", snap.CPUPercent)
 	}
@@ -258,10 +215,10 @@ func TestMonitorStateInstanceRebootStopSwitchAndDelete(t *testing.T) {
 
 	// Stale result from old generation after switching instance is discarded.
 	state.SelectInstance(&linuxRunning, false)
-	_, _, oldGen, _, _ := state.InstanceTarget()
+	_, oldGen, _ := state.InstanceTarget()
 	state.SelectInstance(&linuxStopped, false)
-	state.RecordInstance("web", oldGen, GuestSample{Kernel: "stale", KernelKnown: true}, nil, 99, true, t0.Add(20*time.Second))
-	if snap := state.InstanceSnapshot(); snap.InstanceName != "db" || snap.KernelKnown {
+	state.RecordInstance("web", oldGen, GuestSample{UptimeSeconds: 9, UptimeKnown: true}, nil, t0.Add(20*time.Second))
+	if snap := state.InstanceSnapshot(); snap.InstanceName != "db" || snap.UptimeKnown {
 		t.Fatalf("stale instance sample leaked into new selection: %+v", snap)
 	}
 
@@ -280,8 +237,7 @@ func TestMonitorStateStartingTransition(t *testing.T) {
 	if snap := state.InstanceSnapshot(); snap.Status != MonitorStarting {
 		t.Fatalf("starting status = %v, want MonitorStarting", snap.Status)
 	}
-	_, _, _, wantGuest, _ := state.InstanceTarget()
-	if wantGuest {
+	if _, _, wantGuest := state.InstanceTarget(); wantGuest {
 		t.Fatal("should not collect guest while Starting")
 	}
 
@@ -309,8 +265,8 @@ func TestMonitorStateConcurrentRace(_ *testing.T) {
 				if gen, ok := state.HostTarget(); ok {
 					state.RecordHost(gen, HostSample{LogicalCPUs: 4, CPUTotal: 100 * (j + 1), CPUIdle: 50 * (j + 1), CPUKnown: true}, nil, ts)
 				}
-				if name, _, gen, _, _ := state.InstanceTarget(); name != "" {
-					state.RecordInstance(name, gen, GuestSample{CPUTotal: 100 * (j + 1), CPUIdle: 60 * (j + 1), CPUKnown: true}, nil, id, true, ts)
+				if name, gen, _ := state.InstanceTarget(); name != "" {
+					state.RecordInstance(name, gen, GuestSample{CPUTotal: 100*(j+1) + id, CPUIdle: 60 * (j + 1), CPUKnown: true}, nil, ts)
 				}
 				_ = state.HostSnapshot()
 				_ = state.InstanceSnapshot()

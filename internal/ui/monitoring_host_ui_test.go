@@ -16,23 +16,16 @@ func hostConsumptionServices() *fakeServices {
 	fake.hostProcLogicalCPUs = 8
 	fake.hostProcesses = map[string]inventory.HostProcessSample{
 		"web": {
-			Supported: true, FoundAny: true, Complete: true,
-			Processes:    []inventory.HostProcessTick{{PID: 100, StartTime: 1, CPUTicks: 200}},
-			MemoryBytes:  1536 << 20,
-			MemoryMethod: inventory.HostMemPSS,
+			Processes:   []inventory.HostProcessTick{{PID: 100, StartTime: 1, CPUTicks: 200}},
+			MemoryBytes: 1536 << 20, MemoryKnown: true,
 		},
 		"api": {
-			Supported: true, FoundAny: true, Complete: false,
-			Processes:    []inventory.HostProcessTick{{PID: 200, StartTime: 1, CPUTicks: 50}},
-			MemoryBytes:  512 << 20,
-			MemoryMethod: inventory.HostMemRSS,
-			Limitation:   "Only part of the instance process tree could be read.",
+			Processes:   []inventory.HostProcessTick{{PID: 200, StartTime: 1, CPUTicks: 50}},
+			MemoryBytes: 512 << 20, MemoryKnown: true,
 		},
 		"win": {
-			Supported: true, FoundAny: true, Complete: true,
-			Processes:    []inventory.HostProcessTick{{PID: 300, StartTime: 1, CPUTicks: 400}},
-			MemoryBytes:  3 << 30,
-			MemoryMethod: inventory.HostMemPSS,
+			Processes:   []inventory.HostProcessTick{{PID: 300, StartTime: 1, CPUTicks: 400}},
+			MemoryBytes: 3 << 30, MemoryKnown: true,
 		},
 	}
 	return fake

@@ -14,8 +14,6 @@ import (
 func activityServices() *fakeServices {
 	fake := monitoringServices()
 	web := fake.guestMetrics["web"]
-	web.PerCPU = []lima.GuestCPUTicks{{Total: 500, Idle: 400}, {Total: 500, Idle: 400}}
-	web.PerCPUKnown = true
 	web.DiskIO = map[string]lima.GuestDiskCounters{"vda": {ReadBytes: 1000, WriteBytes: 2000}}
 	web.DiskIOKnown = true
 	web.NetIO = map[string]lima.GuestNetCounters{"eth0": {RXBytes: 10 << 20, TXBytes: 5 << 20}}
@@ -28,10 +26,6 @@ func advanceWebActivitySample(fake *fakeServices, secs uint64) {
 	fake.clock = fake.clock.Add(time.Duration(secs) * time.Second) //nolint:gosec // test helper passes small positive durations
 	web := fake.guestMetrics["web"]
 	web.CPU = lima.GuestCPUTicks{Total: web.CPU.Total + 1000, Idle: web.CPU.Idle + 750}
-	web.PerCPU = []lima.GuestCPUTicks{
-		{Total: web.PerCPU[0].Total + 500, Idle: web.PerCPU[0].Idle + 400},
-		{Total: web.PerCPU[1].Total + 500, Idle: web.PerCPU[1].Idle + 350},
-	}
 	web.DiskIO = map[string]lima.GuestDiskCounters{
 		"vda": {
 			ReadBytes:  web.DiskIO["vda"].ReadBytes + secs*(2<<20),
@@ -101,7 +95,7 @@ func TestSettingsMonitoringTimingValidationApplyAndPersistence(t *testing.T) {
 	w1.settingsIntervalEntry.SetText("1")
 	test.Tap(findButton(t, w1, "Apply"))
 	assertShows(t, w1, "between 2 and 60 seconds")
-	if gotInt, _ := w1.monitor.Timing(); gotInt != 5*time.Second {
+	if gotInt := w1.monitor.Interval(); gotInt != 5*time.Second {
 		t.Errorf("invalid apply changed interval to %v", gotInt)
 	}
 
@@ -110,7 +104,7 @@ func TestSettingsMonitoringTimingValidationApplyAndPersistence(t *testing.T) {
 	w1.settingsIntervalEntry.SetText("2")
 	test.Tap(findButton(t, w1, "Apply"))
 	assertShows(t, w1, "Saved")
-	if gotInt, _ := w1.monitor.Timing(); gotInt != 2*time.Second {
+	if gotInt := w1.monitor.Interval(); gotInt != 2*time.Second {
 		t.Errorf("applied interval = %v, want 2s", gotInt)
 	}
 	if len(fake.monitorPolls) != pollsBefore+1 || fake.monitorPolls[len(fake.monitorPolls)-1].interval != 2*time.Second {
@@ -126,7 +120,7 @@ func TestSettingsMonitoringTimingValidationApplyAndPersistence(t *testing.T) {
 	t.Cleanup(w2.Close)
 	w2.window.Resize(fyne.NewSize(windowWidth, windowHeight))
 	w2.Start()
-	if gotInt, _ := w2.monitor.Timing(); gotInt != 2*time.Second {
+	if gotInt := w2.monitor.Interval(); gotInt != 2*time.Second {
 		t.Errorf("persisted interval = %v, want 2s", gotInt)
 	}
 }

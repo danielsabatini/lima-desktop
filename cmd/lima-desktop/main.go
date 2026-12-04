@@ -287,13 +287,9 @@ func readHostProcesses(
 			procs[i] = inventory.HostProcessTick(p)
 		}
 		out.Instances[name] = inventory.HostProcessSample{
-			Supported:    sample.Supported,
-			FoundAny:     sample.FoundAny,
-			Complete:     sample.Complete,
-			Processes:    procs,
-			MemoryBytes:  sample.MemoryBytes,
-			MemoryMethod: inventory.HostMemoryKind(sample.MemoryMethod),
-			Limitation:   sample.Limitation,
+			Processes:   procs,
+			MemoryBytes: sample.MemoryBytes,
+			MemoryKnown: sample.MemoryKnown,
 		}
 	}
 	return out, nil

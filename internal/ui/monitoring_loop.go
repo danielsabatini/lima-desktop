@@ -92,9 +92,7 @@ func (w *Window) startHostMonitor() {
 	ctx, cancel := context.WithCancel(w.ctx)
 	w.hostMonitorCancel = cancel
 	env := w.env
-	interval, _ := w.monitor.Timing()
-
-	w.dispatch.monitorPoll(ctx, interval, func(cycleCtx context.Context) {
+	w.dispatch.monitorPoll(ctx, w.monitor.Interval(), func(cycleCtx context.Context) {
 		w.collectHostOnce(cycleCtx, env)
 	})
 }
@@ -116,12 +114,14 @@ func (w *Window) collectHostOnce(cycleCtx context.Context, env environment.Envir
 	}
 	now := w.dispatch.now()
 	w.monitor.RecordHost(gen, sample, formattedErr, now)
-	w.collectAggregatedHostProcesses(cycleCtx, gen, env, now)
+	w.collectInstanceProcesses(cycleCtx, gen, env, now)
 	w.collectInstanceDiskUsage(cycleCtx, gen)
 	w.notifyHostMonitoringUI(cycleCtx)
 }
 
-func (w *Window) collectAggregatedHostProcesses(
+// collectInstanceProcesses reads the host processes of each running instance
+// for the usage summary of the instance list.
+func (w *Window) collectInstanceProcesses(
 	ctx context.Context, gen uint64, env environment.Environment, now time.Time,
 ) {
 	if w.services.ReadHostProcesses == nil || ctx.Err() != nil {
@@ -204,37 +204,26 @@ func (w *Window) stopInstanceMonitor() {
 
 func (w *Window) restartInstanceMonitor() {
 	w.stopInstanceMonitor()
-	if !w.started || !w.monitor.InstanceSnapshot().Enabled {
+	if !w.started || !w.monitor.InstanceSnapshot().Enabled || w.dispatch.monitorPoll == nil {
 		return
 	}
-	name, dir, gen, wantGuest, wantDisk := w.monitor.InstanceTarget()
-	_, _, _, _, wantHostProcs := w.monitor.InstanceHostTarget()
-	if !wantGuest && !wantDisk && !wantHostProcs {
-		return
-	}
-	if !wantGuest && !wantHostProcs {
-		w.startHostDiskOnlyRead(name, dir, gen)
-		return
-	}
-	if w.dispatch.monitorPoll == nil {
+	name, gen, wantGuest := w.monitor.InstanceTarget()
+	if !wantGuest {
 		return
 	}
 	ctx, cancel := context.WithCancel(w.ctx)
 	w.instanceMonitorCancel = cancel
-	guestFn, dirSizeFn, env := w.guestMetrics, w.services.AllocatedDirSize, w.env
-	interval, _ := w.monitor.Timing()
-	w.dispatch.monitorPoll(ctx, interval, func(cycleCtx context.Context) {
-		w.collectInstanceOnce(cycleCtx, name, gen, env, guestFn, dirSizeFn)
+	guestFn := w.guestMetrics
+	w.dispatch.monitorPoll(ctx, w.monitor.Interval(), func(cycleCtx context.Context) {
+		w.collectInstanceOnce(cycleCtx, name, gen, guestFn)
 	})
 }
 
 func (w *Window) setMonitoringInterval(intervalSeconds int) error {
-	interval := time.Duration(intervalSeconds) * time.Second
-	_, retention := w.monitor.Timing()
-	if err := w.monitor.SetTiming(interval, retention, w.dispatch.now()); err != nil {
+	if err := w.monitor.SetInterval(time.Duration(intervalSeconds) * time.Second); err != nil {
 		return err
 	}
-	saveMonitoringTimingPrefs(w.preferences, intervalSeconds, int(retention/time.Minute))
+	saveMonitoringIntervalPref(w.preferences, intervalSeconds)
 	if w.monitor.HostSnapshot().Enabled {
 		w.startHostMonitor()
 	}
@@ -245,103 +234,20 @@ func (w *Window) setMonitoringInterval(intervalSeconds int) error {
 	return nil
 }
 
-func (w *Window) startHostDiskOnlyRead(name, dir string, gen uint64) {
-	dirSizeFn := w.services.AllocatedDirSize
-	if dirSizeFn == nil {
-		return
-	}
-	ctx, cancel := context.WithCancel(w.ctx)
-	w.instanceMonitorCancel = cancel
-	w.dispatch.background(func() {
-		if ctx.Err() != nil {
-			return
-		}
-		hostDisk, hostDiskOK := dirSizeFn(dir)
-		if ctx.Err() != nil || w.ctx.Err() != nil {
-			return
-		}
-		w.monitor.RecordInstance(name, gen, inventory.GuestSample{}, nil, hostDisk, hostDiskOK, w.dispatch.now())
-		w.notifyMonitoringUI(ctx)
-	})
-}
-
-func (w *Window) collectInstanceOnce(
-	cycleCtx context.Context, name string, gen uint64, env environment.Environment,
-	guestFn GuestMetricsFunc, dirSizeFn func(string) (uint64, bool),
-) {
-	curName, curDir, curGen, curWantGuest, curWantDisk := w.monitor.InstanceTarget()
-	procName, procDir, vmType, procGen, wantHostProcs := w.monitor.InstanceHostTarget()
-	if curGen != gen || procGen != gen || cycleCtx.Err() != nil {
-		return
-	}
-	if (!curWantGuest && !wantHostProcs) || (curWantGuest && curName != name) || (wantHostProcs && procName != name) {
+// collectInstanceOnce reads the guest metrics of the selected instance while
+// it is still the target of the current generation.
+func (w *Window) collectInstanceOnce(cycleCtx context.Context, name string, gen uint64, guestFn GuestMetricsFunc) {
+	curName, curGen, wantGuest := w.monitor.InstanceTarget()
+	if curGen != gen || !wantGuest || curName != name || cycleCtx.Err() != nil {
 		return
 	}
 	now := w.dispatch.now()
-	req := guestCollectRequest{
-		name: curName, dir: curDir, gen: curGen,
-		wantGuest: curWantGuest, wantDisk: curWantDisk,
-		guestFn: guestFn, dirSizeFn: dirSizeFn, now: now,
-	}
-	if !w.collectSelectedGuestOrDisk(cycleCtx, req) {
+	sample, cancelled, guestErr := readGuestSample(cycleCtx, name, guestFn)
+	if cancelled || w.ctx.Err() != nil {
 		return
 	}
-	target := inventory.HostProcessTarget{Name: procName, Dir: procDir, VMType: vmType}
-	w.collectSelectedHostProcesses(cycleCtx, target, procGen, env, wantHostProcs, now)
+	w.monitor.RecordInstance(name, gen, sample, guestErr, now)
 	w.notifyMonitoringUI(cycleCtx)
-}
-
-type guestCollectRequest struct {
-	name      string
-	dir       string
-	gen       uint64
-	wantGuest bool
-	wantDisk  bool
-	guestFn   GuestMetricsFunc
-	dirSizeFn func(string) (uint64, bool)
-	now       time.Time
-}
-
-func (w *Window) collectSelectedGuestOrDisk(ctx context.Context, req guestCollectRequest) bool {
-	if !req.wantGuest {
-		if req.wantDisk {
-			hostDisk, hostDiskOK := readHostDiskFootprint(req.dir, true, req.dirSizeFn)
-			if ctx.Err() != nil || w.ctx.Err() != nil {
-				return false
-			}
-			w.monitor.RecordInstance(req.name, req.gen, inventory.GuestSample{}, nil, hostDisk, hostDiskOK, req.now)
-		}
-		return true
-	}
-	mapped, cancelled, guestErr := readGuestSample(ctx, req.name, req.guestFn)
-	if cancelled {
-		return false
-	}
-	hostDisk, hostDiskOK := readHostDiskFootprint(req.dir, req.wantDisk, req.dirSizeFn)
-	if ctx.Err() != nil || w.ctx.Err() != nil {
-		return false
-	}
-	w.monitor.RecordInstance(req.name, req.gen, mapped, guestErr, hostDisk, hostDiskOK, req.now)
-	return true
-}
-
-func (w *Window) collectSelectedHostProcesses(
-	ctx context.Context, target inventory.HostProcessTarget, gen uint64, env environment.Environment,
-	want bool, now time.Time,
-) {
-	if !want || w.services.ReadHostProcesses == nil || ctx.Err() != nil {
-		return
-	}
-	procCtx, procCancel := context.WithTimeout(ctx, hostCollectTimeout)
-	snap, err := w.services.ReadHostProcesses(procCtx, env, []inventory.HostProcessTarget{target})
-	procCancel()
-	if err != nil || ctx.Err() != nil || w.ctx.Err() != nil {
-		return
-	}
-	sample := snap.Instances[target.Name]
-	w.monitor.RecordInstanceHostProcesses(
-		target.Name, gen, sample, snap.HostCPUTicks, snap.HostCPUKnown, snap.LogicalCPUs, now,
-	)
 }
 
 func readGuestSample(
@@ -363,13 +269,6 @@ func readGuestSample(
 	return guestSampleFromLima(raw), false, nil
 }
 
-func readHostDiskFootprint(dir string, want bool, dirSizeFn func(string) (uint64, bool)) (uint64, bool) {
-	if !want || dirSizeFn == nil || dir == "" {
-		return 0, false
-	}
-	return dirSizeFn(dir)
-}
-
 func (w *Window) notifyMonitoringUI(ctx context.Context) {
 	if w.ctx.Err() != nil || ctx.Err() != nil {
 		return
@@ -389,31 +288,17 @@ func guestSampleFromLima(s lima.GuestMetricsSample) inventory.GuestSample {
 		CPUKnown:         s.CPUKnown,
 		VCPUs:            s.VCPUs,
 		VCPUsKnown:       s.VCPUsKnown,
-		Load:             inventory.LoadAverage(s.Load),
-		LoadKnown:        s.LoadKnown,
 		MemTotal:         s.Memory.Total,
 		MemAvailable:     s.Memory.Available,
 		MemoryKnown:      s.MemoryKnown,
-		SwapTotal:        s.Memory.SwapTotal,
-		SwapFree:         s.Memory.SwapFree,
-		SwapKnown:        s.Memory.SwapKnown,
 		StorageTotal:     s.RootStorage.Total,
 		StorageUsed:      s.RootStorage.Used,
 		StorageAvailable: s.RootStorage.Available,
 		StorageKnown:     s.RootStorageKnown,
-		Kernel:           s.Kernel,
-		KernelKnown:      s.KernelKnown,
 		UptimeSeconds:    s.UptimeSeconds,
 		UptimeKnown:      s.UptimeKnown,
-		PerCPUKnown:      s.PerCPUKnown,
 		DiskIOKnown:      s.DiskIOKnown,
 		NetIOKnown:       s.NetIOKnown,
-	}
-	if len(s.PerCPU) > 0 {
-		sample.PerCPU = make([]inventory.CPUTicks, len(s.PerCPU))
-		for i, c := range s.PerCPU {
-			sample.PerCPU[i] = inventory.CPUTicks(c)
-		}
 	}
 	if len(s.DiskIO) > 0 {
 		sample.DiskIO = make(map[string]inventory.DiskCounters, len(s.DiskIO))
