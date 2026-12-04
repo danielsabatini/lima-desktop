@@ -150,10 +150,15 @@ func main() {
 			}
 			return nil
 		},
-		HostResources: hostResources,
-		DirSize:       platform.DirSize,
-		InspectFile:   platform.InspectFile,
-		Home:          home,
+		HostResources:   hostResources,
+		ReadHostMetrics: readHostMetrics(home),
+		NewGuestMetrics: func(env environment.Environment) ui.GuestMetricsFunc {
+			return client(env).GuestMetrics
+		},
+		DirSize:          platform.DirSize,
+		AllocatedDirSize: platform.AllocatedDirSize,
+		InspectFile:      platform.InspectFile,
+		Home:             home,
 
 		LogFile:  log.Path,
 		Warnings: warnings,
@@ -211,6 +216,33 @@ func hostResources(env environment.Environment) inventory.HostResources {
 	memory, memoryKnown := platform.HostMemory()
 	free, freeKnown := platform.FreeSpace(env.LimaHome)
 	return inventory.NewHostResources(runtime.NumCPU(), memory, memoryKnown, free, freeKnown)
+}
+
+func readHostMetrics(home string) func(context.Context, environment.Environment) (inventory.HostSample, error) {
+	return func(_ context.Context, env environment.Environment) (inventory.HostSample, error) {
+		limaDir := env.LimaHome
+		if limaDir == "" {
+			if custom := os.Getenv("LIMA_HOME"); filepath.IsAbs(custom) {
+				limaDir = custom
+			} else if filepath.IsAbs(home) {
+				limaDir = filepath.Join(home, ".lima")
+			}
+		}
+		sample := platform.ReadHostSample(limaDir)
+		return inventory.HostSample{
+			LogicalCPUs:      sample.LogicalCPUs,
+			CPUTotal:         sample.CPU.Total,
+			CPUIdle:          sample.CPU.Idle,
+			CPUKnown:         sample.CPUKnown,
+			MemTotal:         sample.Memory.Total,
+			MemAvailable:     sample.Memory.Available,
+			MemoryKnown:      sample.MemoryKnown,
+			StorageTotal:     sample.Storage.Total,
+			StorageUsed:      sample.Storage.Used,
+			StorageAvailable: sample.Storage.Available,
+			StorageKnown:     sample.StorageKnown,
+		}, nil
+	}
 }
 
 func acquireInstance() (*singleinstance.Server, error) {

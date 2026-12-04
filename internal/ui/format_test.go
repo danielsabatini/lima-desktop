@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"math"
 	"testing"
 	"time"
 )
@@ -112,5 +113,72 @@ func TestFormatDiskSize(t *testing.T) {
 		if got := FormatDiskSize(size); got != want {
 			t.Errorf("FormatDiskSize(%d) = %q, want %q", size, got, want)
 		}
+	}
+}
+
+func TestFormatIECBytes(t *testing.T) {
+	const kib, mib, gib, tib = uint64(1) << 10, uint64(1) << 20, uint64(1) << 30, uint64(1) << 40
+	for size, want := range map[uint64]string{
+		0:               "0 B",
+		512:             "512 B",
+		kib:             "1 KiB",
+		3 * kib / 2:     "1.5 KiB",
+		mib:             "1 MiB",
+		512 * mib:       "512 MiB",
+		gib:             "1 GiB",
+		3 * gib / 2:     "1.5 GiB",
+		20*gib + gib/10: "20.1 GiB",
+		tib:             "1 TiB",
+		2*tib + 512*gib: "2.5 TiB",
+	} {
+		if got := FormatIECBytes(size); got != want {
+			t.Errorf("FormatIECBytes(%d) = %q, want %q", size, got, want)
+		}
+	}
+}
+
+func TestFormatPercent(t *testing.T) {
+	tests := []struct {
+		name  string
+		value float64
+		want  string
+	}{
+		{name: "zero", value: 0, want: "0.0%"},
+		{name: "fractional", value: 24.54, want: "24.5%"},
+		{name: "full", value: 100, want: "100.0%"},
+		{name: "above hundred clamped", value: 102.3, want: "100.0%"},
+		{name: "negative", value: -0.1, want: notAvailable},
+		{name: "nan", value: math.NaN(), want: notAvailable},
+		{name: "inf", value: math.Inf(1), want: notAvailable},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := FormatPercent(tt.value); got != tt.want {
+				t.Errorf("FormatPercent(%v) = %q, want %q", tt.value, got, tt.want)
+			}
+		})
+	}
+}
+
+func TestFormatUptime(t *testing.T) {
+	tests := []struct {
+		duration time.Duration
+		want     string
+	}{
+		{duration: -time.Second, want: notAvailable},
+		{duration: 0, want: "< 1m"},
+		{duration: 59 * time.Second, want: "< 1m"},
+		{duration: time.Minute, want: "1m"},
+		{duration: 45 * time.Minute, want: "45m"},
+		{duration: time.Hour + 5*time.Minute, want: "1h 5m"},
+		{duration: 23*time.Hour + 59*time.Minute, want: "23h 59m"},
+		{duration: 2*24*time.Hour + 4*time.Hour + 15*time.Minute, want: "2d 4h 15m"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.want, func(t *testing.T) {
+			if got := FormatUptime(tt.duration); got != tt.want {
+				t.Errorf("FormatUptime(%v) = %q, want %q", tt.duration, got, tt.want)
+			}
+		})
 	}
 }

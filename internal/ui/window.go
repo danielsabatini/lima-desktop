@@ -118,6 +118,16 @@ type Window struct {
 	rediscovery inventory.Rediscovery
 	// quitting reports that the confirmation to quit is open.
 	quitting bool
+
+	started               bool
+	preferences           fyne.Preferences
+	monitor               *inventory.MonitorState
+	guestMetrics          GuestMetricsFunc
+	hostMonitorCancel     context.CancelFunc
+	instanceMonitorCancel context.CancelFunc
+	resourcing            *resourcesDialog
+	settingsHostCheck     *syncedCheck
+	settingsInstanceCheck *syncedCheck
 }
 
 // lister is what the background work needs from a ready environment.
@@ -144,26 +154,33 @@ func newWindow(app fyne.App, services Services, dispatch dispatcher) *Window {
 	}
 	themeSelector := applyTheme(app)
 	app.SetIcon(appIcon())
+	prefs := loadMonitoringPreferences(app.Preferences())
+	monitor := inventory.NewMonitorState()
+	monitor.SetHostEnabled(prefs.HostEnabled)
+	monitor.SetInstanceEnabled(prefs.InstanceEnabled)
+
 	w := &Window{
-		window:   app.NewWindow(windowTitle),
-		services: services,
-		dispatch: dispatch,
-		logger:   logger,
-		store:    inventory.NewStore(dispatch.now),
-		openURL:  app.OpenURL,
-		listings: &sync.Mutex{},
-		guests:   inventory.NewGuests(dispatch.now),
-		phases:   inventory.NewPhases(),
-		ports:    inventory.NewPortForwards(),
-		loading:  newLoadingView(),
-		empty:    newEmptyView(),
+		window:      app.NewWindow(windowTitle),
+		services:    services,
+		dispatch:    dispatch,
+		logger:      logger,
+		store:       inventory.NewStore(dispatch.now),
+		openURL:     app.OpenURL,
+		listings:    &sync.Mutex{},
+		guests:      inventory.NewGuests(dispatch.now),
+		phases:      inventory.NewPhases(),
+		ports:       inventory.NewPortForwards(),
+		preferences: app.Preferences(),
+		monitor:     monitor,
+		loading:     newLoadingView(),
+		empty:       newEmptyView(),
 
 		followUps:  map[string]followUp{},
 		imageReads: make(chan struct{}, 1),
 	}
 	w.ctx, w.cancel = context.WithCancel(context.Background())
 	w.tracker = inventory.NewTracker(w.store, dispatch.now, nil, w.operationChanged)
-	w.bar = newEnvironmentBar(themeSelector, w.refresh, w.openDisks, w.openNetworks, w.openSettings, w.openHelp)
+	w.bar = newEnvironmentBar(themeSelector, w.refresh, w.openDisks, w.openNetworks, w.openResources, w.openSettings, w.openHelp)
 	w.setup = newSetupView(w.discover)
 	w.actions = newActionsPanel(w.request, w.showEdit, w.showClone, w.showSnapshots, w.showCommands)
 	w.activity = newActivityPanel(app.Preferences(), func(operation inventory.Operation, opener fyne.Focusable) {
@@ -171,7 +188,7 @@ func newWindow(app fyne.App, services Services, dispatch dispatcher) *Window {
 	})
 	w.details = newDetailsView(w.actions.content, w.actions.button(lima.ActionShell),
 		w.actions.button(lima.ActionConsole), w.actions.button(lima.ActionDisplay), w.actions.commands,
-		w.actions.reasons)
+		w.actions.reasons, w.setInstanceMonitoring)
 	w.listing = newInstanceList(w.showSelection, w.rowState, w.request)
 	w.failure = newProblemView("", w.refresh)
 	w.banner = newProblemView("Outdated", w.refresh)
@@ -209,6 +226,10 @@ func newWindow(app fyne.App, services Services, dispatch dispatcher) *Window {
 
 // Start discovers the environment and loads the inventory.
 func (w *Window) Start() {
+	w.started = true
+	if w.monitor.HostSnapshot().Enabled {
+		w.startHostMonitor()
+	}
 	w.discover()
 }
 
@@ -219,6 +240,8 @@ func (w *Window) ShowAndRun() {
 
 // Close stops the background work and waits for it.
 func (w *Window) Close() {
+	w.stopHostMonitor()
+	w.stopInstanceMonitor()
 	w.cancel()
 	// Lifecycle operations are not waited for: limactl keeps running (FR-047).
 	if w.group != nil {
@@ -337,6 +360,11 @@ func (w *Window) showEnvironment(
 	graphics GuestGraphicsFunc, creating creator,
 ) {
 	w.env, w.list, w.act = env, list, act
+	if list != nil && w.services.NewGuestMetrics != nil {
+		w.guestMetrics = w.services.NewGuestMetrics(env)
+	} else {
+		w.guestMetrics = nil
+	}
 	// What was read from the previous environment is no longer valid.
 	w.creator, w.templates, w.readingTemplates = creating, nil, false
 	w.environments++
@@ -362,11 +390,19 @@ func (w *Window) showEnvironment(
 	w.logger.Info("environment discovered", "readiness", string(env.Readiness), "lima", env.LimaVersion)
 	w.setBusy(false)
 	w.activity.setEnvironment(w.bar.show(env, w.services.Home, w.services.Warnings))
+	if w.monitor.HostSnapshot().Enabled {
+		w.startHostMonitor()
+	}
 	if list == nil {
 		w.stopWatch()
+		w.stopInstanceMonitor()
+		w.monitor.SelectInstance(nil, false)
 		w.polled.Store(nil)
 		w.setup.show(env)
 		w.showView(w.setup.content)
+		if w.resourcing != nil {
+			w.resourcing.refresh()
+		}
 		return
 	}
 	w.polled.Store(&lister{list: list, guest: guest, graphics: graphics, limaVersion: env.LimaVersion})
@@ -586,6 +622,16 @@ func (w *Window) render() {
 	if selected != "" && w.listing.selected == "" && snapshot.Err == nil {
 		w.selectionLost(selected)
 	}
+	prevName, _, prevGen, prevGuest, prevDisk := w.monitor.InstanceTarget()
+	w.monitor.ObserveInstances(snapshot.Instances, snapshot.Err == nil && snapshot.Loaded, w.isInstanceStarting)
+	newName, _, newGen, newGuest, newDisk := w.monitor.InstanceTarget()
+	if newName != prevName || newGen != prevGen || newGuest != prevGuest || newDisk != prevDisk {
+		w.details.showMonitoring(w.monitor.InstanceSnapshot())
+		w.restartInstanceMonitor()
+	}
+	if w.resourcing != nil {
+		w.resourcing.refresh()
+	}
 }
 
 // selectionLost handles a selected instance that no longer exists. Unless the
@@ -626,8 +672,16 @@ func observedState(instances []lima.Instance) func(name string) (lima.State, boo
 
 // showSelection fills the details panel; instance is nil without a selection.
 func (w *Window) showSelection(instance *lima.Instance) {
+	prevName, _, prevGen, prevGuest, prevDisk := w.monitor.InstanceTarget()
+	starting := instance != nil && w.isInstanceStarting(instance.Name)
+	w.monitor.SelectInstance(instance, starting)
+	newName, _, newGen, newGuest, newDisk := w.monitor.InstanceTarget()
+	if newName != prevName || newGen != prevGen || newGuest != prevGuest || newDisk != prevDisk {
+		w.restartInstanceMonitor()
+	}
 	if instance == nil {
 		w.details.show(nil, false, networkFacts{})
+		w.details.showMonitoring(w.monitor.InstanceSnapshot())
 		w.actions.show(nil, nil)
 		return
 	}
@@ -638,11 +692,21 @@ func (w *Window) showSelection(instance *lima.Instance) {
 	warnings = append(warnings, networkNotes(*instance, facts.modes, w.env.HostOS, w.env.LimaVersion)...)
 	warnings = append(warnings, portExposureNotes(*instance, facts.ports)...)
 	w.details.show(&shown, w.noGraphics(*instance), facts, warnings...)
+	w.details.showMonitoring(w.monitor.InstanceSnapshot())
 	w.actions.show(instance, func(action lima.Action) inventory.Availability {
 		return w.check(*instance, action)
 	})
 	w.showSnapshotCount(*instance)
 	w.details.relayout()
+}
+
+func (w *Window) isInstanceStarting(name string) bool {
+	action := w.tracker.ActiveAction(name)
+	if action == lima.ActionStart || action == lima.ActionRestart {
+		return true
+	}
+	phase, hasPhase := w.phases.Get(name)
+	return hasPhase && phase.State == inventory.PhaseBooting
 }
 
 // noGraphics reports a running guest with an active display that has no
@@ -792,6 +856,9 @@ func (w *Window) launch(request inventory.Request) {
 		request.Action != lima.ActionShell && request.Action != lima.ActionConsole &&
 		request.Action != lima.ActionDisplay {
 		w.guests.Forget(name)
+		if request.Action == lima.ActionRestart {
+			w.monitor.NotifyInstanceRestart(name)
+		}
 	}
 	// So may the system kept for the name that the operation gives away.
 	if request.TargetName != "" {
@@ -927,6 +994,10 @@ func (w *Window) openDisks() {
 
 func (w *Window) openNetworks() {
 	w.showNetworks(w.bar.networks)
+}
+
+func (w *Window) openResources() {
+	w.showResources(w.bar.resources)
 }
 
 func (w *Window) openHelp() {

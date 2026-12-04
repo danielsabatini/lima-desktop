@@ -38,6 +38,12 @@ func (w *Window) showSettings(operation *inventory.Operation, opener fyne.Focusa
 				return w.troubleshootContent(operation, closeDialog)
 			},
 		},
+		{
+			name: "Monitoring",
+			content: func(func()) fyne.CanvasObject {
+				return w.monitoringSettingsContent()
+			},
+		},
 	}
 
 	var area *dialog.CustomDialog
@@ -70,7 +76,30 @@ func (w *Window) showSettings(operation *inventory.Operation, opener fyne.Focusa
 	closer := newKeyButton("Close", nil, closeDialog, closeDialog)
 	area = dialog.NewCustomWithoutButtons(settingsDialogTitle, body, w.window)
 	area.SetButtons([]fyne.CanvasObject{closer})
-	showSizedDialog(w.window, area, fyne.NewSize(settingsDialogWidth, troubleshootHeight), opener, nil)
+	showSizedDialog(w.window, area, fyne.NewSize(settingsDialogWidth, troubleshootHeight), opener, nil, func() {
+		w.settingsHostCheck = nil
+		w.settingsInstanceCheck = nil
+	})
+}
+
+func (w *Window) monitoringSettingsContent() fyne.CanvasObject {
+	hostCheck := newSyncedCheck("Host monitoring", w.setHostMonitoring)
+	hostCheck.setChecked(w.monitor.HostSnapshot().Enabled)
+	instanceCheck := newSyncedCheck("Instance monitoring", w.setInstanceMonitoring)
+	instanceCheck.setChecked(w.monitor.InstanceSnapshot().Enabled)
+	w.settingsHostCheck = hostCheck
+	w.settingsInstanceCheck = instanceCheck
+
+	return container.NewVBox(
+		sectionTitle("Monitoring"),
+		wrappedLabel("Collect local resource usage without agents or elevated privileges every 5 seconds. "+
+			"Instance monitoring collects guest metrics only for the currently selected Linux instance."),
+		widget.NewSeparator(),
+		hostCheck,
+		wrappedCaption("Collect CPU, memory and Lima storage usage of this computer."),
+		instanceCheck,
+		wrappedCaption("Collect live CPU, memory, root filesystem and host disk usage for the selected Linux instance."),
+	)
 }
 
 // keyList is a section list that lets Escape close the Settings dialog.

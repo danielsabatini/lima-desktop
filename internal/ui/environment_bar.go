@@ -34,21 +34,30 @@ func networksIcon() fyne.Resource {
 	return theme.NewThemedResource(fyne.NewStaticResource("networks.svg", []byte(networksGlyph)))
 }
 
+// resourcesGlyph is an activity pulse waveform drawn for this project.
+const resourcesGlyph = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path fill="#000" ` +
+	`d="M2 12h4.2l2.6-6.5 4.1 11L15.8 10l1.9 2H22v2h-5.1l-1.1-1.1-3.1 6.7-4-10.8L7.5 14H2z"/></svg>`
+
+func resourcesIcon() fyne.Resource {
+	return theme.NewThemedResource(fyne.NewStaticResource("resources.svg", []byte(resourcesGlyph)))
+}
+
 // environmentBar displays the application header, theme switcher, utility icon
 // controls and any non-blocking environment warnings.
 type environmentBar struct {
-	warnings *widget.Label
-	refresh  *widget.Button
-	disks    *widget.Button
-	networks *widget.Button
-	settings *widget.Button
-	help     *widget.Button
-	theme    *themeSwitcher
-	content  fyne.CanvasObject
+	warnings  *widget.Label
+	refresh   *widget.Button
+	disks     *widget.Button
+	networks  *widget.Button
+	resources *widget.Button
+	settings  *widget.Button
+	help      *widget.Button
+	theme     *themeSwitcher
+	content   fyne.CanvasObject
 }
 
 func newEnvironmentBar(
-	themeSwitcher *themeSwitcher, onRefresh, onDisks, onNetworks, onSettings, onHelp func(),
+	themeSwitcher *themeSwitcher, onRefresh, onDisks, onNetworks, onResources, onSettings, onHelp func(),
 ) *environmentBar {
 	iconButton := func(icon fyne.Resource, onTapped func()) *widget.Button {
 		button := widget.NewButtonWithIcon("", icon, onTapped)
@@ -56,13 +65,14 @@ func newEnvironmentBar(
 		return button
 	}
 	bar := &environmentBar{
-		theme:    themeSwitcher,
-		warnings: widget.NewLabel(""),
-		refresh:  iconButton(theme.ViewRefreshIcon(), onRefresh),
-		disks:    iconButton(disksIcon(), onDisks),
-		networks: iconButton(networksIcon(), onNetworks),
-		settings: iconButton(theme.SettingsIcon(), onSettings),
-		help:     iconButton(theme.HelpIcon(), onHelp),
+		theme:     themeSwitcher,
+		warnings:  widget.NewLabel(""),
+		refresh:   iconButton(theme.ViewRefreshIcon(), onRefresh),
+		disks:     iconButton(disksIcon(), onDisks),
+		networks:  iconButton(networksIcon(), onNetworks),
+		resources: iconButton(resourcesIcon(), onResources),
+		settings:  iconButton(theme.SettingsIcon(), onSettings),
+		help:      iconButton(theme.HelpIcon(), onHelp),
 	}
 	bar.warnings.Wrapping = fyne.TextWrapWord
 	bar.warnings.Importance = widget.WarningImportance
@@ -74,7 +84,7 @@ func newEnvironmentBar(
 	title := widget.NewLabelWithStyle(windowTitle, fyne.TextAlignLeading, fyne.TextStyle{Bold: true})
 	brand := container.NewHBox(container.NewCenter(logo), title)
 
-	// The theme, the resources of Lima and the utilities are groups of their own.
+	// The theme, the resources of Lima/host and the utilities are groups of their own.
 	size := fyne.NewSize(topBarButtonSize, topBarButtonSize)
 	divider := func() fyne.CanvasObject {
 		return container.New(layout.NewCustomPaddedLayout(0, 0, theme.Padding(), theme.Padding()),
@@ -83,7 +93,7 @@ func newEnvironmentBar(
 	controls := container.NewHBox(
 		container.NewCenter(bar.theme.content),
 		divider(),
-		container.NewCenter(container.New(fixedRow{size: size}, bar.disks, bar.networks)),
+		container.NewCenter(container.New(fixedRow{size: size}, bar.disks, bar.networks, bar.resources)),
 		divider(),
 		container.NewCenter(container.New(fixedRow{size: size}, bar.refresh, bar.settings, bar.help)),
 	)

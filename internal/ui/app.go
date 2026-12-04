@@ -54,9 +54,15 @@ type Services struct {
 	NewGuestGraphics func(environment.Environment) GuestGraphicsFunc
 	// HostResources measures the computer; it may block.
 	HostResources func(environment.Environment) inventory.HostResources
+	// ReadHostMetrics reads live CPU, memory and Lima storage usage of the host.
+	ReadHostMetrics func(context.Context, environment.Environment) (inventory.HostSample, error)
+	// NewGuestMetrics returns how to read live metrics from a running Linux guest.
+	NewGuestMetrics func(environment.Environment) GuestMetricsFunc
 	// DirSize measures what a directory occupies; it may block. ok is false if
 	// it is unknown.
 	DirSize func(dir string) (size uint64, ok bool)
+	// AllocatedDirSize measures real disk blocks occupied by an instance directory.
+	AllocatedDirSize func(dir string) (size uint64, ok bool)
 	// InspectFile checks readability and size off the UI goroutine.
 	InspectFile func(path string) (size int64, problem string)
 	// Home is the home folder of the user, or "" if unknown.
@@ -76,6 +82,10 @@ type GuestAddressesFunc func(ctx context.Context, name string) ([]lima.GuestAddr
 // GuestGraphicsFunc asks a guest whether it has a graphics device, normally
 // lima.Client.GuestGraphics.
 type GuestGraphicsFunc func(ctx context.Context, name string) (bool, error)
+
+// GuestMetricsFunc reads resource metrics from a running Linux guest, normally
+// lima.Client.GuestMetrics.
+type GuestMetricsFunc func(ctx context.Context, name string) (lima.GuestMetricsSample, error)
 
 // TemplatesFunc lists templates, normally lima.Client.Templates.
 type TemplatesFunc func(ctx context.Context) ([]lima.Template, error)
@@ -150,6 +160,8 @@ type dispatcher struct {
 	schedule scheduleFunc
 	// poll calls cycle periodically until ctx is cancelled.
 	poll func(ctx context.Context, cycle func(context.Context))
+	// monitorPoll runs an initial monitoring cycle and repeats at interval until ctx is cancelled.
+	monitorPoll func(ctx context.Context, interval time.Duration, cycle func(context.Context))
 }
 
 // goroutines runs work on goroutines; the read only ones can be waited for.
@@ -165,6 +177,17 @@ func goroutines(group *sync.WaitGroup) dispatcher {
 		poll: func(ctx context.Context, cycle func(context.Context)) {
 			group.Go(func() {
 				ticker := time.NewTicker(inventory.PollInterval)
+				defer ticker.Stop()
+				inventory.Poll(ctx, ticker.C, cycle)
+			})
+		},
+		monitorPoll: func(ctx context.Context, interval time.Duration, cycle func(context.Context)) {
+			group.Go(func() {
+				cycle(ctx)
+				if ctx.Err() != nil {
+					return
+				}
+				ticker := time.NewTicker(interval)
 				defer ticker.Stop()
 				inventory.Poll(ctx, ticker.C, cycle)
 			})

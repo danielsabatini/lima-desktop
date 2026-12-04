@@ -12,6 +12,7 @@ import (
 	"fyne.io/fyne/v2/theme"
 	"fyne.io/fyne/v2/widget"
 
+	"lima-desktop/internal/inventory"
 	"lima-desktop/internal/lima"
 )
 
@@ -79,11 +80,12 @@ type detailsView struct {
 	sshTitle    *widget.Label
 	// snapshots shows how many snapshots the instance has; the window sets it.
 	snapshots *widget.Label
-	// tabs switch the configuration frame between the overview, the storage and
-	// the network.
-	tabs    *detailTabs
-	storage *storageView
-	network *networkView
+	// tabs switch the configuration frame between the overview, the storage,
+	// the network and the monitoring view.
+	tabs       *detailTabs
+	storage    *storageView
+	network    *networkView
+	monitoring *monitoringView
 	// notes answers what could be doubted about the instance.
 	notes *widget.Label
 	// problem shows what Lima reports about the instance, already redacted.
@@ -93,7 +95,10 @@ type detailsView struct {
 
 // newDetailsView builds the panel around the actions, the control that shows the
 // commands and the reasons of the unavailable actions.
-func newDetailsView(actions, shell, console, display, commands, reasons fyne.CanvasObject) *detailsView {
+func newDetailsView(
+	actions, shell, console, display, commands, reasons fyne.CanvasObject,
+	onToggleMonitoring func(bool),
+) *detailsView {
 	view := &detailsView{values: map[string]*widget.Label{}, state: widget.NewIcon(nil)}
 	for _, field := range detailFields {
 		value := widget.NewLabel("")
@@ -135,7 +140,8 @@ func newDetailsView(actions, shell, console, display, commands, reasons fyne.Can
 	)
 	view.storage = newStorageView(view.snapshots)
 	view.network = newNetworkView()
-	view.tabs = newDetailTabs(overview, view.storage.content, view.network.content)
+	view.monitoring = newMonitoringView(onToggleMonitoring)
+	view.tabs = newDetailTabs(overview, view.storage.content, view.network.content, view.monitoring.content)
 	view.others = newFrame(compactBox(
 		view.tabs.bar,
 		// Room between the tabs and the first line of the current one.
@@ -221,6 +227,11 @@ func captionLabel(text string) *widget.Label {
 // showSnapshots sets the text of the snapshots field.
 func (v *detailsView) showSnapshots(text string) {
 	setText(v.snapshots, text)
+}
+
+// showMonitoring updates the Monitoring tab with the latest snapshot.
+func (v *detailsView) showMonitoring(snap inventory.InstanceMonitorSnapshot) {
+	v.monitoring.show(snap)
 }
 
 // show displays an instance, or the empty state if it is nil.

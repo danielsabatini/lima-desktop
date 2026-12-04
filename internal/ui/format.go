@@ -2,6 +2,7 @@ package ui
 
 import (
 	"fmt"
+	"math"
 	"strconv"
 	"strings"
 	"time"
@@ -70,4 +71,56 @@ func FormatDiskSize(size int64) string {
 
 func trimDecimal(value float64) string {
 	return strings.TrimSuffix(fmt.Sprintf("%.1f", value), ".0")
+}
+
+// FormatIECBytes formats a byte count in the largest IEC unit (up to TiB) that
+// keeps it at least one, with at most one decimal place.
+func FormatIECBytes(size uint64) string {
+	const kib, mib, gib, tib = uint64(1) << 10, uint64(1) << 20, uint64(1) << 30, uint64(1) << 40
+	switch {
+	case size >= tib:
+		return trimDecimal(float64(size)/float64(tib)) + " TiB"
+	case size >= gib:
+		return trimDecimal(float64(size)/float64(gib)) + " GiB"
+	case size >= mib:
+		return trimDecimal(float64(size)/float64(mib)) + " MiB"
+	case size >= kib:
+		return trimDecimal(float64(size)/float64(kib)) + " KiB"
+	default:
+		return strconv.FormatUint(size, 10) + " B"
+	}
+}
+
+// FormatPercent formats a percentage in [0, 100] with one decimal place,
+// returning Not available for negative or non-finite values.
+func FormatPercent(value float64) string {
+	if math.IsNaN(value) || math.IsInf(value, 0) || value < 0 {
+		return notAvailable
+	}
+	if value > 100 {
+		value = 100
+	}
+	return fmt.Sprintf("%.1f%%", value)
+}
+
+// FormatUptime formats a guest uptime duration in days, hours and minutes.
+func FormatUptime(d time.Duration) string {
+	if d < 0 {
+		return notAvailable
+	}
+	totalMinutes := int(d / time.Minute)
+	if totalMinutes < 1 {
+		return "< 1m"
+	}
+	days := totalMinutes / (24 * 60)
+	hours := (totalMinutes / 60) % 24
+	minutes := totalMinutes % 60
+	switch {
+	case days > 0:
+		return fmt.Sprintf("%dd %dh %dm", days, hours, minutes)
+	case hours > 0:
+		return fmt.Sprintf("%dh %dm", hours, minutes)
+	default:
+		return fmt.Sprintf("%dm", minutes)
+	}
 }
