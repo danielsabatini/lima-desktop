@@ -13,22 +13,24 @@ O formato segue [Keep a Changelog 1.1](https://keepachangelog.com/en/1.1.0/), e 
   usam nomes próprios e mantêm os pontos de montagem no convidado.
 - **Disks** mostra o ponto de montagem configurado na instância e identifica o caminho padrão
   quando não há configuração disponível.
-- A aba **Monitoring** e o diálogo **Resources** mostram o uso em cartões com barras: **CPU**,
-  **Memory** e **Storage** com o espaço disponível, taxas de disco e rede em grade e uptime na
-  instância; **Host overview** e **Instances summary** em **Resources**, com barra de alerta quando a
-  alocação excede o computador.
+- O monitoramento usa telas simples com cartões e barras de uso: **Resources** mostra o cartão
+  **Host overview** (**CPU**, **Memory** e **Storage** do Lima) e o novo ícone de monitoramento da
+  barra de ações da instância abre **Instance monitoring**, com nome, sistema, driver, vCPUs e
+  estado, **CPU**, **Memory**, **Storage**, taxas de disco e rede e uptime. Cada tela tem o
+  checkbox para habilitar a coleta.
 
 ### Removed
 
-- A aba **Monitoring** deixou de mostrar **Host CPU**, **Host memory** e **Host disk used** da
-  instância, **Load average**, **Swap**, **Kernel**, **Network total** e **Last updated**. O consumo
-  agregado das instâncias continua em **Resources**.
+- A aba **Monitoring** dos detalhes da instância, substituída pela tela **Instance monitoring**.
+- Os gráficos de histórico ao clicar nas métricas e o campo **History retention** de
+  **Settings → Monitoring**.
+- **Host CPU**, **Host memory** e **Host disk used** da instância, **Load average**, **Swap**,
+  **Kernel**, **Network total**, **Last updated** e o cartão **Instances summary** de **Resources**.
 
 ### Fixed
 
 - O checkbox **Enable host monitoring** / **Enable instance monitoring** passou a marcar no primeiro
   clique, e os títulos das métricas não ficam mais sobrepostos aos valores.
-
 - Os detalhes de uma operação de disco não mostram mais o estado de uma instância de mesmo nome.
 - Um disco só pode ser anexado a uma instância pelo **Edit**; discos já compartilhados são
   sinalizados e podem ser desanexados.
@@ -39,6 +41,9 @@ O formato segue [Keep a Changelog 1.1](https://keepachangelog.com/en/1.1.0/), e 
 
 ### Added
 
+- No Linux, o cartão **Host overview** de **Resources** mostra **Disk read**, **Disk write**,
+  **Network RX** e **Network TX** do computador, somando só discos físicos e interfaces físicas
+  (sem partições, dispositivos virtuais, bridges, VMs, containers e VPN).
 - Consumo no computador hospedeiro atribuível por instância na aba **Monitoring** (**Host CPU** em
   `% of host · CPUs` e **Host memory** via PSS sem dupla contagem de páginas compartilhadas, com
   gráficos sob demanda e classificação explícita `Exact`/`Partial`/`Estimated`/`Not available` a
