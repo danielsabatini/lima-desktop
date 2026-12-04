@@ -26,9 +26,11 @@ const (
 	monitoringTimeFormat           = "15:04:05"
 )
 
-// syncedCheck is a checkbox whose programmatic updates do not trigger onToggle.
+// syncedCheck wraps a native widget.Check so programmatic updates do not fire
+// onToggle. Callers place Check directly into containers so Fyne's renderer
+// always refreshes the widget present in the canvas tree.
 type syncedCheck struct {
-	*widget.Check
+	Check   *widget.Check
 	syncing bool
 }
 
@@ -46,17 +48,18 @@ func newSyncedCheck(label string, onToggle func(bool)) *syncedCheck {
 }
 
 func (c *syncedCheck) setChecked(checked bool) {
-	if c.Checked == checked {
+	if c.Check.Checked == checked {
 		return
 	}
 	c.syncing = true
-	c.SetChecked(checked)
+	c.Check.SetChecked(checked)
 	c.syncing = false
 }
 
 // monitoringView is the Monitoring tab of the instance details panel. It shows
-// textual, compact metrics for the selected instance while keeping the fixed
-// tab frame height.
+// the overview of the selected instance: usage bars for CPU, memory and the
+// root filesystem, a grid of activity rates and the uptime, inside a scroll
+// below the toggle that keeps the fixed tab frame height.
 type monitoringView struct {
 	toggle       *syncedCheck
 	status       *widget.Label
@@ -64,126 +67,99 @@ type monitoringView struct {
 	disabledNote *widget.Label
 	grid         *fyne.Container
 
-	cpu        *widget.Label
-	load       *widget.Label
-	memory     *widget.Label
-	swap       *widget.Label
-	rootFS     *widget.Label
-	diskIO     *widget.Label
-	netIO      *widget.Label
-	netTotal   *widget.Label
-	hostCPU    *widget.Label
-	hostMemory *widget.Label
-	hostDisk   *widget.Label
-	kernel     *widget.Label
-	uptime     *widget.Label
-	updated    *widget.Label
+	cpuRow    *usageRow
+	memoryRow *usageRow
+	rootFSRow *usageRow
+	cpu       *widget.Label
+	memory    *widget.Label
+	rootFS    *widget.Label
+	diskRead  *widget.Label
+	diskWrite *widget.Label
+	netRX     *widget.Label
+	netTX     *widget.Label
+	uptime    *widget.Label
 
-	cpuTrigger        *metricTrigger
-	memoryTrigger     *metricTrigger
-	diskTrigger       *metricTrigger
-	netTrigger        *metricTrigger
-	hostCPUTrigger    *metricTrigger
-	hostMemoryTrigger *metricTrigger
+	cpuTrigger    *metricTrigger
+	memoryTrigger *metricTrigger
+	diskTrigger   *metricTrigger
+	netTrigger    *metricTrigger
 
-	content  *container.Scroll
+	scroll   *container.Scroll
+	content  *fyne.Container
 	instance string
 }
 
 func newMonitoringView(onToggle func(bool), onOpenChart func(inventory.ChartMetric, fyne.Focusable)) *monitoringView {
-	cell := func(title string) (fyne.CanvasObject, *widget.Label) {
-		value := newMonitoringValueLabel()
-		return tightBox(detailCaptionLabel(title), value), value
-	}
-	triggerCell := func(title string, metric inventory.ChartMetric) (fyne.CanvasObject, *metricTrigger, *widget.Label) {
-		value := newMonitoringValueLabel()
-		trigger := newMetricTrigger(title, func(opener fyne.Focusable) {
+	open := func(metric inventory.ChartMetric) func(fyne.Focusable) {
+		return func(opener fyne.Focusable) {
 			if onOpenChart != nil {
 				onOpenChart(metric, opener)
 			}
-		}, nil)
-		return tightBox(trigger, value), trigger, value
+		}
 	}
-	cpuBox, cpuTrigger, cpu := triggerCell("Guest CPU", inventory.ChartGuestCPU)
-	loadBox, load := cell("Load average")
-	memBox, memTrigger, mem := triggerCell("Guest memory", inventory.ChartGuestMemory)
-	swapBox, swap := cell("Swap")
-	rootBox, rootFS := cell("Root filesystem")
-	diskIOBox, diskTrigger, diskIO := triggerCell("Storage I/O", inventory.ChartGuestStorageIO)
-	netIOBox, netTrigger, netIO := triggerCell("Network I/O", inventory.ChartGuestNetworkIO)
-	netTotalBox, netTotal := cell("Network total")
-	hostCPUBox, hostCPUTrigger, hostCPU := triggerCell("Host CPU", inventory.ChartInstanceHostCPU)
-	hostMemBox, hostMemoryTrigger, hostMemory := triggerCell("Host memory", inventory.ChartInstanceHostMemory)
-	hostDiskBox, hostDisk := cell("Host disk used")
-	kernelBox, kernel := cell("Kernel")
-	uptimeBox, uptime := cell("Uptime")
-	updatedBox, updated := cell("Last updated")
+	cpuTrigger := newRowTrigger("CPU", open(inventory.ChartGuestCPU), nil)
+	memTrigger := newRowTrigger("Memory", open(inventory.ChartGuestMemory), nil)
+	cpuRow := newUsageRow(cpuTrigger)
+	memRow := newUsageRow(memTrigger)
+	rootRow := newUsageRow(newRowTitle("Storage"))
 
-	status := detailCaptionLabel(monitoringDisabledLabel)
-	status.TextStyle = fyne.TextStyle{Bold: true}
+	diskTrigger := newMetricTrigger("Disk read", open(inventory.ChartGuestStorageIO), nil)
+	netTrigger := newMetricTrigger("Network RX", open(inventory.ChartGuestNetworkIO), nil)
+	readTile, diskRead := metricTile(diskTrigger)
+	writeTile, diskWrite := metricTile(newMetricTrigger("Disk write", open(inventory.ChartGuestStorageIO), nil))
+	rxTile, netRX := metricTile(netTrigger)
+	txTile, netTX := metricTile(newMetricTrigger("Network TX", open(inventory.ChartGuestNetworkIO), nil))
+	uptimeRow, uptime := keyValueRow("Uptime")
+
+	status := newStatusLabel()
 	toggle := newSyncedCheck(enableInstanceMonitoringLabel, onToggle)
 
 	notice := wrappedCaption("")
 	notice.Hide()
 	disabledNote := wrappedLabel(instanceMonitoringDisabledNote)
-	grid := compactBox(
-		container.NewGridWithColumns(3, cpuBox, loadBox, memBox),
-		container.NewGridWithColumns(3, swapBox, rootBox, diskIOBox),
-		container.NewGridWithColumns(3, netIOBox, netTotalBox, kernelBox),
-		container.NewGridWithColumns(3, hostCPUBox, hostMemBox, hostDiskBox),
-		container.NewGridWithColumns(3, uptimeBox, updatedBox, detailCaptionLabel("")),
+	grid := container.NewVBox(
+		cpuRow.content,
+		memRow.content,
+		rootRow.content,
+		widget.NewSeparator(),
+		container.NewGridWithColumns(2, readTile, writeTile, rxTile, txTile),
+		widget.NewSeparator(),
+		uptimeRow,
 	)
 
-	rows := compactBox(
-		container.NewBorder(nil, nil, toggle, container.NewCenter(status)),
-		notice,
-		disabledNote,
-		grid,
-	)
+	topBar := container.NewBorder(nil, nil, toggle.Check, container.NewCenter(status))
+	scroll := container.NewVScroll(container.NewVBox(notice, disabledNote, grid))
 	view := &monitoringView{
-		toggle:            toggle,
-		status:            status,
-		notice:            notice,
-		disabledNote:      disabledNote,
-		grid:              grid,
-		cpu:               cpu,
-		load:              load,
-		memory:            mem,
-		swap:              swap,
-		rootFS:            rootFS,
-		diskIO:            diskIO,
-		netIO:             netIO,
-		netTotal:          netTotal,
-		hostCPU:           hostCPU,
-		hostMemory:        hostMemory,
-		hostDisk:          hostDisk,
-		kernel:            kernel,
-		uptime:            uptime,
-		updated:           updated,
-		cpuTrigger:        cpuTrigger,
-		memoryTrigger:     memTrigger,
-		diskTrigger:       diskTrigger,
-		netTrigger:        netTrigger,
-		hostCPUTrigger:    hostCPUTrigger,
-		hostMemoryTrigger: hostMemoryTrigger,
-		content:           container.NewVScroll(rows),
+		toggle:        toggle,
+		status:        status,
+		notice:        notice,
+		disabledNote:  disabledNote,
+		grid:          grid,
+		cpuRow:        cpuRow,
+		memoryRow:     memRow,
+		rootFSRow:     rootRow,
+		cpu:           cpuRow.value,
+		memory:        memRow.value,
+		rootFS:        rootRow.value,
+		diskRead:      diskRead,
+		diskWrite:     diskWrite,
+		netRX:         netRX,
+		netTX:         netTX,
+		uptime:        uptime,
+		cpuTrigger:    cpuTrigger,
+		memoryTrigger: memTrigger,
+		diskTrigger:   diskTrigger,
+		netTrigger:    netTrigger,
+		scroll:        scroll,
+		content:       container.NewBorder(topBar, nil, nil, nil, scroll),
 	}
 	view.show(inventory.InstanceMonitorSnapshot{})
 	return view
 }
 
-func newMonitoringValueLabel() *widget.Label {
-	label := widget.NewLabel(notAvailable)
-	label.Selectable = true
-	label.SizeName = sizeDetailText
-	label.TextStyle = fyne.TextStyle{Bold: true}
-	label.Wrapping = fyne.TextWrapWord
-	return label
-}
-
 func (v *monitoringView) show(snap inventory.InstanceMonitorSnapshot) {
 	v.toggle.setChecked(snap.Enabled)
-	setText(v.status, monitoringStatusText(snap.Status, snap.LastUpdated))
+	showStatus(v.status, snap.Status, monitoringStatusText(snap.Status, snap.LastUpdated))
 
 	if snap.Status == inventory.MonitorDisabled {
 		v.disabledNote.Show()
@@ -195,25 +171,28 @@ func (v *monitoringView) show(snap inventory.InstanceMonitorSnapshot) {
 		v.showNotice(snap)
 	}
 
-	setText(v.cpu, formatGuestCPU(snap))
-	setText(v.load, formatLoadAverage(snap.Load, snap.LoadKnown))
-	setText(v.memory, formatMemoryUsage(snap.Memory))
-	setText(v.swap, formatSwapUsage(snap.Swap))
-	setText(v.rootFS, formatStorageUsage(snap.RootStorage))
-	setText(v.diskIO, formatStorageActivity(snap.StorageIO))
-	setText(v.netIO, formatNetworkRates(snap.NetworkIO))
-	setText(v.netTotal, formatNetworkTotals(snap.NetworkIO))
-	setText(v.hostCPU, formatInstanceHostCPU(snap.HostConsumption))
-	setText(v.hostMemory, formatInstanceHostMemory(snap.HostConsumption))
-	setText(v.hostDisk, formatHostDiskFootprint(snap.HostDiskBytes, snap.HostDiskKnown))
-	setText(v.kernel, formatOptionalString(snap.Kernel, snap.KernelKnown))
+	v.cpuRow.show(formatGuestCPU(snap), formatGuestCPUDetail(snap),
+		usageFraction(snap.CPUPercent.Value), snap.CPUPercent.Known, false)
+	v.memoryRow.show(formatUsedOfTotal(snap.Memory.Used, snap.Memory.Total, snap.Memory.Known),
+		formatAvailable(snap.Memory.Available, snap.Memory.Known),
+		usageFraction(snap.Memory.Percent), snap.Memory.Known, false)
+	v.rootFSRow.show(formatUsedOfTotal(snap.RootStorage.Used, snap.RootStorage.Total, snap.RootStorage.Known),
+		formatAvailable(snap.RootStorage.Available, snap.RootStorage.Known),
+		usageFraction(snap.RootStorage.Percent), snap.RootStorage.Known, false)
+
+	read, write := formatStorageRates(snap.StorageIO)
+	setText(v.diskRead, read)
+	setText(v.diskWrite, write)
+	rx, tx := formatNetworkRateParts(snap.NetworkIO)
+	setText(v.netRX, rx)
+	setText(v.netTX, tx)
 	setText(v.uptime, formatOptionalUptime(snap.Uptime, snap.UptimeKnown))
-	setText(v.updated, formatLastUpdated(snap.LastUpdated))
 
 	if v.instance != snap.InstanceName {
 		v.instance = snap.InstanceName
-		v.content.ScrollToTop()
+		v.scroll.ScrollToTop()
 	}
+	v.grid.Refresh()
 	v.content.Refresh()
 }
 
@@ -227,19 +206,12 @@ func (v *monitoringView) showNotice(snap inventory.InstanceMonitorSnapshot) {
 		text = instanceMonitoringStarting
 	case inventory.MonitorUnsupportedOS:
 		text = instanceMonitoringLinuxOnly
-		if snap.HostConsumption.Limitation != "" {
-			text += " " + snap.HostConsumption.Limitation
-		}
 	case inventory.MonitorStale, inventory.MonitorFailed:
 		importance = widget.WarningImportance
 		if snap.Error != "" {
 			text = snap.Error
 		} else {
 			text = "Could not collect guest metrics."
-		}
-	case inventory.MonitorCurrent:
-		if snap.HostConsumption.Limitation != "" {
-			text = snap.HostConsumption.Limitation
 		}
 	}
 	if text == "" {
@@ -282,71 +254,49 @@ func monitoringStatusText(status inventory.CollectionStatus, updated time.Time) 
 
 func formatGuestCPU(snap inventory.InstanceMonitorSnapshot) string {
 	if !snap.CPUPercent.Known {
-		if snap.GuestVCPUsKnown && snap.GuestVCPUs > 0 {
-			return fmt.Sprintf("%s (%d vCPUs)", notAvailable, snap.GuestVCPUs)
-		}
 		return notAvailable
 	}
-	pct := FormatPercent(snap.CPUPercent.Value)
+	return FormatPercent(snap.CPUPercent.Value)
+}
+
+// formatGuestCPUDetail names the vCPUs of the guest, the line under the CPU bar.
+func formatGuestCPUDetail(snap inventory.InstanceMonitorSnapshot) string {
 	if snap.GuestVCPUsKnown && snap.GuestVCPUs > 0 {
-		return fmt.Sprintf("%s (%d vCPUs)", pct, snap.GuestVCPUs)
+		return fmt.Sprintf("%d vCPUs", snap.GuestVCPUs)
 	}
-	return pct
+	return ""
 }
 
-func formatLoadAverage(load inventory.LoadAverage, known bool) string {
+// formatUsedOfTotal is the value of a usage row, such as "6 GiB / 16 GiB".
+func formatUsedOfTotal(used, total uint64, known bool) string {
 	if !known {
 		return notAvailable
 	}
-	return fmt.Sprintf("%.2f, %.2f, %.2f", load.One, load.Five, load.Fifteen)
+	return FormatIECBytes(used) + " / " + FormatIECBytes(total)
 }
 
-func formatMemoryUsage(mem inventory.MemoryUsage) string {
-	if !mem.Known {
-		return notAvailable
-	}
-	return fmt.Sprintf("%s / %s (%s) · %s avail",
-		FormatIECBytes(mem.Used),
-		FormatIECBytes(mem.Total),
-		FormatPercent(mem.Percent),
-		FormatIECBytes(mem.Available),
-	)
-}
-
-func formatSwapUsage(swap inventory.SwapUsage) string {
-	if !swap.Known {
-		return notAvailable
-	}
-	if swap.Total == 0 {
-		return noneText
-	}
-	return fmt.Sprintf("%s / %s", FormatIECBytes(swap.Used), FormatIECBytes(swap.Total))
-}
-
-func formatStorageUsage(storage inventory.StorageUsage) string {
-	if !storage.Known {
-		return notAvailable
-	}
-	return fmt.Sprintf("%s / %s (%s) · %s avail",
-		FormatIECBytes(storage.Used),
-		FormatIECBytes(storage.Total),
-		FormatPercent(storage.Percent),
-		FormatIECBytes(storage.Available),
-	)
-}
-
-func formatHostDiskFootprint(size uint64, known bool) string {
+// formatAvailable is the line under a usage bar, such as "10 GiB available".
+func formatAvailable(available uint64, known bool) string {
 	if !known {
-		return notAvailable
+		return ""
 	}
-	return FormatIECBytes(size) + " (excl. additional disks)"
+	return FormatIECBytes(available) + " available"
 }
 
-func formatOptionalString(value string, known bool) string {
-	if !known || value == "" {
-		return notAvailable
+// formatStorageRates returns the read and write rates of the guest storage.
+func formatStorageRates(activity inventory.StorageActivity) (string, string) {
+	if !activity.Known {
+		return notAvailable, notAvailable
 	}
-	return value
+	return FormatByteRate(activity.ReadBytesPerSec), FormatByteRate(activity.WriteBytesPerSec)
+}
+
+// formatNetworkRateParts returns the receive and transmit rates of the guest network.
+func formatNetworkRateParts(activity inventory.NetworkActivity) (string, string) {
+	if !activity.RatesKnown {
+		return notAvailable, notAvailable
+	}
+	return FormatBitRate(activity.RXBitsPerSec), FormatBitRate(activity.TXBitsPerSec)
 }
 
 func formatOptionalUptime(d time.Duration, known bool) string {
@@ -354,43 +304,6 @@ func formatOptionalUptime(d time.Duration, known bool) string {
 		return notAvailable
 	}
 	return FormatUptime(d)
-}
-
-func formatLastUpdated(t time.Time) string {
-	if t.IsZero() {
-		return notAvailable
-	}
-	return t.Local().Format(monitoringTimeFormat)
-}
-
-func formatStorageActivity(activity inventory.StorageActivity) string {
-	if !activity.Known {
-		return notAvailable
-	}
-	return fmt.Sprintf("R: %s · W: %s",
-		FormatByteRate(activity.ReadBytesPerSec),
-		FormatByteRate(activity.WriteBytesPerSec),
-	)
-}
-
-func formatNetworkRates(activity inventory.NetworkActivity) string {
-	if !activity.RatesKnown {
-		return notAvailable
-	}
-	return fmt.Sprintf("RX: %s · TX: %s",
-		FormatBitRate(activity.RXBitsPerSec),
-		FormatBitRate(activity.TXBitsPerSec),
-	)
-}
-
-func formatNetworkTotals(activity inventory.NetworkActivity) string {
-	if !activity.TotalsKnown {
-		return notAvailable
-	}
-	return fmt.Sprintf("RX %s · TX %s (since boot)",
-		FormatIECBytes(activity.TotalRXBytes),
-		FormatIECBytes(activity.TotalTXBytes),
-	)
 }
 
 func accuracySuffix(accuracy inventory.MeasurementAccuracy) string {
@@ -402,25 +315,4 @@ func accuracySuffix(accuracy inventory.MeasurementAccuracy) string {
 	default:
 		return ""
 	}
-}
-
-func formatInstanceHostCPU(c inventory.InstanceHostConsumption) string {
-	if !c.CPUPercent.Known {
-		return notAvailable
-	}
-	text := FormatPercent(c.CPUPercent.Value) + " of host"
-	if c.EquivalentCPUsKnown {
-		text += fmt.Sprintf(" · %.1f CPUs", c.EquivalentCPUs)
-	}
-	if c.Accuracy == inventory.AccuracyPartial {
-		text += " (partial)"
-	}
-	return text
-}
-
-func formatInstanceHostMemory(c inventory.InstanceHostConsumption) string {
-	if !c.MemoryKnown {
-		return notAvailable
-	}
-	return FormatIECBytes(c.MemoryBytes) + accuracySuffix(c.Accuracy)
 }

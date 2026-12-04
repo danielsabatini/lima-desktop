@@ -7,6 +7,7 @@ import (
 
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/test"
+	"fyne.io/fyne/v2/widget"
 
 	"lima-desktop/internal/lima"
 )
@@ -54,19 +55,27 @@ func TestMonitoringTabShowsStorageAndNetworkRates(t *testing.T) {
 	selectInstance(t, window, "web")
 	openMonitoringTab(window)
 
-	// 1st sample: rates are Not available while cumulative network totals are known.
+	// 1st sample: rates are Not available until a second sample gives a delta.
 	test.Tap(window.details.monitoring.toggle.Check)
-	if window.details.monitoring.diskIO.Text != notAvailable || window.details.monitoring.netIO.Text != notAvailable {
-		t.Fatalf("1st sample rates = disk:%q net:%q, want Not available",
-			window.details.monitoring.diskIO.Text, window.details.monitoring.netIO.Text)
+	view := window.details.monitoring
+	for name, label := range map[string]*widget.Label{
+		"disk read": view.diskRead, "disk write": view.diskWrite, "network RX": view.netRX, "network TX": view.netTX,
+	} {
+		if label.Text != notAvailable {
+			t.Fatalf("1st sample %s = %q, want Not available", name, label.Text)
+		}
 	}
-	assertShows(t, window, "RX 10 MiB · TX 5 MiB (since boot)")
 
 	// 2nd sample 5s later: rates appear in IEC bytes/s and decimal SI bits/s.
 	advanceWebActivitySample(fake, 5)
 	poll := fake.monitorPolls[len(fake.monitorPolls)-1]
 	poll.cycle(poll.ctx)
-	assertShows(t, window, "R: 2 MiB/s · W: 1 MiB/s", "RX: 8 Mbps · TX: 4 Mbps")
+	if view.diskRead.Text != "2 MiB/s" || view.diskWrite.Text != "1 MiB/s" {
+		t.Errorf("disk rates = %q / %q, want 2 MiB/s / 1 MiB/s", view.diskRead.Text, view.diskWrite.Text)
+	}
+	if view.netRX.Text != "8 Mbps" || view.netTX.Text != "4 Mbps" {
+		t.Errorf("network rates = %q / %q, want 8 Mbps / 4 Mbps", view.netRX.Text, view.netTX.Text)
+	}
 }
 
 func TestClickToChartGuestMetricsAndPerVCPU(t *testing.T) {

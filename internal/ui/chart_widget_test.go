@@ -93,8 +93,8 @@ func TestMetricTriggerKeyboardAndClick(t *testing.T) {
 		escaped++
 	})
 
-	if trigger.label.Text != "Guest CPU ↗" {
-		t.Errorf("trigger label = %q, want %q", trigger.label.Text, "Guest CPU ↗")
+	if trigger.label.Text != "Guest CPU ›" {
+		t.Errorf("trigger label = %q, want %q", trigger.label.Text, "Guest CPU ›")
 	}
 
 	test.Tap(trigger)

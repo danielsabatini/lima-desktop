@@ -100,7 +100,7 @@ func (w *Window) showChart(targetName string, metric inventory.ChartMetric, open
 		perCPUValue.Hide()
 	}
 
-	body := container.NewVScroll(compactBox(
+	body := container.NewVScroll(container.NewVBox(
 		subtitle,
 		notice,
 		chart,
