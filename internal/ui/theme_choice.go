@@ -59,10 +59,6 @@ type themeSwitcher struct {
 	content  fyne.CanvasObject
 }
 
-func (s *themeSwitcher) button(choice themeChoice) *widget.Button {
-	return s.buttons[choice]
-}
-
 func (s *themeSwitcher) highlight(choice themeChoice) {
 	s.selected = choice
 	for _, option := range themeChoices {

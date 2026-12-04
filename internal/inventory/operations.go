@@ -883,11 +883,6 @@ func (t *Tracker) ActiveDisk(name string) bool {
 	return false
 }
 
-// DiskOperation returns the latest operation of a disk.
-func (t *Tracker) DiskOperation(name string) (Operation, bool) {
-	return t.latest(name, TargetDisk)
-}
-
 // Operation returns the latest operation of an instance.
 func (t *Tracker) Operation(name string) (Operation, bool) {
 	return t.latest(name, TargetInstance)

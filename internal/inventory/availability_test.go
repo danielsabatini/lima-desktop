@@ -38,7 +38,7 @@ func TestCheckByState(t *testing.T) {
 
 func assertAvailability(t *testing.T, state lima.State, action lima.Action, allowed bool) {
 	t.Helper()
-	got := Check(readyEnv(), lima.Instance{Name: "dev", State: state}, false, action)
+	got := check(readyEnv(), lima.Instance{Name: "dev", State: state}, false, action)
 
 	reason := ""
 	if !allowed {
@@ -84,7 +84,7 @@ func TestCheckBlockingConditions(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got := Check(tt.env, tt.instance, tt.active, tt.action)
+			got := check(tt.env, tt.instance, tt.active, tt.action)
 
 			if got.Allowed || got.Reason != tt.want {
 				t.Errorf("Check() = %+v, want reason %q", got, tt.want)
@@ -113,7 +113,7 @@ func TestCheckDelete(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			instance := lima.Instance{Name: "dev", State: tt.state, Protected: tt.protected}
 
-			got := Check(readyEnv(), instance, false, lima.ActionDelete)
+			got := check(readyEnv(), instance, false, lima.ActionDelete)
 
 			if got.Allowed != (tt.want == "") || got.Reason != tt.want {
 				t.Errorf("Check() = %+v, want reason %q", got, tt.want)
@@ -126,7 +126,7 @@ func TestCheckDelete(t *testing.T) {
 func TestCheckProtectedInstanceMayStart(t *testing.T) {
 	instance := lima.Instance{Name: "dev", State: lima.StateStopped, Protected: true}
 
-	if got := Check(readyEnv(), instance, false, lima.ActionStart); !got.Allowed {
+	if got := check(readyEnv(), instance, false, lima.ActionStart); !got.Allowed {
 		t.Errorf("Check() = %+v", got)
 	}
 }
@@ -151,4 +151,13 @@ func TestStopIsAllowedWhileStarting(t *testing.T) {
 	if got := CheckAction(readyEnv(), running, lima.ActionRestart, lima.ActionStop); got.Allowed {
 		t.Errorf("Stop during Restart: %+v", got)
 	}
+}
+
+// check calls CheckAction with an operation in progress when active is true.
+func check(env environment.Environment, instance lima.Instance, active bool, action lima.Action) Availability {
+	var inProgress lima.Action
+	if active {
+		inProgress = lima.ActionRestart
+	}
+	return CheckAction(env, instance, inProgress, action)
 }

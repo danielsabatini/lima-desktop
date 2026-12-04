@@ -22,17 +22,6 @@ const (
 	OutcomeFailed    Outcome = "Failed"
 )
 
-// Presence tells whether an instance exists.
-type Presence string
-
-// Possible values of Presence. A failed observation leads to PresenceUnknown,
-// never to PresenceAbsent.
-const (
-	PresencePresent Presence = "Present"
-	PresenceAbsent  Presence = "Absent"
-	PresenceUnknown Presence = "Unknown"
-)
-
 // Observation is the result of one listing.
 type Observation struct {
 	// Sequence grows with each listing started.
@@ -134,19 +123,4 @@ func (s *Store) Snapshot() Snapshot {
 		Err:       s.err,
 		Outdated:  s.loaded && (s.err != nil || s.now().Sub(s.lastSuccess) >= outdatedAfter),
 	}
-}
-
-// Presence tells whether the named instance exists, according to the latest
-// observation.
-func (s *Store) Presence(name string) Presence {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-
-	if !s.loaded || s.err != nil {
-		return PresenceUnknown
-	}
-	if slices.ContainsFunc(s.instances, func(i lima.Instance) bool { return i.Name == name }) {
-		return PresencePresent
-	}
-	return PresenceAbsent
 }

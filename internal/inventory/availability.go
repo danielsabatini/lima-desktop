@@ -35,16 +35,6 @@ func eligibleStates(action lima.Action) []lima.State {
 	}
 }
 
-// Check is the single rule of action availability (FR-025). It is a pure
-// function: active tells whether the instance already has an operation.
-func Check(env environment.Environment, instance lima.Instance, active bool, action lima.Action) Availability {
-	var inProgress lima.Action
-	if active {
-		inProgress = lima.ActionRestart
-	}
-	return CheckAction(env, instance, inProgress, action)
-}
-
 // CheckAction is the single rule of action availability (FR-025). activeAction
 // is the action currently in progress on the instance, or "" if none. Stopping
 // is allowed while starting, and opening the serial console is allowed during

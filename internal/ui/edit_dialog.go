@@ -18,7 +18,6 @@ import (
 )
 
 const (
-	editLabel            = "Edit"
 	saveLabel            = "Save"
 	editDialogTitle      = "Edit instance "
 	editDialogHeight     = 500

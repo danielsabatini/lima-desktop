@@ -282,10 +282,6 @@ func (r *instanceRow) markFocus(marked bool) {
 	r.focusBar.Refresh()
 }
 
-func (r *instanceRow) focusMarked() bool {
-	return r.focusBar.FillColor != color.Transparent
-}
-
 func (r *instanceRow) show(
 	instance lima.Instance, state rowState, onAction func(lima.Action, fyne.Focusable),
 ) {

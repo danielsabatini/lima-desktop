@@ -269,14 +269,6 @@ func (v *detailsView) showProblems(instance lima.Instance) {
 	v.problem.Show()
 }
 
-// value returns the text shown for a field.
-func (v *detailsView) value(label string) string {
-	if field, ok := v.values[label]; ok {
-		return field.Text
-	}
-	return ""
-}
-
 // relayout places the parts again after some of them appeared or disappeared.
 func (v *detailsView) relayout() {
 	v.body.Refresh()

@@ -161,29 +161,6 @@ func (p *activityPanel) show(history []inventory.Operation, now time.Time) {
 	p.summary.SetText(activitySummary(history))
 }
 
-// row returns the line of an operation by its position, the newest being zero.
-func (p *activityPanel) row(position int) *activityRow {
-	for _, row := range p.byID {
-		if row.content == p.operationLines()[position] {
-			return row
-		}
-	}
-	return nil
-}
-
-// operationLines are the listed lines that are not steps.
-func (p *activityPanel) operationLines() []fyne.CanvasObject {
-	var lines []fyne.CanvasObject
-	for _, object := range p.rows.Objects {
-		for _, row := range p.byID {
-			if row.content == object {
-				lines = append(lines, object)
-			}
-		}
-	}
-	return lines
-}
-
 // activitySummary is the one line shown by the area: what is running or, with
 // nothing running, the latest result.
 func activitySummary(history []inventory.Operation) string {
