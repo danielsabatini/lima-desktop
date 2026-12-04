@@ -109,21 +109,17 @@ func TestPortForwardsStoppingRecoveryAndExiting(t *testing.T) {
 
 func TestForwardedPortExposure(t *testing.T) {
 	for name, tc := range map[string]struct {
-		port     ForwardedPort
-		loopback bool
-		exposed  bool
+		port    ForwardedPort
+		exposed bool
 	}{
-		"ipv4 loopback": {ForwardedPort{HostAddr: "127.0.0.1:8080"}, true, false},
-		"ipv6 loopback": {ForwardedPort{HostAddr: "[::1]:8080"}, true, false},
-		"ipv4 all":      {ForwardedPort{HostAddr: "0.0.0.0:8080"}, false, true},
-		"ipv6 all":      {ForwardedPort{HostAddr: "[::]:8080"}, false, true},
-		"lan ip":        {ForwardedPort{HostAddr: "192.168.1.20:8080"}, false, true},
-		"failed all":    {ForwardedPort{HostAddr: "0.0.0.0:8080", Failed: true}, false, false},
-		"unix socket":   {ForwardedPort{Protocol: "unix", HostAddr: "~/.lima/dev/sock/docker.sock"}, false, false},
+		"ipv4 loopback": {ForwardedPort{HostAddr: "127.0.0.1:8080"}, false},
+		"ipv6 loopback": {ForwardedPort{HostAddr: "[::1]:8080"}, false},
+		"ipv4 all":      {ForwardedPort{HostAddr: "0.0.0.0:8080"}, true},
+		"ipv6 all":      {ForwardedPort{HostAddr: "[::]:8080"}, true},
+		"lan ip":        {ForwardedPort{HostAddr: "192.168.1.20:8080"}, true},
+		"failed all":    {ForwardedPort{HostAddr: "0.0.0.0:8080", Failed: true}, false},
+		"unix socket":   {ForwardedPort{Protocol: "unix", HostAddr: "~/.lima/dev/sock/docker.sock"}, false},
 	} {
-		if got := tc.port.Loopback(); got != tc.loopback {
-			t.Errorf("%s: Loopback() = %t, want %t", name, got, tc.loopback)
-		}
 		if got := tc.port.ExposedBeyondLoopback(); got != tc.exposed {
 			t.Errorf("%s: ExposedBeyondLoopback() = %t, want %t", name, got, tc.exposed)
 		}

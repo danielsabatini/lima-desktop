@@ -21,13 +21,6 @@ type ForwardedPort struct {
 	Error     string
 }
 
-// Loopback reports an active forwarding bound to a loopback address on the
-// host, such as 127.0.0.1 or ::1.
-func (p ForwardedPort) Loopback() bool {
-	addr, ok := p.hostIP()
-	return ok && addr.IsLoopback()
-}
-
 // ExposedBeyondLoopback reports an active forwarding bound to a non-loopback
 // address on the host, such as 0.0.0.0 or a LAN IP.
 func (p ForwardedPort) ExposedBeyondLoopback() bool {

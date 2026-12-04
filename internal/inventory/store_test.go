@@ -56,9 +56,6 @@ func TestStoreBeforeAnyObservation(t *testing.T) {
 	if snapshot.Loaded || snapshot.Outdated || snapshot.Err != nil || len(snapshot.Instances) != 0 {
 		t.Errorf("Snapshot() = %+v", snapshot)
 	}
-	if got := store.Presence("a"); got != PresenceUnknown {
-		t.Errorf("Presence() = %q", got)
-	}
 }
 
 func TestStoreSequenceGrows(t *testing.T) {
@@ -123,16 +120,9 @@ func TestStoreFailureKeepsTheInventory(t *testing.T) {
 	if got := names(snapshot.Instances); !slices.Equal(got, []string{"a"}) {
 		t.Errorf("names = %v, want the previous inventory", got)
 	}
-	// A failed observation never proves that an instance is gone.
-	for _, name := range []string{"a", "b"} {
-		if got := store.Presence(name); got != PresenceUnknown {
-			t.Errorf("Presence(%q) = %q, want Unknown", name, got)
-		}
-	}
-
 	succeed(store, "b")
-	if store.Presence("a") != PresenceAbsent || store.Presence("b") != PresencePresent {
-		t.Error("presence was not recovered after a success")
+	if got := names(store.Snapshot().Instances); !slices.Equal(got, []string{"b"}) {
+		t.Errorf("names after a success = %v, want [b]", got)
 	}
 	if recovered := store.Snapshot(); recovered.Outdated || recovered.Err != nil {
 		t.Errorf("Snapshot() = %+v", recovered)

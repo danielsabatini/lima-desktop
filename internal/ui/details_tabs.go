@@ -62,10 +62,6 @@ func newDetailTabs(overview, storage, network fyne.CanvasObject) *detailTabs {
 	return t
 }
 
-func (t *detailTabs) button(tab detailTab) *keyButton {
-	return t.buttons[tab]
-}
-
 func (t *detailTabs) selectTab(tab detailTab) {
 	t.selected = tab
 	for i := range t.parts {

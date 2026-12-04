@@ -10,14 +10,14 @@ func TestProtectionAvailability(t *testing.T) {
 	for _, state := range []lima.State{lima.StateStopped, lima.StateRunning, lima.StateBroken} {
 		for _, protected := range []bool{false, true} {
 			instance := lima.Instance{Name: "dev", State: state, Protected: protected}
-			protect := Check(readyEnv(), instance, false, lima.ActionProtect)
-			unprotect := Check(readyEnv(), instance, false, lima.ActionUnprotect)
+			protect := check(readyEnv(), instance, false, lima.ActionProtect)
+			unprotect := check(readyEnv(), instance, false, lima.ActionUnprotect)
 			if protect.Allowed == protected || unprotect.Allowed != protected {
 				t.Errorf("%s protected %t: protect = %+v, unprotect = %+v", state, protected, protect, unprotect)
 			}
 		}
 	}
-	if busy := Check(readyEnv(), lima.Instance{Name: "dev"}, true, lima.ActionProtect); busy.Allowed {
+	if busy := check(readyEnv(), lima.Instance{Name: "dev"}, true, lima.ActionProtect); busy.Allowed {
 		t.Error("protection is allowed during another operation")
 	}
 }

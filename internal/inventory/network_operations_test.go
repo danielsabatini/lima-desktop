@@ -228,8 +228,8 @@ func TestNetworksDisksAndInstancesWithTheSameNameDoNotCollide(t *testing.T) {
 	if operation, ok := h.tracker.Operation("dev"); !ok || operation.Type() != TargetInstance {
 		t.Errorf("Operation(dev) = %+v, %t", operation, ok)
 	}
-	if operation, ok := h.tracker.DiskOperation("dev"); !ok || operation.Type() != TargetDisk {
-		t.Errorf("DiskOperation(dev) = %+v, %t", operation, ok)
+	if operation, ok := h.tracker.latest("dev", TargetDisk); !ok || operation.Type() != TargetDisk {
+		t.Errorf("latest disk operation of dev = %+v, %t", operation, ok)
 	}
 	if _, found := h.tracker.settled["dev"]; found {
 		t.Error("a network operation settled an instance")
