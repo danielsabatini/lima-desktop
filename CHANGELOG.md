@@ -26,6 +26,13 @@ O formato segue [Keep a Changelog 1.1](https://keepachangelog.com/en/1.1.0/), e 
 
 ### Added
 
+- Consumo no computador hospedeiro atribuível por instância na aba **Monitoring** (**Host CPU** em
+  `% of host · CPUs` e **Host memory** via PSS sem dupla contagem de páginas compartilhadas, com
+  gráficos sob demanda e classificação explícita `Exact`/`Partial`/`Estimated`/`Not available` a
+  partir de arquivos PID validados do Lima e da árvore de processos do usuário, inclusive em
+  convidados não-Linux em execução) e consumo agregado efetivo das instâncias em execução em
+  **Resources** (identificado como `Partial` quando alguma VM em execução não possuir medição
+  completa).
 - Atividade de disco e rede na aba **Monitoring** (**Storage I/O** em `B/s`–`GiB/s` sem dupla contagem
   de partições, **Network I/O** em `bps`–`Gbps` e **Network total** desde o boot sem loopback nem
   interfaces de containers/bridges), histórico limitado em memória sem persistência entre execuções,

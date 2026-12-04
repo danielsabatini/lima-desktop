@@ -150,8 +150,9 @@ func main() {
 			}
 			return nil
 		},
-		HostResources:   hostResources,
-		ReadHostMetrics: readHostMetrics(home),
+		HostResources:     hostResources,
+		ReadHostMetrics:   readHostMetrics(home),
+		ReadHostProcesses: readHostProcesses,
 		NewGuestMetrics: func(env environment.Environment) ui.GuestMetricsFunc {
 			return client(env).GuestMetrics
 		},
@@ -243,6 +244,38 @@ func readHostMetrics(home string) func(context.Context, environment.Environment)
 			StorageKnown:     sample.StorageKnown,
 		}, nil
 	}
+}
+
+func readHostProcesses(
+	_ context.Context, _ environment.Environment, targets []inventory.HostProcessTarget,
+) (inventory.HostProcessSnapshot, error) {
+	pTargets := make([]platform.ProcessTarget, len(targets))
+	for i, target := range targets {
+		pTargets[i] = platform.ProcessTarget(target)
+	}
+	raw := platform.ReadHostProcessesSample("", pTargets)
+	out := inventory.HostProcessSnapshot{
+		HostCPUTicks: raw.HostCPUTicks,
+		HostCPUKnown: raw.HostCPUKnown,
+		LogicalCPUs:  raw.LogicalCPUs,
+		Instances:    make(map[string]inventory.HostProcessSample, len(raw.Instances)),
+	}
+	for name, sample := range raw.Instances {
+		procs := make([]inventory.HostProcessTick, len(sample.Processes))
+		for i, p := range sample.Processes {
+			procs[i] = inventory.HostProcessTick(p)
+		}
+		out.Instances[name] = inventory.HostProcessSample{
+			Supported:    sample.Supported,
+			FoundAny:     sample.FoundAny,
+			Complete:     sample.Complete,
+			Processes:    procs,
+			MemoryBytes:  sample.MemoryBytes,
+			MemoryMethod: inventory.HostMemoryKind(sample.MemoryMethod),
+			Limitation:   sample.Limitation,
+		}
+	}
+	return out, nil
 }
 
 func acquireInstance() (*singleinstance.Server, error) {

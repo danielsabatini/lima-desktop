@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -115,6 +116,12 @@ type fakeServices struct {
 	hostSample          inventory.HostSample
 	hostMetricsErr      error
 	hostMetricsCalls    int
+	hostProcesses       map[string]inventory.HostProcessSample
+	hostProcTicks       uint64
+	hostProcCPUKnown    bool
+	hostProcLogicalCPUs int
+	hostProcErr         error
+	hostProcCalls       atomic.Int64
 	guestMetrics        map[string]lima.GuestMetricsSample
 	guestMetricsErr     error
 	guestMetricsQueries []string
@@ -126,6 +133,33 @@ type fakeMonitorPoll struct {
 	ctx      context.Context
 	interval time.Duration
 	cycle    func(context.Context)
+}
+
+func (f *fakeServices) readHostProcesses(
+	_ context.Context, _ environment.Environment, targets []inventory.HostProcessTarget,
+) (inventory.HostProcessSnapshot, error) {
+	f.hostProcCalls.Add(1)
+	if f.hostProcErr != nil {
+		return inventory.HostProcessSnapshot{}, f.hostProcErr
+	}
+	logical := f.hostProcLogicalCPUs
+	if logical <= 0 {
+		logical = f.hostSample.LogicalCPUs
+	}
+	snap := inventory.HostProcessSnapshot{
+		HostCPUTicks: f.hostProcTicks,
+		HostCPUKnown: f.hostProcCPUKnown,
+		LogicalCPUs:  logical,
+		Instances:    make(map[string]inventory.HostProcessSample, len(targets)),
+	}
+	for _, target := range targets {
+		if sample, ok := f.hostProcesses[target.Name]; ok {
+			snap.Instances[target.Name] = sample
+		} else {
+			snap.Instances[target.Name] = inventory.HostProcessSample{Supported: true}
+		}
+	}
+	return snap, nil
 }
 
 func (f *fakeServices) report(progress lima.ProgressFunc) {
@@ -220,6 +254,7 @@ func (f *fakeServices) services() Services {
 			}
 			return f.hostSample, nil
 		},
+		ReadHostProcesses: f.readHostProcesses,
 		NewGuestMetrics: func(environment.Environment) GuestMetricsFunc {
 			return func(_ context.Context, name string) (lima.GuestMetricsSample, error) {
 				f.guestMetricsQueries = append(f.guestMetricsQueries, name)

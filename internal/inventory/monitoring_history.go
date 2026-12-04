@@ -10,12 +10,14 @@ type ChartMetric string
 
 // ChartMetric values supported by on-demand history dialogs.
 const (
-	ChartHostCPU        ChartMetric = "host-cpu"
-	ChartHostMemory     ChartMetric = "host-memory"
-	ChartGuestCPU       ChartMetric = "guest-cpu"
-	ChartGuestMemory    ChartMetric = "guest-memory"
-	ChartGuestStorageIO ChartMetric = "guest-storage-io"
-	ChartGuestNetworkIO ChartMetric = "guest-network-io"
+	ChartHostCPU            ChartMetric = "host-cpu"
+	ChartHostMemory         ChartMetric = "host-memory"
+	ChartGuestCPU           ChartMetric = "guest-cpu"
+	ChartGuestMemory        ChartMetric = "guest-memory"
+	ChartGuestStorageIO     ChartMetric = "guest-storage-io"
+	ChartGuestNetworkIO     ChartMetric = "guest-network-io"
+	ChartInstanceHostCPU    ChartMetric = "instance-host-cpu"
+	ChartInstanceHostMemory ChartMetric = "instance-host-memory"
 )
 
 // HistoryPoint represents one timestamped sample or an explicit gap (Valid == false).
@@ -120,6 +122,8 @@ type HistoryView struct {
 	Interval       time.Duration
 	Status         CollectionStatus
 	HistoricalOnly bool
+	Accuracy       MeasurementAccuracy
+	Limitation     string
 	Points         []HistoryPoint
 	PerCPU         []PerVCPUUsage
 	LastUpdated    time.Time

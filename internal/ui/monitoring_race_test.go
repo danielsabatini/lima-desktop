@@ -39,6 +39,14 @@ func TestMonitoringCollectorsLifecycleRace(t *testing.T) {
 			}
 		}
 	}
+	services.ReadHostProcesses = func(ctx context.Context, _ environment.Environment, _ []inventory.HostProcessTarget) (inventory.HostProcessSnapshot, error) {
+		select {
+		case <-ctx.Done():
+			return inventory.HostProcessSnapshot{}, ctx.Err()
+		case <-time.After(10 * time.Millisecond):
+			return inventory.HostProcessSnapshot{HostCPUTicks: 2000, HostCPUKnown: true, LogicalCPUs: 4}, nil
+		}
+	}
 
 	var group sync.WaitGroup
 	var uiMu sync.Mutex
@@ -76,6 +84,8 @@ func TestMonitoringCollectorsLifecycleRace(t *testing.T) {
 	dispatch.onUI(func() {
 		_ = window.setMonitoringTiming(2, 5)
 		_ = window.monitor.HistorySnapshot("web", inventory.ChartGuestCPU, time.Now())
+		_ = window.monitor.HistorySnapshot("web", inventory.ChartInstanceHostCPU, time.Now())
+		_ = window.monitor.AggregatedConsumption()
 	})
 	time.Sleep(25 * time.Millisecond)
 	// Close must cancel active collectors and wait for all goroutines cleanly.

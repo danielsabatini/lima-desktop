@@ -44,7 +44,11 @@ type resourcesDialog struct {
 	instancesCount       *widget.Label
 	allocatedCPUs        *widget.Label
 	allocatedMemory      *widget.Label
+	instancesHostCPU     *widget.Label
+	instancesHostMemory  *widget.Label
+	measuredInstances    *widget.Label
 	summaryNote          *widget.Label
+	consumptionNote      *widget.Label
 }
 
 // showResources opens the modal Resources dialog showing host utilization (when
@@ -77,6 +81,9 @@ func (w *Window) showResources(opener fyne.Focusable) {
 	countBox, instancesCount := cell("Instances")
 	allocCPUBox, allocatedCPUs := cell("Allocated vCPUs (running)")
 	allocMemBox, allocatedMemory := cell("Allocated memory (running)")
+	effCPUBox, instancesHostCPU := cell("Instances host CPU")
+	effMemBox, instancesHostMemory := cell("Instances host memory")
+	measuredBox, measuredInstances := cell("Measured instances")
 
 	status := detailCaptionLabel(monitoringDisabledLabel)
 	status.TextStyle = fyne.TextStyle{Bold: true}
@@ -92,8 +99,13 @@ func (w *Window) showResources(opener fyne.Focusable) {
 	)
 
 	instancesUnavailable := wrappedLabel(notAvailable)
-	summaryGrid := container.NewGridWithColumns(3, countBox, allocCPUBox, allocMemBox)
+	summaryGrid := compactBox(
+		container.NewGridWithColumns(3, countBox, allocCPUBox, allocMemBox),
+		container.NewGridWithColumns(3, effCPUBox, effMemBox, measuredBox),
+	)
 	summaryNote := wrappedCaption(allocationSummaryNote)
+	consumptionNote := wrappedCaption("")
+	consumptionNote.Hide()
 
 	body := container.NewVScroll(compactBox(
 		container.NewBorder(nil, nil, toggle, container.NewCenter(status)),
@@ -106,6 +118,7 @@ func (w *Window) showResources(opener fyne.Focusable) {
 		instancesUnavailable,
 		summaryGrid,
 		summaryNote,
+		consumptionNote,
 	))
 
 	d := &resourcesDialog{
@@ -127,7 +140,11 @@ func (w *Window) showResources(opener fyne.Focusable) {
 		instancesCount:       instancesCount,
 		allocatedCPUs:        allocatedCPUs,
 		allocatedMemory:      allocatedMemory,
+		instancesHostCPU:     instancesHostCPU,
+		instancesHostMemory:  instancesHostMemory,
+		measuredInstances:    measuredInstances,
 		summaryNote:          summaryNote,
+		consumptionNote:      consumptionNote,
 	}
 	w.resourcing = d
 	d.refresh()
@@ -146,7 +163,7 @@ func (w *Window) showResources(opener fyne.Focusable) {
 func (d *resourcesDialog) refresh() {
 	hostSnap := d.window.monitor.HostSnapshot()
 	d.updateHost(hostSnap)
-	d.updateSummary(d.window.allocationSummary(hostSnap))
+	d.updateSummary(d.window.allocationSummary(hostSnap), hostSnap.Enabled)
 }
 
 func (d *resourcesDialog) updateHost(snap inventory.HostSnapshot) {
@@ -183,11 +200,12 @@ func (d *resourcesDialog) updateHost(snap inventory.HostSnapshot) {
 	setText(d.lastUpdated, formatLastUpdated(snap.LastUpdated))
 }
 
-func (d *resourcesDialog) updateSummary(summary inventory.AllocationSummary) {
+func (d *resourcesDialog) updateSummary(summary inventory.AllocationSummary, hostEnabled bool) {
 	if !summary.InstancesKnown {
 		d.instancesUnavailable.Show()
 		d.summaryGrid.Hide()
 		d.summaryNote.Hide()
+		d.consumptionNote.Hide()
 		return
 	}
 	d.instancesUnavailable.Hide()
@@ -198,6 +216,55 @@ func (d *resourcesDialog) updateSummary(summary inventory.AllocationSummary) {
 		summary.TotalInstances, summary.RunningInstances, summary.StoppedInstances))
 	setText(d.allocatedCPUs, formatAllocatedCPUsSummary(summary))
 	setText(d.allocatedMemory, formatAllocatedMemorySummary(summary))
+	setText(d.instancesHostCPU, formatAggregatedHostCPU(summary.EffectiveConsumption, hostEnabled))
+	setText(d.instancesHostMemory, formatAggregatedHostMemory(summary.EffectiveConsumption, hostEnabled))
+	setText(d.measuredInstances, formatMeasuredInstancesCount(summary.EffectiveConsumption, summary.RunningInstances, hostEnabled))
+	if hostEnabled && summary.EffectiveConsumption.Limitation != "" && summary.RunningInstances > 0 {
+		setText(d.consumptionNote, summary.EffectiveConsumption.Limitation)
+		d.consumptionNote.Show()
+	} else {
+		d.consumptionNote.Hide()
+	}
+}
+
+func formatAggregatedHostCPU(c inventory.AggregatedInstanceConsumption, hostEnabled bool) string {
+	if !hostEnabled {
+		return monitoringDisabledLabel
+	}
+	if c.RunningCount == 0 {
+		return "0.0% of host · 0.0 CPUs"
+	}
+	if !c.CPUPercent.Known {
+		return notAvailable
+	}
+	text := FormatPercent(c.CPUPercent.Value) + " of host"
+	if c.EquivalentCPUsKnown {
+		text += fmt.Sprintf(" · %.1f CPUs", c.EquivalentCPUs)
+	}
+	return text + accuracySuffix(c.Accuracy)
+}
+
+func formatAggregatedHostMemory(c inventory.AggregatedInstanceConsumption, hostEnabled bool) string {
+	if !hostEnabled {
+		return monitoringDisabledLabel
+	}
+	if c.RunningCount == 0 {
+		return "0 B"
+	}
+	if !c.MemoryKnown {
+		return notAvailable
+	}
+	return FormatIECBytes(c.MemoryBytes) + accuracySuffix(c.Accuracy)
+}
+
+func formatMeasuredInstancesCount(c inventory.AggregatedInstanceConsumption, running int, hostEnabled bool) string {
+	if !hostEnabled {
+		return monitoringDisabledLabel
+	}
+	if running == 0 {
+		return "0 running"
+	}
+	return fmt.Sprintf("%d / %d running", c.MeasuredCount, running)
 }
 
 func formatAllocatedCPUsSummary(summary inventory.AllocationSummary) string {

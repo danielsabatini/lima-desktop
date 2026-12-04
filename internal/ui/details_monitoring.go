@@ -64,23 +64,27 @@ type monitoringView struct {
 	disabledNote *widget.Label
 	grid         *fyne.Container
 
-	cpu      *widget.Label
-	load     *widget.Label
-	memory   *widget.Label
-	swap     *widget.Label
-	rootFS   *widget.Label
-	diskIO   *widget.Label
-	netIO    *widget.Label
-	netTotal *widget.Label
-	hostDisk *widget.Label
-	kernel   *widget.Label
-	uptime   *widget.Label
-	updated  *widget.Label
+	cpu        *widget.Label
+	load       *widget.Label
+	memory     *widget.Label
+	swap       *widget.Label
+	rootFS     *widget.Label
+	diskIO     *widget.Label
+	netIO      *widget.Label
+	netTotal   *widget.Label
+	hostCPU    *widget.Label
+	hostMemory *widget.Label
+	hostDisk   *widget.Label
+	kernel     *widget.Label
+	uptime     *widget.Label
+	updated    *widget.Label
 
-	cpuTrigger    *metricTrigger
-	memoryTrigger *metricTrigger
-	diskTrigger   *metricTrigger
-	netTrigger    *metricTrigger
+	cpuTrigger        *metricTrigger
+	memoryTrigger     *metricTrigger
+	diskTrigger       *metricTrigger
+	netTrigger        *metricTrigger
+	hostCPUTrigger    *metricTrigger
+	hostMemoryTrigger *metricTrigger
 
 	content  *container.Scroll
 	instance string
@@ -108,6 +112,8 @@ func newMonitoringView(onToggle func(bool), onOpenChart func(inventory.ChartMetr
 	diskIOBox, diskTrigger, diskIO := triggerCell("Storage I/O", inventory.ChartGuestStorageIO)
 	netIOBox, netTrigger, netIO := triggerCell("Network I/O", inventory.ChartGuestNetworkIO)
 	netTotalBox, netTotal := cell("Network total")
+	hostCPUBox, hostCPUTrigger, hostCPU := triggerCell("Host CPU", inventory.ChartInstanceHostCPU)
+	hostMemBox, hostMemoryTrigger, hostMemory := triggerCell("Host memory", inventory.ChartInstanceHostMemory)
 	hostDiskBox, hostDisk := cell("Host disk used")
 	kernelBox, kernel := cell("Kernel")
 	uptimeBox, uptime := cell("Uptime")
@@ -123,8 +129,9 @@ func newMonitoringView(onToggle func(bool), onOpenChart func(inventory.ChartMetr
 	grid := compactBox(
 		container.NewGridWithColumns(3, cpuBox, loadBox, memBox),
 		container.NewGridWithColumns(3, swapBox, rootBox, diskIOBox),
-		container.NewGridWithColumns(3, netIOBox, netTotalBox, hostDiskBox),
-		container.NewGridWithColumns(3, kernelBox, uptimeBox, updatedBox),
+		container.NewGridWithColumns(3, netIOBox, netTotalBox, kernelBox),
+		container.NewGridWithColumns(3, hostCPUBox, hostMemBox, hostDiskBox),
+		container.NewGridWithColumns(3, uptimeBox, updatedBox, detailCaptionLabel("")),
 	)
 
 	rows := compactBox(
@@ -134,28 +141,32 @@ func newMonitoringView(onToggle func(bool), onOpenChart func(inventory.ChartMetr
 		grid,
 	)
 	view := &monitoringView{
-		toggle:        toggle,
-		status:        status,
-		notice:        notice,
-		disabledNote:  disabledNote,
-		grid:          grid,
-		cpu:           cpu,
-		load:          load,
-		memory:        mem,
-		swap:          swap,
-		rootFS:        rootFS,
-		diskIO:        diskIO,
-		netIO:         netIO,
-		netTotal:      netTotal,
-		hostDisk:      hostDisk,
-		kernel:        kernel,
-		uptime:        uptime,
-		updated:       updated,
-		cpuTrigger:    cpuTrigger,
-		memoryTrigger: memTrigger,
-		diskTrigger:   diskTrigger,
-		netTrigger:    netTrigger,
-		content:       container.NewVScroll(rows),
+		toggle:            toggle,
+		status:            status,
+		notice:            notice,
+		disabledNote:      disabledNote,
+		grid:              grid,
+		cpu:               cpu,
+		load:              load,
+		memory:            mem,
+		swap:              swap,
+		rootFS:            rootFS,
+		diskIO:            diskIO,
+		netIO:             netIO,
+		netTotal:          netTotal,
+		hostCPU:           hostCPU,
+		hostMemory:        hostMemory,
+		hostDisk:          hostDisk,
+		kernel:            kernel,
+		uptime:            uptime,
+		updated:           updated,
+		cpuTrigger:        cpuTrigger,
+		memoryTrigger:     memTrigger,
+		diskTrigger:       diskTrigger,
+		netTrigger:        netTrigger,
+		hostCPUTrigger:    hostCPUTrigger,
+		hostMemoryTrigger: hostMemoryTrigger,
+		content:           container.NewVScroll(rows),
 	}
 	view.show(inventory.InstanceMonitorSnapshot{})
 	return view
@@ -192,6 +203,8 @@ func (v *monitoringView) show(snap inventory.InstanceMonitorSnapshot) {
 	setText(v.diskIO, formatStorageActivity(snap.StorageIO))
 	setText(v.netIO, formatNetworkRates(snap.NetworkIO))
 	setText(v.netTotal, formatNetworkTotals(snap.NetworkIO))
+	setText(v.hostCPU, formatInstanceHostCPU(snap.HostConsumption))
+	setText(v.hostMemory, formatInstanceHostMemory(snap.HostConsumption))
 	setText(v.hostDisk, formatHostDiskFootprint(snap.HostDiskBytes, snap.HostDiskKnown))
 	setText(v.kernel, formatOptionalString(snap.Kernel, snap.KernelKnown))
 	setText(v.uptime, formatOptionalUptime(snap.Uptime, snap.UptimeKnown))
@@ -214,12 +227,19 @@ func (v *monitoringView) showNotice(snap inventory.InstanceMonitorSnapshot) {
 		text = instanceMonitoringStarting
 	case inventory.MonitorUnsupportedOS:
 		text = instanceMonitoringLinuxOnly
+		if snap.HostConsumption.Limitation != "" {
+			text += " " + snap.HostConsumption.Limitation
+		}
 	case inventory.MonitorStale, inventory.MonitorFailed:
 		importance = widget.WarningImportance
 		if snap.Error != "" {
 			text = snap.Error
 		} else {
 			text = "Could not collect guest metrics."
+		}
+	case inventory.MonitorCurrent:
+		if snap.HostConsumption.Limitation != "" {
+			text = snap.HostConsumption.Limitation
 		}
 	}
 	if text == "" {
@@ -371,4 +391,36 @@ func formatNetworkTotals(activity inventory.NetworkActivity) string {
 		FormatIECBytes(activity.TotalRXBytes),
 		FormatIECBytes(activity.TotalTXBytes),
 	)
+}
+
+func accuracySuffix(accuracy inventory.MeasurementAccuracy) string {
+	switch accuracy {
+	case inventory.AccuracyPartial:
+		return " (partial)"
+	case inventory.AccuracyEstimated:
+		return " (estimated)"
+	default:
+		return ""
+	}
+}
+
+func formatInstanceHostCPU(c inventory.InstanceHostConsumption) string {
+	if !c.CPUPercent.Known {
+		return notAvailable
+	}
+	text := FormatPercent(c.CPUPercent.Value) + " of host"
+	if c.EquivalentCPUsKnown {
+		text += fmt.Sprintf(" · %.1f CPUs", c.EquivalentCPUs)
+	}
+	if c.Accuracy == inventory.AccuracyPartial {
+		text += " (partial)"
+	}
+	return text
+}
+
+func formatInstanceHostMemory(c inventory.InstanceHostConsumption) string {
+	if !c.MemoryKnown {
+		return notAvailable
+	}
+	return FormatIECBytes(c.MemoryBytes) + accuracySuffix(c.Accuracy)
 }

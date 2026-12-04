@@ -18,6 +18,7 @@ const (
 	chartUnitPercent chartUnitKind = iota
 	chartUnitByteRate
 	chartUnitBitRate
+	chartUnitBytes
 )
 
 const (
@@ -257,6 +258,8 @@ func (c *timeSeriesChart) formatScaleValue(v float64) string {
 		return FormatByteRate(v)
 	case chartUnitBitRate:
 		return FormatBitRate(v)
+	case chartUnitBytes:
+		return FormatIECBytes(uint64(max(0, v)))
 	default:
 		return FormatPercent(v)
 	}
