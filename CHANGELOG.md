@@ -9,6 +9,15 @@ O formato segue [Keep a Changelog 1.1](https://keepachangelog.com/en/1.1.0/), e 
 
 ### Changed
 
+- Os detalhes da instância ganham o cartão **Connected network**, e **Shell**, **Console**,
+  **Display** e **CLI** passam a ficar entre os cartões e as abas, visíveis com qualquer aba. Em
+  janelas estreitas os cartões ocupam duas linhas.
+- Na aba **Storage**, o disco raiz aparece como `Boot | /`, no formato dos discos adicionais, e
+  **Shared folders** fica na primeira linha, ao lado de **Snapshots**.
+- A contagem acima da lista usa o separador ` | ` das linhas, e a **Activity** vazia mostra
+  `No activity yet` somente na barra do painel.
+- Os blocos da janela principal ficam a 8 px uns dos outros e das margens, os botões de acesso à
+  instância alinham-se às colunas dos cartões, e os textos dos cartões ficam menores.
 - No Lima 2.3.0 ou posterior, **Clone** copia também os discos adicionais e seus dados. As cópias
   usam nomes próprios e mantêm os pontos de montagem no convidado.
 - **Disks** mostra o ponto de montagem configurado na instância e identifica o caminho padrão
