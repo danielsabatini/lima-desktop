@@ -14,8 +14,10 @@ snapshots de instâncias e o gerenciamento de discos e de redes do Lima estão i
   aplicação não instala nada nem altera o sistema.
 - Lista das instâncias, atualizada automaticamente, inclusive com as mudanças feitas pela CLI do
   Lima.
-- Detalhes de cada instância: estado, recursos alocados e problemas reportados pelo Lima, com um
-  quadro em abas. **Overview** mostra sistema operacional, arquitetura, driver, usuário do
+- Detalhes de cada instância: estado, cartões com CPUs, memória, disco e a rede conectada (a da
+  conexão do Lima, com `+N` quando há outras; `Default` é a rede *user-mode* padrão), problemas
+  reportados pelo Lima, os botões **Shell**, **Console**, **Display** e **CLI** logo abaixo dos
+  cartões e um quadro em abas. **Overview** mostra sistema operacional, arquitetura, driver, usuário do
   convidado, acesso SSH gerenciado pelo Lima, proteção contra exclusão, diretório e tela;
   **Storage** mostra snapshots, discos adicionais (com o caminho no convidado) e pastas do
   computador compartilhadas, com o disco raiz; **Network** mostra cada interface da instância, a conexão

@@ -16,19 +16,21 @@ import (
 )
 
 const (
-	eth0Unknown            = "eth0 · Reading the networks…"
-	networksTitle          = "Networks"
-	nicTitle               = "NIC"
-	networkNameTitle       = "Network name"
-	networkAddressTitle    = "Network address"
-	ipAddressTitle         = "IP address"
-	gatewayFieldTitle      = "Gateway"
-	routeFieldTitle        = "Route"
-	hostSSHTitle           = "Host SSH access"
-	guestHostnameTitle     = "Guest hostname"
-	forwardedPortsTitle    = "Forwarded ports"
-	forwardedPortsFrom210  = "Shown from Lima " + lima.WatchMinimumVersion
-	defaultUserModeName    = "Default user-mode"
+	eth0Unknown           = "eth0 · Reading the networks…"
+	networksTitle         = "Networks"
+	nicTitle              = "NIC"
+	networkNameTitle      = "Network name"
+	networkAddressTitle   = "Network address"
+	ipAddressTitle        = "IP address"
+	gatewayFieldTitle     = "Gateway"
+	routeFieldTitle       = "Route"
+	hostSSHTitle          = "Host SSH access"
+	guestHostnameTitle    = "Guest hostname"
+	forwardedPortsTitle   = "Forwarded ports"
+	forwardedPortsFrom210 = "Shown from Lima " + lima.WatchMinimumVersion
+	defaultUserModeName   = "Default user-mode"
+	// defaultNetworkTile is the default user-mode network in the narrow tile.
+	defaultNetworkTile     = "Default"
 	defaultUserModeSubnet  = "192.168.5.0/24"
 	defaultUserModeNetwork = "Default user-mode (192.168.5.0/24)"
 	addressWhileStopped    = "Not running"
@@ -221,6 +223,23 @@ func networkCount(instance lima.Instance, modes map[string]lima.NetworkMode) int
 		count--
 	}
 	return count
+}
+
+// connectedNetworkText names the network of the connection of Lima, followed by
+// how many other networks the instance has.
+func connectedNetworkText(instance lima.Instance, modes map[string]lima.NetworkMode) string {
+	count := networkCount(instance, modes)
+	if count == 0 {
+		return notAvailable
+	}
+	name, _ := inventory.PrimaryNetwork(instance, modes)
+	if name == "" {
+		name = defaultNetworkTile
+	}
+	if others := count - 1; others > 0 {
+		name += " +" + strconv.Itoa(others)
+	}
+	return name
 }
 
 // networkKindText names a network of the configuration.

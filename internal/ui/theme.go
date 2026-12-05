@@ -18,6 +18,10 @@ const (
 	// fields fit cleanly inside the 3-column details tabs at 800x600.
 	sizeDetailText    fyne.ThemeSizeName = "detailText"
 	sizeDetailCaption fyne.ThemeSizeName = "detailCaption"
+	// sizeTileCaption is 10pt and sizeTileValue 16pt, for the four tiles of the
+	// details.
+	sizeTileCaption fyne.ThemeSizeName = "tileCaption"
+	sizeTileValue   fyne.ThemeSizeName = "tileValue"
 )
 
 // brandTheme gives the application its own colors, in the light and dark
@@ -57,6 +61,10 @@ func (b brandTheme) Size(name fyne.ThemeSizeName) float32 {
 		return b.Theme.Size(theme.SizeNameText) - 3
 	case sizeDetailCaption:
 		return b.Theme.Size(theme.SizeNameCaptionText) - 2
+	case sizeTileCaption:
+		return b.Theme.Size(theme.SizeNameCaptionText) - 1
+	case sizeTileValue:
+		return b.Theme.Size(theme.SizeNameSubHeadingText) - 2
 	default:
 		return b.Theme.Size(name)
 	}

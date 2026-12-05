@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"fyne.io/fyne/v2"
+	"fyne.io/fyne/v2/widget"
 )
 
 func TestUsageLevelFor(t *testing.T) {
@@ -108,5 +109,18 @@ func TestInstanceListUsageColorsAndFit(t *testing.T) {
 			assertNoOverlap(t, string(choice)+" memory and storage", row.memory.content, row.storage.content)
 			assertNoOverlap(t, string(choice)+" resources and usage", row.resources, row.usage)
 		}
+	}
+}
+
+// The counts use the separator of the rows.
+func TestInstanceCountsUseTheRowSeparator(t *testing.T) {
+	window := openWindow(t, hostConsumptionServices())
+	list := window.listing
+
+	if got := list.total.Text + list.running.Text + list.others.Text; got != "4 instances | 3 running | 1 stopped" {
+		t.Errorf("counts = %q", got)
+	}
+	if list.running.Importance != widget.SuccessImportance {
+		t.Error("running is not highlighted")
 	}
 }

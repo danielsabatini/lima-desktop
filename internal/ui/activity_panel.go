@@ -33,7 +33,6 @@ type activityPanel struct {
 	titles fyne.CanvasObject
 	scroll *container.Scroll
 	rows   *fyne.Container
-	empty  *widget.Label
 	byID   map[uint64]*activityRow
 	// history and now are what was last shown.
 	history []inventory.Operation
@@ -53,7 +52,6 @@ func newActivityPanel(preferences fyne.Preferences, onDetails func(inventory.Ope
 	panel := &activityPanel{
 		summary:     widget.NewLabel(noActivity),
 		envSummary:  captionLabel(""),
-		empty:       widget.NewLabel(noActivity),
 		rows:        container.NewVBox(),
 		byID:        map[uint64]*activityRow{},
 		preferences: preferences,
@@ -73,7 +71,7 @@ func newActivityPanel(preferences fyne.Preferences, onDetails func(inventory.Ope
 	)
 	panel.scroll = container.NewVScroll(container.NewStack(panel.rows))
 	panel.top = container.NewVBox()
-	panel.content = container.NewBorder(panel.top, nil, nil, nil, container.NewStack(panel.scroll, panel.empty))
+	panel.content = container.NewBorder(panel.top, nil, nil, nil, panel.scroll)
 	panel.item = itemHeight()
 	panel.restore()
 	panel.arrange()
@@ -157,7 +155,6 @@ func (p *activityPanel) show(history []inventory.Operation, now time.Time) {
 		p.rows.Objects = objects
 		p.rows.Refresh()
 	}
-	setVisible(p.empty, p.open && len(history) == 0)
 	p.summary.SetText(activitySummary(history))
 }
 

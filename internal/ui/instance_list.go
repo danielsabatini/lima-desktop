@@ -85,7 +85,9 @@ func newInstanceList(
 	list.running = detailCaptionLabel("")
 	list.running.Importance = widget.SuccessImportance
 	list.others = detailCaptionLabel("")
-	list.summary = container.NewHBox(list.total, list.running, list.others)
+	// Without the padding of each label, the counts read as a single line.
+	list.summary = container.New(layout.NewCustomPaddedHBoxLayout(-2*theme.InnerPadding()),
+		list.total, list.running, list.others)
 	list.widget.onFocus = func(focused bool) {
 		list.focused = focused
 		list.widget.Refresh()
@@ -147,9 +149,9 @@ func (l *instanceList) showCounts(instances []lima.Instance) {
 			running++
 		}
 	}
-	setText(l.total, fmt.Sprintf("%d instances ·", len(instances)))
+	setText(l.total, fmt.Sprintf("%d instances"+fieldSeparator, len(instances)))
 	setText(l.running, fmt.Sprintf("%d running", running))
-	setText(l.others, fmt.Sprintf("· %d stopped", len(instances)-running))
+	setText(l.others, fmt.Sprintf(fieldSeparator+"%d stopped", len(instances)-running))
 }
 
 // show replaces the instances, keeping the selected one selected and visible.

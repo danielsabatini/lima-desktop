@@ -228,3 +228,27 @@ func TestNetworkNotesWarnAboutASecondUserV2Network(t *testing.T) {
 		t.Errorf("one network = %q", notes)
 	}
 }
+
+func TestConnectedNetworkText(t *testing.T) {
+	modes := map[string]lima.NetworkMode{"lab": lima.NetworkModeUserV2, "bridged": lima.NetworkModeBridged}
+	instance := func(networks ...lima.InstanceNetwork) lima.Instance {
+		return lima.Instance{NetworksKnown: true, Networks: networks}
+	}
+	for name, test := range map[string]struct {
+		instance lima.Instance
+		want     string
+	}{
+		"default only":  {instance(), "Default"},
+		"user-v2":       {instance(lima.InstanceNetwork{Lima: "lab"}), "lab"},
+		"default and 1": {instance(lima.InstanceNetwork{Lima: "bridged"}), "Default +1"},
+		"user-v2 and 2": {instance(
+			lima.InstanceNetwork{Lima: "lab"}, lima.InstanceNetwork{Lima: "bridged"}, lima.InstanceNetwork{VZNAT: true},
+		), "lab +2"},
+		"mode not read": {instance(lima.InstanceNetwork{Lima: "custom"}), notAvailable},
+		"not reported":  {lima.Instance{}, notAvailable},
+	} {
+		if got := connectedNetworkText(test.instance, modes); got != test.want {
+			t.Errorf("%s: connectedNetworkText() = %q, want %q", name, got, test.want)
+		}
+	}
+}

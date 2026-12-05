@@ -18,6 +18,8 @@ import (
 const (
 	noSelectionMessage = "Select an instance to see its details"
 	informationTitle   = "Instance information"
+	// connectedNetworkTitle is the tile of the network of the instance.
+	connectedNetworkTitle = "Connected network"
 	// tightOverlap is the share of the label padding removed between related
 	// lines so a field title sits close to its value.
 	tightOverlap = 1.9
@@ -70,7 +72,9 @@ type detailsView struct {
 	header    fyne.CanvasObject
 	resources fyne.CanvasObject
 	others    fyne.CanvasObject
-	state     *widget.Icon
+	// access holds the buttons that reach the instance and its commands.
+	access fyne.CanvasObject
+	state  *widget.Icon
 	// body stacks the parts that show the instance, above the information.
 	body        *fyne.Container
 	information fyne.CanvasObject
@@ -102,6 +106,9 @@ func newDetailsView(
 		value.Selectable = true
 		view.values[field.label] = value
 	}
+	// The network is not read from the instance alone, so show writes it.
+	view.values[connectedNetworkTitle] = widget.NewLabel("")
+	view.values[connectedNetworkTitle].Selectable = true
 
 	name := view.values["Name"]
 	name.SizeName = theme.SizeNameHeadingText
@@ -110,9 +117,12 @@ func newDetailsView(
 	status := container.NewHBox(view.state, view.values["Status"])
 	view.header = container.NewBorder(nil, nil, nil, container.NewCenter(status), name)
 
-	// Each tile says "Allocated": these values are not a measure of use (FR-036).
-	view.resources = container.New(columns{},
+	// The resources say "Allocated": these values are not a measure of use
+	// (FR-036).
+	tiles := &wrappingColumns{}
+	view.resources = container.New(tiles,
 		view.tile("Allocated CPUs"), view.tile("Allocated memory"), view.tile("Allocated disk"),
+		view.tile(connectedNetworkTitle),
 	)
 
 	directory := view.values["Directory"]
@@ -142,16 +152,18 @@ func newDetailsView(
 		view.tabs.bar,
 		// Room between the tabs and the first line of the current one.
 		container.New(layout.NewCustomPaddedLayout(theme.InnerPadding(), 0, 0, 0), view.tabs.body),
-		container.New(layout.NewCustomPaddedLayout(theme.InnerPadding(), 0, 0, 0),
-			container.NewGridWithColumns(4, shell, console, display, commands)),
 	))
+	// The same columns as the tiles above.
+	view.access = container.New(columns{}, shell, console, display, commands)
 
 	view.problem = wrappedLabel("")
 	view.problem.Hide()
 	// The labels already have inner padding, so no space is added between the
 	// parts, except around the frames, which have only their borders.
 	view.body = container.New(layout.NewCustomPaddedVBoxLayout(0),
-		view.header, actions, spacing(), view.resources, spacing(), view.others, spacing())
+		view.header, actions, spacing(), view.resources, spacing(), view.access, spacing(), view.others,
+		// The border below already adds its padding before the information.
+		gapOf(frameGap()-theme.Padding()))
 	// The messages about the current state of the instance come last and take the
 	// rest of the panel, so that nothing moves when their number of lines
 	// changes. What was done to it belongs to the activity area.
@@ -163,26 +175,61 @@ func newDetailsView(
 	// The scroll is only needed for what Lima may add, such as long problems. The
 	// padding keeps the content away from the divider.
 	view.panel = container.NewBorder(view.body, nil, nil, nil, view.information)
-	view.instance = container.NewVScroll(container.NewPadded(view.panel))
-	view.content = container.NewStack(view.empty, view.instance)
+	view.instance = container.NewVScroll(framePadded(view.panel))
+	view.content = container.New(tilesFit{view: view, tiles: tiles}, view.empty, view.instance)
 	view.show(nil, false, networkFacts{})
 	return view
 }
 
+// tilesFit stacks the parts of the details over the whole area, choosing first
+// how many lines the tiles take in its width.
+type tilesFit struct {
+	view  *detailsView
+	tiles *wrappingColumns
+}
+
+// Layout places the parts again when the number of lines of the tiles changes.
+func (f tilesFit) Layout(objects []fyne.CanvasObject, size fyne.Size) {
+	resources := f.view.resources.(*fyne.Container)
+	// The instance is padded on both sides.
+	changed := f.tiles.fit(size.Width-2*frameGap(), resources.Objects)
+	layout.NewStackLayout().Layout(objects, size)
+	if changed {
+		f.view.relayout()
+	}
+}
+
+// MinSize is that of the largest part.
+func (f tilesFit) MinSize(objects []fyne.CanvasObject) fyne.Size {
+	return layout.NewStackLayout().MinSize(objects)
+}
+
+// framePadded keeps a block of the main window a frame gap away from the edges
+// around it.
+func framePadded(block fyne.CanvasObject) *fyne.Container {
+	gap := frameGap()
+	return container.New(layout.NewCustomPaddedLayout(gap, gap, gap, gap), block)
+}
+
 // spacing is the room between the parts of the panel.
-func spacing() fyne.CanvasObject {
+func spacing() fyne.CanvasObject { return gapOf(frameGap()) }
+
+// gapOf is an empty room of the given height.
+func gapOf(height float32) fyne.CanvasObject {
 	gap := canvas.NewRectangle(color.Transparent)
-	gap.SetMinSize(fyne.NewSize(0, frameGap()))
+	gap.SetMinSize(fyne.NewSize(0, height))
 	return gap
 }
 
 // tile highlights an allocated resource.
 func (v *detailsView) tile(field string) fyne.CanvasObject {
 	value := v.values[field]
-	value.SizeName = theme.SizeNameSubHeadingText
+	value.SizeName = sizeTileValue
 	value.TextStyle = fyne.TextStyle{Bold: true}
 	value.Truncation = fyne.TextTruncateEllipsis
-	return newFrame(tightBox(captionLabel(field), value))
+	caption := widget.NewLabel(field)
+	caption.SizeName = sizeTileCaption
+	return newFrame(tightBox(caption, value))
 }
 
 // detailField writes a metadata field of the details frame using bold sizeDetailText.
@@ -241,6 +288,7 @@ func (v *detailsView) show(
 			label.SetText(value)
 		}
 	}
+	setText(v.values[connectedNetworkTitle], connectedNetworkText(*instance, facts.modes))
 	setText(v.sshTitle, formatSSHTitle(*instance))
 	v.storage.show(*instance)
 	v.tabs.countStorage(storageCount(*instance))

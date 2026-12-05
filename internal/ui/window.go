@@ -13,6 +13,7 @@ import (
 	"fyne.io/fyne/v2/canvas"
 	"fyne.io/fyne/v2/container"
 	"fyne.io/fyne/v2/driver/desktop"
+	"fyne.io/fyne/v2/layout"
 	"fyne.io/fyne/v2/theme"
 	"fyne.io/fyne/v2/widget"
 
@@ -81,10 +82,12 @@ type Window struct {
 	banner    *problemView
 	listStack *fyne.Container
 	listArea  *fyne.Container
-	details   *detailsView
-	actions   *actionsPanel
-	activity  *activityPanel
-	notice    *notice
+	// listColumn is the list area with the room around it.
+	listColumn *fyne.Container
+	details    *detailsView
+	actions    *actionsPanel
+	activity   *activityPanel
+	notice     *notice
 
 	// creator is empty until the environment is ready.
 	creator creator
@@ -202,8 +205,13 @@ func newWindow(app fyne.App, services Services, dispatch dispatcher) *Window {
 	add := widget.NewButtonWithIcon(newInstanceLabel, theme.ContentAddIcon(), nil)
 	add.Importance = widget.HighImportance
 	add.OnTapped = func() { w.showCreation(add) }
-	w.listArea = container.NewBorder(container.NewVBox(add, w.banner.content, w.listing.summary), nil, nil, nil, w.listStack)
-	split := container.NewHSplit(w.listArea, w.details.content)
+	// The labels of the counts have their own padding, which makes the visible
+	// gaps: nothing is added around them, and what the border adds is undone.
+	counts := container.New(layout.NewCustomPaddedLayout(0, -theme.Padding(), 0, 0), w.listing.summary)
+	listTop := container.New(layout.NewCustomPaddedVBoxLayout(0), add, w.banner.content, counts)
+	w.listArea = container.NewBorder(listTop, nil, nil, nil, w.listStack)
+	w.listColumn = framePadded(w.listArea)
+	split := container.NewHSplit(w.listColumn, w.details.content)
 	split.SetOffset(listShare)
 	w.ready = split
 

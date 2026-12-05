@@ -146,3 +146,58 @@ func (columns) MinSize(objects []fyne.CanvasObject) fyne.Size {
 	}
 	return fyne.NewSize(largest.Width*count+frameGap()*(count-1), largest.Height)
 }
+
+// wrappingColumns places an even number of objects of equal size in one line,
+// or in two when fit finds that one line is too narrow for them.
+type wrappingColumns struct {
+	wrapped bool
+}
+
+// fit chooses the number of lines for a width and tells whether it changed. The
+// parent calls it before placing the objects, since the height depends on it.
+func (w *wrappingColumns) fit(width float32, objects []fyne.CanvasObject) bool {
+	wrapped := width < lineWidth(largestMinSize(objects).Width, len(objects))
+	changed := wrapped != w.wrapped
+	w.wrapped = wrapped
+	return changed
+}
+
+// Layout places the objects in the lines chosen by fit.
+func (w *wrappingColumns) Layout(objects []fyne.CanvasObject, size fyne.Size) {
+	if len(objects) == 0 {
+		return
+	}
+	height := largestMinSize(objects).Height
+	perLine := len(objects)
+	if w.wrapped {
+		perLine /= 2
+	}
+	width := (size.Width - frameGap()*float32(perLine-1)) / float32(perLine)
+	for i, object := range objects {
+		object.Move(fyne.NewPos(float32(i%perLine)*(width+frameGap()), float32(i/perLine)*(height+frameGap())))
+		object.Resize(fyne.NewSize(width, height))
+	}
+}
+
+// MinSize is as narrow as two lines, and as tall as the chosen ones.
+func (w *wrappingColumns) MinSize(objects []fyne.CanvasObject) fyne.Size {
+	cell := largestMinSize(objects)
+	height := cell.Height
+	if w.wrapped {
+		height = 2*cell.Height + frameGap()
+	}
+	return fyne.NewSize(lineWidth(cell.Width, len(objects)/2), height)
+}
+
+func largestMinSize(objects []fyne.CanvasObject) fyne.Size {
+	var largest fyne.Size
+	for _, object := range objects {
+		largest = largest.Max(object.MinSize())
+	}
+	return largest
+}
+
+// lineWidth is the width of count objects of the given width side by side.
+func lineWidth(width float32, count int) float32 {
+	return width*float32(count) + frameGap()*float32(count-1)
+}
