@@ -58,7 +58,7 @@ func TestStorageTabShowsDisksFoldersAndSnapshots(t *testing.T) {
 	selectInstance(t, window, "db")
 	openStorage(window)
 
-	assertShows(t, window, "Root disk", "Boot | 64.0 GiB", "Snapshots", "Additional disks",
+	assertShows(t, window, "Root disk", "Boot | /", "Snapshots", "Additional disks",
 		"data | /mnt/lima-data", "logs | /srv/logs", "raw | Not mounted",
 		"Shared folders", "~ | Read only", "/tmp/lima | Read and write", "Shell", "CLI")
 	assertHides(t, window, "Guest OS", "Virtualization driver")
@@ -173,5 +173,39 @@ func TestSnapshotsButtonStaysHighlightedOnTheOverview(t *testing.T) {
 	}
 	if window.actions.snapshots.Importance != widget.HighImportance {
 		t.Error("the Snapshots button is not highlighted")
+	}
+}
+
+// The first line has the root disk, the snapshots and the shared folders, and
+// the additional disks come below.
+func TestStorageTabLayout(t *testing.T) {
+	window := openWindow(t, tabServices())
+	selectInstance(t, window, "db")
+	openStorage(window)
+	driver := fyne.CurrentApp().Driver()
+	position := driver.AbsolutePositionForObject
+	storage := window.details.storage
+	root, snapshots := position(storage.root), position(window.details.snapshots)
+	folders, disks := position(storage.folders), position(storage.disks)
+
+	if root.Y != snapshots.Y || root.Y != folders.Y || root.X >= snapshots.X || snapshots.X >= folders.X {
+		t.Errorf("first line = %v, %v, %v", root, snapshots, folders)
+	}
+	if disks.X != root.X || disks.Y <= root.Y {
+		t.Errorf("additional disks = %v, root disk = %v", disks, root)
+	}
+	assertHides(t, window, "64.0 GiB | ", "Boot | 64.0 GiB")
+}
+
+// The root disk is named the same whatever Lima reports of its size.
+func TestRootDiskTextDoesNotDependOnTheSize(t *testing.T) {
+	window := openWindow(t, &fakeServices{env: readyEnvironment(), instances: []lima.Instance{
+		{Name: "bare", State: lima.StateStopped},
+	}})
+	selectInstance(t, window, "bare")
+	openStorage(window)
+
+	if got := window.details.storage.root.Text; got != "Boot | /" {
+		t.Errorf("root disk = %q", got)
 	}
 }

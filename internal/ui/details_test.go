@@ -26,7 +26,8 @@ func TestDetailsOrder(t *testing.T) {
 	driver := fyne.CurrentApp().Driver()
 	parts := []fyne.CanvasObject{
 		window.details.header, window.actions.content,
-		window.details.resources, window.details.others,
+		window.details.resources, window.details.access, window.details.others,
+		window.details.information,
 	}
 	for i := 1; i < len(parts); i++ {
 		upper, lower := parts[i-1], parts[i]
@@ -108,7 +109,8 @@ func TestNoCommandsForAnUnsafeName(t *testing.T) {
 	}
 }
 
-// assertDetailsFit checks that everything above the information is on screen.
+// assertDetailsFit checks that everything above the information is on screen,
+// and that nothing is wider than the panel.
 func assertDetailsFit(t *testing.T, window *Window, state string) {
 	t.Helper()
 	window.details.relayout()
@@ -116,13 +118,18 @@ func assertDetailsFit(t *testing.T, window *Window, state string) {
 	if have := window.details.instance.Size().Height; end > have {
 		t.Errorf("%s: the details end at %v and the panel has %v", state, end, have)
 	}
+	width := window.details.panel.MinSize().Width + 2*frameGap()
+	if have := window.details.instance.Size().Width; width > have {
+		t.Errorf("%s: the details need a width of %v and the panel has %v", state, width, have)
+	}
 }
 
 // assertDetailsScrollALittle is for the smallest window with the activity area
-// open, where the tabs make the details scroll by a few units (019, FR-008).
+// open, where the details scroll: the tabs (019, FR-008) and the tiles in two
+// lines (032, FR-011).
 func assertDetailsScrollALittle(t *testing.T, window *Window, state string) {
 	t.Helper()
-	const limit = 32
+	const limit = 90
 	window.details.relayout()
 	end := window.details.body.Position().Y + window.details.body.MinSize().Height
 	if have := window.details.instance.Size().Height; end > have+limit {
@@ -187,6 +194,23 @@ func TestDetailsFitTheSmallestWindow(t *testing.T) {
 	assertDetailsFit(t, window, "succeeded")
 }
 
+// samePosition ignores the rounding of the layout.
+func samePosition(a, b float32) bool { return a-b > -0.01 && a-b < 0.01 }
+
+// assertFrameGaps checks that each part is a frame gap below the one before it.
+func assertFrameGaps(t *testing.T, parts ...fyne.CanvasObject) {
+	t.Helper()
+	driver := fyne.CurrentApp().Driver()
+	for i := 1; i < len(parts); i++ {
+		upper, next := parts[i-1], parts[i]
+		below := driver.AbsolutePositionForObject(next).Y -
+			(driver.AbsolutePositionForObject(upper).Y + upper.Size().Height)
+		if !samePosition(below, frameGap()) || frameGap() < 2*theme.Padding() {
+			t.Errorf("gap above part %d = %v, want %v", i, below, frameGap())
+		}
+	}
+}
+
 // The frames are equally apart, side by side and one under the other.
 func TestSpaceBetweenFrames(t *testing.T) {
 	window := openWindow(t, runningAndStopped())
@@ -198,16 +222,13 @@ func TestSpaceBetweenFrames(t *testing.T) {
 			tiles = append(tiles, tile)
 		}
 	})
-	if len(tiles) != 3 {
-		t.Fatalf("tiles = %d, want 3", len(tiles))
+	if len(tiles) != 4 {
+		t.Fatalf("tiles = %d, want 4", len(tiles))
 	}
 
-	upper, lower := window.details.resources, window.details.others
-	below := driver.AbsolutePositionForObject(lower).Y -
-		(driver.AbsolutePositionForObject(upper).Y + upper.Size().Height)
-	if below != frameGap() || frameGap() < 2*theme.Padding() {
-		t.Errorf("gap below the tiles = %v, want %v", below, frameGap())
-	}
+	// The access buttons are between the tiles and the frame of the tabs.
+	lower := window.details.others
+	assertFrameGaps(t, window.details.resources, window.details.access, lower, window.details.information)
 	for i := 1; i < len(tiles); i++ {
 		left, right := tiles[i-1], tiles[i]
 		beside := driver.AbsolutePositionForObject(right).X -
@@ -259,5 +280,126 @@ func TestInformationDoesNotRecordOperations(t *testing.T) {
 	held[0]()
 	if got := texts(); strings.Contains(got, "no space left") || strings.Contains(got, "Failed") {
 		t.Errorf("after a failure: %q", got)
+	}
+}
+
+// The access to the instance is outside the tabs, the same on all of them.
+func TestAccessButtonsAreAboveTheTabs(t *testing.T) {
+	window := openWindow(t, tabServices())
+	selectInstance(t, window, "web")
+	driver := fyne.CurrentApp().Driver()
+	shell := window.actions.button(lima.ActionShell)
+	before := driver.AbsolutePositionForObject(shell)
+
+	walk(window.details.others, func(object fyne.CanvasObject) {
+		if button, ok := object.(*widget.Button); ok && (button == shell || button == window.actions.commands) {
+			t.Errorf("%q is inside the frame of the tabs", button.Text)
+		}
+	})
+	for _, tab := range []detailTab{tabStorage, tabNetwork, tabOverview} {
+		test.Tap(&window.details.tabs.button(tab).Button)
+		if after := driver.AbsolutePositionForObject(shell); after != before || !shell.Visible() {
+			t.Errorf("tab %v: Shell moved from %v to %v", tab, before, after)
+		}
+	}
+}
+
+// The fourth tile names the network in full in both window sizes and themes.
+func TestConnectedNetworkTileIsNotCut(t *testing.T) {
+	for _, choice := range []themeChoice{themeLight, themeDark} {
+		for _, size := range []fyne.Size{fyne.NewSize(minimumWidth, minimumHeight), fyne.NewSize(windowWidth, windowHeight)} {
+			fake := runningAndStopped()
+			fake.instances[0].Networks = []lima.InstanceNetwork{{VZNAT: true}}
+			window := openWindow(t, fake)
+			fyne.CurrentApp().Settings().SetTheme(newTheme(choice))
+			window.window.Resize(size)
+			selectInstance(t, window, "db")
+			window.details.relayout()
+			assertShows(t, window, "Connected network", "Default +1")
+			for _, field := range []string{
+				"Allocated CPUs", "Allocated memory", "Allocated disk", connectedNetworkTitle,
+			} {
+				value := window.details.values[field]
+				text := fyne.MeasureText(value.Text, theme.Size(value.SizeName), value.TextStyle).Width
+				if room := value.Size().Width - 2*theme.InnerPadding(); text > room {
+					t.Errorf("%s %v: %q needs %v and has %v", choice, size, value.Text, text, room)
+				}
+			}
+			assertDetailsFit(t, window, string(choice)+" tiles")
+		}
+	}
+}
+
+// The tiles share one line when they fit it, and two lines otherwise.
+func TestTilesWrapInANarrowPanel(t *testing.T) {
+	window := openWindow(t, runningAndStopped())
+	selectInstance(t, window, "web")
+	driver := fyne.CurrentApp().Driver()
+	lines := func() int {
+		tops := map[float32]bool{}
+		walk(window.details.resources, func(object fyne.CanvasObject) {
+			if tile, ok := object.(*frame); ok {
+				tops[driver.AbsolutePositionForObject(tile).Y] = true
+			}
+		})
+		return len(tops)
+	}
+
+	for _, step := range []struct {
+		size fyne.Size
+		want int
+	}{
+		{fyne.NewSize(windowWidth, windowHeight), 1},
+		{fyne.NewSize(minimumWidth, minimumHeight), 2},
+		{fyne.NewSize(windowWidth, windowHeight), 1},
+	} {
+		window.window.Resize(step.size)
+		if got := lines(); got != step.want {
+			t.Errorf("%v: the tiles take %d lines, want %d", step.size, got, step.want)
+		}
+		// The parts below follow the height of the tiles.
+		assertFrameGaps(t, window.details.resources, window.details.access, window.details.others)
+	}
+}
+
+// The access buttons are the columns of the tiles: same width and gap. With the
+// tiles in two lines, each one spans two buttons.
+func TestAccessButtonsAlignWithTheTiles(t *testing.T) {
+	window := openWindow(t, runningAndStopped())
+	selectInstance(t, window, "web")
+	driver := fyne.CurrentApp().Driver()
+	edges := func(object fyne.CanvasObject) (left, right float32) {
+		left = driver.AbsolutePositionForObject(object).X
+		return left, left + object.Size().Width
+	}
+	buttons := []fyne.CanvasObject{
+		window.actions.button(lima.ActionShell), window.actions.button(lima.ActionConsole),
+		window.actions.button(lima.ActionDisplay), window.actions.commands,
+	}
+
+	for size, perTile := range map[fyne.Size]int{
+		fyne.NewSize(windowWidth, windowHeight): 1, fyne.NewSize(minimumWidth, minimumHeight): 2,
+	} {
+		window.window.Resize(size)
+		var tiles []fyne.CanvasObject
+		walk(window.details.resources, func(object fyne.CanvasObject) {
+			if tile, ok := object.(*frame); ok {
+				tiles = append(tiles, tile)
+			}
+		})
+		for i := 1; i < len(buttons); i++ {
+			_, end := edges(buttons[i-1])
+			if start, _ := edges(buttons[i]); !samePosition(start-end, frameGap()) {
+				t.Errorf("%v: gap between buttons = %v, want %v", size, start-end, frameGap())
+			}
+		}
+		for i := range len(buttons) / perTile {
+			left, right := edges(tiles[i])
+			first, _ := edges(buttons[i*perTile])
+			_, last := edges(buttons[(i+1)*perTile-1])
+			if !samePosition(left, first) || !samePosition(right, last) {
+				t.Errorf("%v: tile %d spans %v to %v, its buttons %v to %v", size, i, left, right, first, last)
+			}
+		}
 	}
 }

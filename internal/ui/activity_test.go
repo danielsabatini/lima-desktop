@@ -37,6 +37,10 @@ func TestActivityStartsCollapsedAndEmpty(t *testing.T) {
 	assertHides(t, window, "Type", "Duration")
 	openActivity(window)
 	assertShows(t, window, "Time", "Type", "Name", "Action", "Status", "Duration", noActivity)
+	// Only the header of the area says that there is no activity.
+	if count := strings.Count(visibleText(window), noActivity); count != 1 {
+		t.Errorf("%q is shown %d times", noActivity, count)
+	}
 }
 
 // Every operation is listed, whatever is selected (FR-002, SC-002).

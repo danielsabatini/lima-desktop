@@ -5,7 +5,6 @@ import (
 
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/container"
-	"fyne.io/fyne/v2/layout"
 	"fyne.io/fyne/v2/widget"
 
 	"lima-desktop/internal/lima"
@@ -18,6 +17,10 @@ const (
 	rootDiskTab        = "Root disk"
 	sharedFoldersTab   = "Shared folders"
 )
+
+// bootDiskText is the root disk in the Storage tab. Lima reports neither its name
+// nor its mount point: it is the one the guest boots from, mounted at the root.
+const bootDiskText = "Boot" + fieldSeparator + "/"
 
 // storageView is the Storage tab: the snapshots, the additional disks and the
 // folders of this computer that the instance reaches. It only shows what the
@@ -46,18 +49,16 @@ func newStorageView(snapshots *widget.Label) *storageView {
 		container.NewGridWithColumns(3,
 			tightBox(detailCaptionLabel(rootDiskTab), view.root),
 			tightBox(detailCaptionLabel(snapshotsTitle), snapshots),
-			layout.NewSpacer(),
-		),
-		container.New(thirds{},
-			tightBox(detailCaptionLabel(additionalDisksTab), view.disks),
 			tightBox(detailCaptionLabel(sharedFoldersTab), view.folders),
 		),
+		// The whole width, for long names and mount points.
+		tightBox(detailCaptionLabel(additionalDisksTab), view.disks),
 	))
 	return view
 }
 
 func (v *storageView) show(instance lima.Instance) {
-	setText(v.root, bootDiskText(instance))
+	setText(v.root, bootDiskText)
 	setText(v.disks, disksText(instance))
 	setText(v.folders, foldersText(instance))
 	if v.instance != instance.Name {
@@ -84,14 +85,6 @@ func storageCount(instance lima.Instance) int {
 		return 0
 	}
 	return 1 + len(instance.AdditionalDisks)
-}
-
-// bootDiskText is the root disk in the Storage tab, under its own title.
-func bootDiskText(instance lima.Instance) string {
-	if instance.Resources.Disk == nil {
-		return "Boot" + fieldSeparator + notAvailable
-	}
-	return "Boot" + fieldSeparator + FormatGiB(instance.Resources.Disk)
 }
 
 // disksText writes one line for each additional disk, with where the guest
