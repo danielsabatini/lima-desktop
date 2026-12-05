@@ -183,6 +183,11 @@ faixa de compatibilidade declarada e revela diferenças de comportamento entre v
   requisitos e princípios do Lima Desktop, e MUST NOT ser justificadas por paridade com outro
   produto.
 - Código, assets, ícones, textos e identidade visual de terceiros MUST NOT ser reproduzidos.
+- Mudanças visuais ou de layout relevantes MUST ser precedidas por propostas visuais em HTML
+  interativo (protótipos descartáveis, fora do controle de versão), com alternância entre temas
+  claro e escuro, navegação interativa quando houver seções e uso da paleta oficial, respeitando os
+  recursos reais do Fyne, para comparação, escolha e aprovação antes da especificação final ou da
+  implementação.
 
 **Rationale**: O valor da aplicação está em tornar a administração do Lima mais clara, sem
 retirar controle do usuário. O Lima e o Fyne suportam Linux, macOS e Windows; uma arquitetura
@@ -191,7 +196,9 @@ validação gradual por especificação reduzem o escopo de cada entrega sem com
 portabilidade, e o isolamento das particularidades de cada sistema operacional a preserva. O Lima
 Desktop é a interface do Lima, não um clone de ferramentas de containers: seu modelo próprio (VMs
 Linux completas, convivência com a CLI e o Lima como fonte da verdade) exige identidade e decisões
-próprias, e a não reprodução de material de terceiros protege o projeto juridicamente.
+próprias, e a não reprodução de material de terceiros protege o projeto juridicamente. Protótipos
+HTML interativos antes do código permitem comparar alternativas e validar hierarquia nos dois temas
+com baixo custo, evitando retrabalho na interface.
 
 ### VIII. Spec-Driven Development
 
@@ -326,4 +333,4 @@ Os pilares do projeto, em ordem de prioridade, são: **1. Segurança**, **2. Sim
 Princípio final: construir a menor solução correta, segura e utilizável, validar seu valor e
 evoluir progressivamente, sem introduzir complexidade antes da necessidade.
 
-**Version**: 1.7.0 | **Ratified**: 2026-11-29 | **Last Amended**: 2026-11-30
+**Version**: 1.8.0 | **Ratified**: 2026-11-29 | **Last Amended**: 2026-12-05
