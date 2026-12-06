@@ -31,9 +31,10 @@ func (w *Window) troubleshootContent(operation *inventory.Operation, onClose fun
 			// Without a way to close there is nothing to do on Escape.
 		}
 	}
-	content := container.NewVBox(sectionTitle("Log file"))
+	content := container.NewVBox()
 	if w.services.LogFile == "" {
-		content.Add(wrappedLabel("Log file unavailable"))
+		content.Add(sectionTitle("Log file"))
+		content.Add(wrappedCaption("Log file unavailable"))
 	} else {
 		failure := wrappedLabel(folderFailure)
 		failure.Hide()
@@ -43,11 +44,12 @@ func (w *Window) troubleshootContent(operation *inventory.Operation, onClose fun
 				failure.Show()
 			}
 		}, escape)
-		content.Add(pathRow(w.services.LogFile))
-		content.Add(container.NewHBox(open))
+		content.Add(settingRow("Log file", "Diagnostic log on this computer", open))
+		content.Add(codeStrip(w.services.LogFile))
 		content.Add(failure)
 	}
 
+	content.Add(widget.NewSeparator())
 	content.Add(sectionTitle("Last failure"))
 	if operation == nil {
 		content.Add(widget.NewLabel(noFailures))
@@ -75,7 +77,7 @@ func (w *Window) troubleshootContent(operation *inventory.Operation, onClose fun
 		check.Disable()
 	}
 	content.Add(widget.NewSeparator())
-	content.Add(container.NewHBox(check))
+	content.Add(settingRow("Environment", "Re-check Lima and prerequisites.", check))
 	return content
 }
 

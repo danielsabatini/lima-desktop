@@ -7,6 +7,7 @@ import (
 
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/test"
+	"fyne.io/fyne/v2/theme"
 
 	"lima-desktop/internal/environment"
 	"lima-desktop/internal/lima"
@@ -115,6 +116,24 @@ func TestSettingsCloseAndTabNavigationReturnFocus(t *testing.T) {
 	}
 	if window.window.Canvas().Focused() != window.bar.settings {
 		t.Errorf("focus after Escape = %v, want Settings button", window.window.Canvas().Focused())
+	}
+}
+
+func TestSettingsHeaderCloseReturnsFocus(t *testing.T) {
+	window := openWindow(t, runningAndStopped())
+	test.Tap(window.bar.settings)
+	var closeButton *keyButton
+	walk(window.window.Canvas().Overlays().Top(), func(object fyne.CanvasObject) {
+		if button, ok := object.(*keyButton); ok && button.Text == "" && button.Icon == theme.CancelIcon() {
+			closeButton = button
+		}
+	})
+	if closeButton == nil {
+		t.Fatal("Settings has no close button in its header")
+	}
+	test.Tap(closeButton)
+	if dialogIsOpen(window) || window.window.Canvas().Focused() != window.bar.settings {
+		t.Error("the header button did not close Settings and return focus")
 	}
 }
 

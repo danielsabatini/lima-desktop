@@ -3,14 +3,11 @@ package ui
 import (
 	"context"
 	"errors"
-	"image/color"
 	"slices"
 	"strings"
 
 	"fyne.io/fyne/v2"
-	"fyne.io/fyne/v2/canvas"
 	"fyne.io/fyne/v2/container"
-	"fyne.io/fyne/v2/dialog"
 	"fyne.io/fyne/v2/layout"
 	"fyne.io/fyne/v2/theme"
 	"fyne.io/fyne/v2/widget"
@@ -55,7 +52,7 @@ func managedNetwork(network lima.Network) bool {
 // confirming an action closes it and hands the operation to the Activity area.
 type networkDialog struct {
 	window *Window
-	shown  *dialog.CustomDialog
+	shown  *modalDialog
 	closer *keyButton
 
 	newNetwork, refresh *keyButton
@@ -78,7 +75,8 @@ type networkDialog struct {
 	listed   bool
 	selected string
 
-	title, status               *widget.Label
+	headerTitle, headerSubtitle *widget.Label
+	status                      *widget.Label
 	subnet, gateway, configured *widget.Label
 	info                        *widget.Label
 	remove, cli, createConfirm  *keyButton
@@ -95,15 +93,25 @@ func (w *Window) showNetworks(opener fyne.Focusable) {
 	d := &networkDialog{window: w, rows: map[string]*keyButton{}}
 	w.networking = d
 
-	d.closer = newKeyButton("Close", theme.CancelIcon(), d.close, d.close)
-	d.shown = dialog.NewCustomWithoutButtons(networksDialogTitle, d.newContent(), w.window)
-	d.shown.SetButtons([]fyne.CanvasObject{d.closer})
+	d.closer = newKeyButton("Close", nil, d.close, d.close)
+	d.headerTitle, d.headerSubtitle = modalTitle(networksDialogTitle)
+	sidebar := d.newSidebar()
+	d.shown = newModal(w.window, d.headerTitle, d.headerSubtitle, d.right, sidebar, widget.MediumImportance,
+		func(func()) []fyne.CanvasObject { return []fyne.CanvasObject{d.closer} })
 	showSizedDialog(w.window, d.shown, fyne.NewSize(disksDialogWidth, disksDialogHeight), opener, nil,
 		func() { w.networking = nil })
 	d.load()
 }
 
-func (d *networkDialog) newContent() fyne.CanvasObject {
+func (d *networkDialog) setHeader(title, subtitle string) {
+	setText(d.headerTitle, title)
+	setModalSubtitle(d.headerSubtitle, subtitle)
+	if d.shown != nil {
+		d.shown.Content.Refresh()
+	}
+}
+
+func (d *networkDialog) newSidebar() fyne.CanvasObject {
 	d.newNetwork = newKeyButton("New network", theme.ContentAddIcon(), d.showCreate, d.close)
 	d.newNetwork.Importance = widget.HighImportance
 	d.refresh = newKeyButton("", theme.ViewRefreshIcon(), d.load, d.close)
@@ -116,18 +124,14 @@ func (d *networkDialog) newContent() fyne.CanvasObject {
 	left := container.NewBorder(
 		container.NewBorder(nil, nil, nil, d.refresh, d.newNetwork), nil, nil, nil,
 		container.NewVScroll(d.column))
-	spacer := canvas.NewRectangle(color.Transparent)
-	spacer.SetMinSize(fyne.NewSize(disksListWidth, 0))
-	nav := container.NewBorder(nil, nil, nil, widget.NewSeparator(), container.NewStack(spacer, left))
-
 	d.message = wrappedLabel(readingNetworks)
 	d.failure = newProblemView("", d.load)
 	d.failure.message.Importance = widget.DangerImportance
-	d.details = container.NewVScroll(container.NewPadded(d.newDetails()))
+	d.details = modalScroll(d.newDetails())
 	d.create = d.newCreateForm()
-	d.right = container.NewStack(container.NewCenter(d.message), d.failure.content, d.details, d.create.content)
+	d.right = container.NewStack(modalEmptyState(networksIcon(), d.message), d.failure.content, d.details, d.create.content)
 	d.showPart(d.right.Objects[0])
-	return container.NewBorder(nil, nil, nav, nil, d.right)
+	return modalSidebar(networksDialogTitle, "", disksListWidth, left)
 }
 
 // showPart displays one part of the right side and hides the others.
@@ -139,6 +143,7 @@ func (d *networkDialog) showPart(part fyne.CanvasObject) {
 }
 
 func (d *networkDialog) showMessage(text string) {
+	d.setHeader(networksDialogTitle, "")
 	d.message.SetText(text)
 	d.showPart(d.right.Objects[0])
 }
@@ -193,6 +198,7 @@ func (d *networkDialog) fail(err error) {
 	d.failure.message.SetText(message)
 	d.rebuildRows()
 	d.update()
+	d.setHeader(networksDialogTitle, "")
 	d.showPart(d.failure.content)
 }
 
@@ -289,32 +295,28 @@ func (d *networkDialog) newDetails() fyne.CanvasObject {
 		value.Wrapping = fyne.TextWrapBreak
 		return value
 	}
-	d.title = widget.NewLabelWithStyle("", fyne.TextAlignLeading, fyne.TextStyle{Bold: true})
-	d.title.SizeName = theme.SizeNameHeadingText
-	d.title.Truncation = fyne.TextTruncateEllipsis
-	d.status = widget.NewLabel("")
+	d.status = label()
 	d.subnet, d.gateway, d.configured = label(), label(), label()
 	d.info = wrappedLabel("")
 	d.info.SizeName = theme.SizeNameCaptionText
 
-	d.remove = newKeyButton(string(lima.ActionDelete), theme.DeleteIcon(), nil, d.close)
+	d.remove = newKeyButton(string(lima.ActionDelete), nil, nil, d.close)
 	d.remove.OnTapped = func() { d.confirmDelete(&d.remove.Button) }
 	d.remove.Importance = widget.DangerImportance
-	d.cli = newKeyButton(commandsLabel, theme.ComputerIcon(), nil, d.close)
+	d.cli = newKeyButton(commandsLabel, nil, nil, d.close)
 	d.cli.OnTapped = func() { d.showCommands(&d.cli.Button) }
 
 	field := func(title string, value *widget.Label) fyne.CanvasObject {
 		return tightBox(captionLabel(title), value)
 	}
-	return container.NewVBox(
-		container.NewBorder(nil, nil, nil, container.NewCenter(d.status), d.title),
-		container.NewHBox(d.remove, layout.NewSpacer(), d.cli),
-		// Every network shown is user-v2, and its kind is in the title; the
-		// netmask is the length of the subnet.
-		container.NewGridWithColumns(3, field(subnetTitle, d.subnet), field(gatewayTitle, d.gateway),
-			field("Configured on", d.configured)),
-		newFrame(container.NewVBox(sectionTitle("Network information"), d.info)),
-	)
+	// Every network shown is user-v2, and its kind is in the subtitle; the
+	// netmask is the length of the subnet.
+	meta := modalTintedBox(compactBox(
+		container.NewGridWithColumns(2, field(subnetTitle, d.subnet), field(gatewayTitle, d.gateway)),
+		container.NewGridWithColumns(2, field("Configured on", d.configured), field("Type", d.status)),
+	))
+	actions := container.New(layout.NewCustomPaddedHBoxLayout(frameGap()), d.cli, d.remove)
+	return container.New(layout.NewCustomPaddedVBoxLayout(frameGap()), meta, actions, d.info)
 }
 
 func (d *networkDialog) fillDetails(network lima.Network) {
@@ -322,7 +324,7 @@ func (d *networkDialog) fillDetails(network lima.Network) {
 	if network.BuiltIn() {
 		kind = defaultNetworkKind
 	}
-	d.title.SetText(network.Name)
+	d.setHeader(network.Name, kind+" · user-v2")
 	d.status.SetText(kind)
 	d.subnet.SetText(orNotAvailable(network.Subnet()))
 	gateway := ""

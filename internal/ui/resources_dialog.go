@@ -5,8 +5,6 @@ import (
 
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/container"
-	"fyne.io/fyne/v2/dialog"
-	"fyne.io/fyne/v2/theme"
 	"fyne.io/fyne/v2/widget"
 
 	"lima-desktop/internal/inventory"
@@ -23,7 +21,6 @@ const (
 // note below the header takes the place of the metrics and leads to Settings.
 type resourcesDialog struct {
 	window *Window
-	shown  *dialog.CustomDialog
 	body   *container.Scroll
 
 	hostSubtitle *widget.Label
@@ -48,31 +45,29 @@ func (w *Window) showResources(opener fyne.Focusable) {
 	if w.resourcing != nil || w.window.Canvas().Overlays().Top() != nil {
 		return
 	}
-	var area *dialog.CustomDialog
-	closeDialog := func() { area.Hide() }
+	var area *modalDialog
 
 	cpuRow := newUsageRow(newRowTitle("CPU"))
 	memRow := newUsageRow(newRowTitle("Memory"))
 	storageRow := newUsageRow(newRowTitle("Storage"))
-	ioGrid := container.NewVBox(widget.NewSeparator())
-	diskRead, diskWrite, netRX, netTX := addRateGrid(ioGrid)
+	ioContent := container.NewVBox()
+	diskRead, diskWrite, netRX, netTX := addRateGrid(ioContent)
+	ioGrid := container.NewVBox(modalTintedBox(ioContent))
 
-	hostSubtitle := newCardSubtitle(hostPlatformName())
+	title, hostSubtitle := modalHeader(resourcesDialogTitle, "Host overview · "+hostPlatformName())
 
 	hostError := wrappedCaption("")
 	hostError.Importance = widget.WarningImportance
 	hostError.Hide()
 	disabled := newDisabledNote(hostMonitoringDisabledNote, func() { w.openMonitoringSettings(area) })
 	hostGrid := container.NewVBox(cpuRow.content, memRow.content, storageRow.content, ioGrid)
-	hostCard := newFrame(container.NewVBox(
-		cardHeader(theme.ComputerIcon(), newCardTitle("Host overview"), hostSubtitle, nil),
-		widget.NewSeparator(),
+	content := container.NewVBox(
 		hostError,
 		disabled,
 		hostGrid,
-	))
+	)
 
-	body := container.NewVScroll(container.NewVBox(hostCard))
+	body := modalScroll(content)
 
 	d := &resourcesDialog{
 		window:       w,
@@ -94,11 +89,8 @@ func (w *Window) showResources(opener fyne.Focusable) {
 	w.resourcing = d
 	d.refresh()
 
-	closer := newKeyButton("Close", nil, closeDialog, closeDialog)
-	area = dialog.NewCustomWithoutButtons(resourcesDialogTitle, body, w.window)
-	area.SetButtons([]fyne.CanvasObject{closer})
-	d.shown = area
-	showSizedDialog(w.window, area, fyne.NewSize(settingsDialogWidth, troubleshootHeight), opener, nil, func() {
+	area = newModal(w.window, title, hostSubtitle, body, nil, widget.MediumImportance, closeAction)
+	showSizedDialog(w.window, area, fyne.NewSize(settingsDialogWidth, 520), opener, nil, func() {
 		if w.resourcing == d {
 			w.resourcing = nil
 		}
@@ -116,11 +108,11 @@ func (d *resourcesDialog) updateHost(snap inventory.HostSnapshot) {
 	if snap.LogicalCPUsKnown && snap.LogicalCPUs > 0 {
 		logical = fmt.Sprintf("%d logical CPUs", snap.LogicalCPUs)
 	}
-	subtitle := hostPlatformName()
+	subtitle := "Host overview · " + hostPlatformName()
 	if logical != "" {
 		subtitle += " · " + logical
 	}
-	setText(d.hostSubtitle, subtitle)
+	setModalSubtitle(d.hostSubtitle, subtitle)
 
 	off := snap.Status == inventory.MonitorDisabled
 	setVisible(d.disabled, off)

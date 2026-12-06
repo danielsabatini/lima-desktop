@@ -56,8 +56,7 @@ func TestResultNamesTheAction(t *testing.T) {
 	assertShows(t, window, "db Started")
 }
 
-// A path broken in the middle of a word is hard to read, so it scrolls instead.
-func TestLogPathIsNotBroken(t *testing.T) {
+func TestLogPathWrapsWithoutHorizontalScrolling(t *testing.T) {
 	fake := runningAndStopped()
 	fake.logFile = "/home/user/.local/state/lima-desktop/lima-desktop.log"
 	window := openWindow(t, fake)
@@ -65,17 +64,16 @@ func TestLogPathIsNotBroken(t *testing.T) {
 	test.Tap(window.bar.settings)
 
 	var found bool
-	walkWindow(window, func(object fyne.CanvasObject) {
-		scroll, ok := object.(*container.Scroll)
-		if !ok || scroll.Direction != container.ScrollHorizontalOnly {
-			return
+	walk(window.window.Canvas().Overlays().Top(), func(object fyne.CanvasObject) {
+		if scroll, ok := object.(*container.Scroll); ok && scroll.Direction == container.ScrollHorizontalOnly {
+			t.Error("Settings has a horizontal scroll container")
 		}
-		if label, ok := scroll.Content.(*widget.Label); ok && label.Text == fake.logFile {
-			found = label.Wrapping == fyne.TextWrapOff
+		if label, ok := object.(*widget.Label); ok && label.Text == fake.logFile {
+			found = label.Wrapping == fyne.TextWrapBreak && label.Selectable
 		}
 	})
 	if !found {
-		t.Error("the log path is not shown on one line with horizontal scrolling")
+		t.Error("the log path should wrap and be selectable")
 	}
 }
 

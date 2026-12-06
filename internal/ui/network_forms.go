@@ -5,7 +5,7 @@ import (
 
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/container"
-	"fyne.io/fyne/v2/theme"
+	"fyne.io/fyne/v2/layout"
 	"fyne.io/fyne/v2/widget"
 
 	"lima-desktop/internal/inventory"
@@ -42,22 +42,22 @@ func (d *networkDialog) newCreateForm() *networkCreateForm {
 	d.createSubnet.SetPlaceHolder("10.0.0.0/24")
 	d.createCommand = newCommandLabel()
 	form.copy = NewCopyButton(func() string { return d.createCommand.Text })
-	d.createCancel = newKeyButton("Cancel", theme.CancelIcon(), d.showSelection, d.close)
-	d.createConfirm = newKeyButton(string(lima.ActionCreate), theme.ContentAddIcon(), d.submitCreate, d.close)
+	d.createCancel = newKeyButton("Cancel", nil, d.showSelection, d.close)
+	d.createCancel.Importance = widget.LowImportance
+	d.createConfirm = newKeyButton(string(lima.ActionCreate), nil, d.submitCreate, d.close)
 	d.createConfirm.Importance = widget.HighImportance
 
 	note := problemLabel(widget.MediumImportance)
 	setProblem(note, userV2Description+"\n"+privilegedByCLINote)
 	form.fields = container.NewVBox(
-		sectionTitle("New user-v2 network"),
 		titled(captionLabel("Name"), d.createName), form.nameProblem,
 		titled(captionLabel("Subnet (CIDR)"), d.createSubnet), form.subnetProblem,
 		titled(captionLabel(gatewayByLimaTitle), form.gateway),
 		note,
 		commandBox(d.createCommand, form.copy),
 	)
-	form.content = container.NewPadded(container.NewBorder(nil,
-		container.NewHBox(d.createCancel, d.createConfirm), nil, nil, container.NewVScroll(form.fields)))
+	form.content = container.NewBorder(nil,
+		container.NewHBox(layout.NewSpacer(), d.createCancel, d.createConfirm), nil, nil, modalScroll(form.fields))
 	return form
 }
 
@@ -66,6 +66,7 @@ func (d *networkDialog) showCreate() {
 	if !d.listed {
 		return
 	}
+	d.setHeader("New user-v2 network", "User-mode network without root privileges")
 	d.createName.SetText("")
 	d.createSubnet.SetText("")
 	d.updateCreate()

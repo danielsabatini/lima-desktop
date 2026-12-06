@@ -3,7 +3,6 @@ package ui
 import (
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/container"
-	"fyne.io/fyne/v2/dialog"
 	"fyne.io/fyne/v2/widget"
 
 	"lima-desktop/internal/inventory"
@@ -39,6 +38,5 @@ func (w *Window) showOperationDetails(operation inventory.Operation, opener fyne
 	}
 
 	title := string(operation.Action) + " " + targetLabel(operation)
-	area := dialog.NewCustom(title, "Close", container.NewVScroll(content), w.window)
-	showDialog(w.window, area, troubleshootHeight, opener, nil)
+	w.showReadingModal(title, "Operation outcome and redacted diagnostic output", content, opener)
 }

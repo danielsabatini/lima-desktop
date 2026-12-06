@@ -3,8 +3,6 @@ package ui
 import (
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/container"
-	"fyne.io/fyne/v2/dialog"
-	"fyne.io/fyne/v2/theme"
 	"fyne.io/fyne/v2/widget"
 
 	"lima-desktop/internal/lima"
@@ -70,11 +68,11 @@ func (b *keyButton) TypedKey(event *fyne.KeyEvent) {
 // (FR-032). onConfirm is only called after the Delete button is used with the
 // exact name; the comparison is case sensitive and spaces are not removed.
 func confirmDelete(window fyne.Window, name string, opener fyne.Focusable, onConfirm func()) {
-	var shown *dialog.CustomDialog
+	var shown *modalDialog
 	cancelDialog := func() { shown.Hide() }
 	entry := newConfirmEntry(cancelDialog)
 
-	confirm := newKeyButton(string(lima.ActionDelete), theme.DeleteIcon(), func() {
+	confirm := newKeyButton(string(lima.ActionDelete), nil, func() {
 		if entry.Text != name {
 			return
 		}
@@ -87,16 +85,16 @@ func confirmDelete(window fyne.Window, name string, opener fyne.Focusable, onCon
 
 	warning := wrappedLabel(irreversibleWarning)
 	warning.Importance = widget.DangerImportance
-	content := container.NewVBox(warning, wrappedLabel(typeNameInstruction), entry)
+	content := container.NewVBox(warning, titled(captionLabel(typeNameInstruction), entry))
 	if command, ok := lima.CLICommand(lima.ActionDelete, name); ok {
-		content.Add(wrappedLabel("Equivalent command:"))
-		content.Add(commandRow(command))
+		content.Add(captionLabel("Equivalent command"))
+		content.Add(codeStrip(command))
 	}
 
-	shown = dialog.NewCustomWithoutButtons("Delete instance "+name+"?", content, window)
-	cancel := newKeyButton("Cancel", theme.CancelIcon(), cancelDialog, cancelDialog)
-	shown.SetButtons([]fyne.CanvasObject{cancel, confirm})
-	showDialog(window, shown, 0, opener, nil)
+	title, subtitle := modalHeader("Delete instance "+name+"?", "This removes the disk and all snapshots permanently")
+	shown = newModal(window, title, subtitle, modalScroll(content), nil, widget.DangerImportance,
+		func(dismiss func()) []fyne.CanvasObject { return confirmationActions(dismiss, confirm) })
+	showAutoHeightModal(window, shown, content, 520, opener, nil)
 	window.Canvas().Focus(entry)
 }
 

@@ -3,8 +3,6 @@ package ui
 import (
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/container"
-	"fyne.io/fyne/v2/dialog"
-	"fyne.io/fyne/v2/theme"
 	"fyne.io/fyne/v2/widget"
 
 	"lima-desktop/internal/inventory"
@@ -21,7 +19,7 @@ const (
 // diskConfirmation asks before a disk is deleted or unlocked. It opens above the
 // Disk Manager, which stays as it was if the user cancels.
 type diskConfirmation struct {
-	shown           *dialog.CustomDialog
+	shown           *modalDialog
 	entry           *confirmEntry
 	cancel, confirm *keyButton
 }
@@ -38,7 +36,7 @@ func (d *diskDialog) confirmDelete(opener fyne.Focusable) {
 		return
 	}
 	request := lima.DiskRequest{Name: disk.Name, Action: lima.ActionDelete}
-	c := d.confirmation("Delete disk "+disk.Name+"?", string(lima.ActionDelete), theme.DeleteIcon(),
+	c := d.confirmation("Delete disk "+disk.Name+"?", string(lima.ActionDelete),
 		diskDeleteWarning, request, opener, true)
 	d.window.window.Canvas().Focus(c.entry)
 }
@@ -51,7 +49,7 @@ func (d *diskDialog) confirmUnlock(opener fyne.Focusable) {
 	}
 	request := lima.DiskRequest{Name: disk.Name, Action: lima.ActionDiskUnlock}
 	c := d.confirmation("Unlock disk "+disk.Name+"?", string(lima.ActionDiskUnlock),
-		protectionIcon(lima.ActionProtect), unlockWarning, request, opener, false)
+		unlockWarning, request, opener, false)
 	d.window.window.Canvas().Focus(c.cancel)
 }
 
@@ -59,7 +57,7 @@ func (d *diskDialog) confirmUnlock(opener fyne.Focusable) {
 // closes both dialogs and starts the operation. With typeName the button needs
 // the exact name of the disk.
 func (d *diskDialog) confirmation(
-	title, label string, icon fyne.Resource, warning string, request lima.DiskRequest, opener fyne.Focusable,
+	title, label, warning string, request lima.DiskRequest, opener fyne.Focusable,
 	typeName bool,
 ) *diskConfirmation {
 	w := d.window
@@ -67,8 +65,9 @@ func (d *diskDialog) confirmation(
 		return w.diskConfirm
 	}
 	c := &diskConfirmation{}
-	c.cancel = newKeyButton("Cancel", theme.CancelIcon(), c.close, c.close)
-	c.confirm = newKeyButton(label, icon, func() {
+	c.cancel = newKeyButton("Cancel", nil, c.close, c.close)
+	c.cancel.Importance = widget.LowImportance
+	c.confirm = newKeyButton(label, nil, func() {
 		if c.entry != nil && c.entry.Text != request.Name {
 			return
 		}
@@ -85,17 +84,17 @@ func (d *diskDialog) confirmation(
 		c.entry = newConfirmEntry(c.close)
 		c.entry.OnChanged = func(text string) { setEnabled(&c.confirm.Button, text == request.Name) }
 		c.confirm.Disable()
-		body.Add(wrappedLabel(typeDiskNameConfirm))
-		body.Add(c.entry)
+		body.Add(titled(captionLabel(typeDiskNameConfirm), c.entry))
 	}
 	if command, ok := lima.DiskCommand(request); ok {
 		body.Add(captionLabel(equivalentCommand))
-		body.Add(commandRow(command))
+		body.Add(codeStrip(command))
 	}
-	c.shown = dialog.NewCustomWithoutButtons(title, body, w.window)
-	c.shown.SetButtons([]fyne.CanvasObject{c.cancel, c.confirm})
+	heading, subtitle := modalTitle(title)
+	c.shown = newModal(w.window, heading, subtitle, modalScroll(body), nil, widget.DangerImportance,
+		func(func()) []fyne.CanvasObject { return []fyne.CanvasObject{c.cancel, c.confirm} })
 	w.diskConfirm = c
-	showSizedDialog(w.window, c.shown, fyne.NewSize(createDialogWidth, 0), opener, nil,
+	showAutoHeightModal(w.window, c.shown, body, modalReadWidth, opener, nil,
 		func() { w.diskConfirm = nil })
 	return c
 }
@@ -114,9 +113,8 @@ func (d *diskDialog) showCommands(opener fyne.Focusable) {
 	} {
 		if command, ok := lima.DiskCommand(request); ok {
 			content.Add(sectionTitle(string(request.Action)))
-			content.Add(commandRow(command))
+			content.Add(codeStrip(command))
 		}
 	}
-	area := dialog.NewCustom(commandsDialogTitle+" for disk "+disk.Name, "Close", container.NewVScroll(content), d.window.window)
-	showDialog(d.window.window, area, troubleshootHeight, opener, nil)
+	d.window.showReadingModal(commandsDialogTitle+" for disk "+disk.Name, "Equivalent limactl disk commands", content, opener)
 }

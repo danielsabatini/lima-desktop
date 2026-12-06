@@ -170,15 +170,38 @@ func needsAttention(status string) bool {
 	return status == errorStatus || status == warningStatus || status == "Interrupted" || status == "Forced"
 }
 
-// resultIcon tells the endings apart by shape and colour. Anything that is not
-// success or failure is a warning.
+// Original status pictograms for the Activity tinted badges.
+const (
+	activityRunningGlyph   = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path fill="#000" d="M12 4a8 8 0 0 0-7.55 5.33h2.3A5.8 5.8 0 0 1 16.5 8.1L14.2 10.4H20V4.6l-1.9 1.9A7.96 7.96 0 0 0 12 4zm7.55 10.67h-2.3a5.8 5.8 0 0 1-9.75 1.23L9.8 13.6H4v5.8l1.9-1.9A8 8 0 0 0 19.55 14.67z"/></svg>`
+	activitySucceededGlyph = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path fill="#000" d="M9.5 16.2 5.3 12l-1.4 1.4 5.6 5.6 11-11-1.4-1.4-9.6 9.6z"/></svg>`
+	activityWarningGlyph   = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path fill="#000" d="M11 5h2v9h-2V5zm0 11h2v2.5h-2V16z"/></svg>`
+	activityFailedGlyph    = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path fill="#000" d="M18.3 5.7 12 12l6.3 6.3-1.4 1.4L10.6 13.4 4.3 19.7 2.9 18.3 9.2 12 2.9 5.7 4.3 4.3l6.3 6.3 6.3-6.3 1.4 1.4z"/></svg>`
+)
+
+// resultIcon tells each Activity state apart by shape and colour.
 func resultIcon(state inventory.State) fyne.Resource {
 	switch state {
+	case inventory.StateRequested, inventory.StateRunning:
+		return theme.NewPrimaryThemedResource(fyne.NewStaticResource("activity-running.svg", []byte(activityRunningGlyph)))
 	case inventory.StateSucceeded:
-		return theme.NewSuccessThemedResource(theme.ConfirmIcon())
+		return theme.NewSuccessThemedResource(fyne.NewStaticResource("activity-succeeded.svg", []byte(activitySucceededGlyph)))
 	case inventory.StateFailed:
-		return theme.NewErrorThemedResource(theme.ErrorIcon())
+		return theme.NewErrorThemedResource(fyne.NewStaticResource("activity-failed.svg", []byte(activityFailedGlyph)))
 	default:
-		return theme.NewWarningThemedResource(theme.WarningIcon())
+		return theme.NewWarningThemedResource(fyne.NewStaticResource("activity-warning.svg", []byte(activityWarningGlyph)))
+	}
+}
+
+// resultSurface returns the tinted square background matching resultIcon.
+func resultSurface(state inventory.State) fyne.ThemeColorName {
+	switch state {
+	case inventory.StateRequested, inventory.StateRunning:
+		return theme.ColorNameSelection
+	case inventory.StateSucceeded:
+		return colorSuccessSurface
+	case inventory.StateFailed:
+		return colorDangerSurface
+	default:
+		return colorWarningSurface
 	}
 }

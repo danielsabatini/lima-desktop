@@ -1,7 +1,5 @@
 package ui
 
-import "fyne.io/fyne/v2/dialog"
-
 const (
 	quitTitle   = "Quit Lima Desktop?"
 	quitWarning = "Operations are still running. Closing Lima Desktop will not stop them."
@@ -19,12 +17,9 @@ func (w *Window) requestClose() {
 		return
 	}
 	w.quitting = true
-	confirmation := dialog.NewCustomConfirm(quitTitle, "Quit", "Cancel", wrappedLabel(quitWarning),
-		func(confirmed bool) {
-			w.quitting = false
-			if confirmed {
-				w.window.Close()
-			}
-		}, w.window)
-	showDialog(w.window, confirmation, 0, nil, confirmation.Confirm)
+	showConfirmation(w.window, confirmOptions{
+		title: quitTitle, subtitle: "Operations are still running", action: "Quit",
+		body: wrappedLabel(quitWarning), onConfirm: w.window.Close,
+		onClose: []func(){func() { w.quitting = false }},
+	})
 }

@@ -7,7 +7,7 @@ import (
 
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/container"
-	"fyne.io/fyne/v2/theme"
+	"fyne.io/fyne/v2/layout"
 	"fyne.io/fyne/v2/widget"
 
 	"lima-desktop/internal/inventory"
@@ -85,12 +85,13 @@ func newMonitoringView(onOpenSettings func()) *monitoringView {
 	cpuRow := newUsageRow(newRowTitle("CPU"))
 	memRow := newUsageRow(newRowTitle("Memory"))
 	rootRow := newUsageRow(newRowTitle("Storage"))
-	rates := container.NewVBox()
-	diskRead, diskWrite, netRX, netTX := addRateGrid(rates)
+	ratesBox := container.NewVBox()
+	diskRead, diskWrite, netRX, netTX := addRateGrid(ratesBox)
 	uptimeRow, uptime := keyValueRow("Uptime")
+	ratesCard := modalTintedBox(container.New(layout.NewCustomPaddedVBoxLayout(2),
+		ratesBox, modalDivider(true), uptimeRow))
 
-	title := newCardTitle("")
-	subtitle := newCardSubtitle("")
+	title, subtitle := modalHeader(instanceMonitoringDialogTitle, "")
 	state := newStatusLabel()
 
 	notice := wrappedCaption("")
@@ -100,19 +101,14 @@ func newMonitoringView(onOpenSettings func()) *monitoringView {
 		cpuRow.content,
 		memRow.content,
 		rootRow.content,
-		widget.NewSeparator(),
-		rates,
-		widget.NewSeparator(),
-		uptimeRow,
+		ratesCard,
 	)
-	card := newFrame(container.NewVBox(
-		cardHeader(theme.StorageIcon(), title, subtitle, state),
-		widget.NewSeparator(),
+	content := container.NewVBox(
 		notice,
 		disabled,
 		grid,
-	))
-	scroll := container.NewVScroll(container.NewVBox(card))
+	)
+	scroll := modalScroll(content)
 	view := &monitoringView{
 		title:     title,
 		subtitle:  subtitle,
@@ -138,11 +134,16 @@ func newMonitoringView(onOpenSettings func()) *monitoringView {
 	return view
 }
 
-// showInstance writes the card header: the name, the system, the driver and
-// the vCPUs, and the state of the instance.
+// showInstance writes the modal header: the instance name, its system, driver
+// and vCPUs, and its state.
 func (v *monitoringView) showInstance(instance lima.Instance) {
-	setText(v.title, instance.Name)
-	setText(v.subtitle, formatInstanceOverview(instance))
+	v.instance = instance.Name
+	overview := formatInstanceOverview(instance)
+	sub := instance.Name
+	if overview != "" {
+		sub += " · " + overview
+	}
+	setModalSubtitle(v.subtitle, sub)
 	importance := widget.MediumImportance
 	if instance.State == lima.StateRunning {
 		importance = widget.SuccessImportance

@@ -267,6 +267,9 @@ func TestSelectedInstanceGuestMonitoringFlowAndEdgeCases(t *testing.T) {
 		"5 GiB / 20 GiB", "14 GiB available",
 		"2h 1m",
 	)
+	if need, have := window.monitoring.scroll.Content.MinSize().Height, window.monitoring.scroll.Size().Height; need > have {
+		t.Errorf("Instance monitoring needs vertical scroll (content %v > viewport %v)", need, have)
+	}
 
 	// 2nd sample 5s later calculates normalized CPU % (50% = (1000-500)/1000? Let's set 1000 delta, 750 idle delta -> 25%).
 	fake.clock = fake.clock.Add(5 * time.Second)

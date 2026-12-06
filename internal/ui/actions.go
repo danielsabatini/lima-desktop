@@ -5,7 +5,6 @@ import (
 
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/container"
-	"fyne.io/fyne/v2/dialog"
 	"fyne.io/fyne/v2/layout"
 	"fyne.io/fyne/v2/theme"
 	"fyne.io/fyne/v2/widget"
@@ -229,29 +228,28 @@ func (w *Window) showCommands(name string, opener fyne.Focusable) {
 	for _, action := range commandActions {
 		if command, ok := lima.CLICommand(action, name); ok {
 			content.Add(sectionTitle(string(action)))
-			content.Add(commandRow(command))
+			content.Add(codeStrip(command))
 		}
 	}
 	for _, instance := range w.store.Snapshot().Instances {
 		if instance.Name == name {
 			if command, ok := lima.ConsoleCommand(instance); ok {
 				content.Add(sectionTitle(string(lima.ActionConsole)))
-				content.Add(commandRow(command))
+				content.Add(codeStrip(command))
 			}
 			if command, passwordFile, ok := lima.DisplayCommand(instance); ok {
 				content.Add(sectionTitle(string(lima.ActionDisplay)))
-				content.Add(commandRow(command))
+				content.Add(codeStrip(command))
 				content.Add(captionLabel("The password is in " + passwordFile))
 			}
 			if command, ok := lima.SSHCommand(instance); ok {
 				content.Add(sectionTitle("SSH"))
-				content.Add(commandRow(command))
+				content.Add(codeStrip(command))
 			}
 			break
 		}
 	}
-	area := dialog.NewCustom(commandsDialogTitle+" for "+name, "Close", container.NewVScroll(content), w.window)
-	showDialog(w.window, area, troubleshootHeight, opener, nil)
+	w.showReadingModal(commandsDialogTitle+" for "+name, "Equivalent limactl commands for this instance", content, opener)
 }
 
 func setEnabled(button *widget.Button, enabled bool) {

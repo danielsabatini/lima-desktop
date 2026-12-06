@@ -9,6 +9,10 @@ import (
 )
 
 const (
+	colorSurfaceTint    fyne.ThemeColorName = "surfaceTint"
+	colorSuccessSurface fyne.ThemeColorName = "successSurface"
+	colorWarningSurface fyne.ThemeColorName = "warningSurface"
+	colorDangerSurface  fyne.ThemeColorName = "dangerSurface"
 	// colorRestart and colorForegroundOnRestart distinguish Restart (yellow)
 	// from Stop (amber) in the top action bar.
 	colorRestart             fyne.ThemeColorName = "restart"
@@ -80,6 +84,14 @@ func rgba(value uint32) color.NRGBA {
 // brandColor returns the light and dark values of a color defined by the theme.
 func brandColor(name fyne.ThemeColorName) (light, dark uint32, found bool) {
 	switch name {
+	case colorSurfaceTint:
+		return 0xf3f6eeff, 0x161b11ff, true
+	case colorSuccessSurface:
+		return 0xe1f2f0ff, 0x102a27ff, true
+	case colorWarningSurface:
+		return 0xfff6e8ff, 0x2a2214ff, true
+	case colorDangerSurface:
+		return 0xfdecebff, 0x2e1513ff, true
 	case theme.ColorNameBackground:
 		return 0xfbfcf9ff, 0x14180fff, true
 	case theme.ColorNameForeground:

@@ -8,7 +8,6 @@ import (
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/canvas"
 	"fyne.io/fyne/v2/container"
-	"fyne.io/fyne/v2/dialog"
 	"fyne.io/fyne/v2/layout"
 	"fyne.io/fyne/v2/theme"
 	"fyne.io/fyne/v2/widget"
@@ -19,12 +18,13 @@ import (
 const (
 	settingsDialogTitle  = "Settings"
 	settingsDialogWidth  = 680
-	settingsSectionWidth = 140
+	settingsSectionWidth = 176
 )
 
 // settingsSection describes one section in the Settings dialog.
 type settingsSection struct {
 	name    string
+	summary string
 	content func(closeDialog func()) fyne.CanvasObject
 }
 
@@ -42,7 +42,7 @@ func (w *Window) showSettings(operation *inventory.Operation, opener fyne.Focusa
 
 // openMonitoringSettings closes the dialog in front, if any, and opens
 // Settings on the Monitoring section, where monitoring is enabled.
-func (w *Window) openMonitoringSettings(current dialog.Dialog) {
+func (w *Window) openMonitoringSettings(current interface{ Hide() }) {
 	if current != nil {
 		current.Hide()
 	}
@@ -55,22 +55,26 @@ func (w *Window) showSettingsSection(operation *inventory.Operation, opener fyne
 	}
 	sections := []settingsSection{
 		{
-			name: "Troubleshoot",
+			name:    "Troubleshoot",
+			summary: "Logs, diagnostics and environment check",
 			content: func(closeDialog func()) fyne.CanvasObject {
 				return w.troubleshootContent(operation, closeDialog)
 			},
 		},
 		{
-			name: "Monitoring",
+			name:    "Monitoring",
+			summary: "Read-only local collection without agents or elevated privileges",
 			content: func(closeDialog func()) fyne.CanvasObject {
 				return w.monitoringSettingsContent(closeDialog)
 			},
 		},
 	}
 
-	var area *dialog.CustomDialog
+	var area *modalDialog
 	closeDialog := func() { area.Hide() }
 
+	title, subtitle := modalTitle("")
+	subtitle.Show()
 	detail := container.NewStack()
 	list := newKeyList(
 		func() int { return len(sections) },
@@ -81,24 +85,21 @@ func (w *Window) showSettingsSection(operation *inventory.Operation, opener fyne
 			}
 		},
 		func(id widget.ListItemID) {
+			setText(title, sections[id].name)
+			setModalSubtitle(subtitle, sections[id].summary)
 			detail.Objects = []fyne.CanvasObject{
-				container.NewVScroll(sections[id].content(closeDialog)),
+				modalScroll(sections[id].content(closeDialog)),
 			}
 			detail.Refresh()
 		},
 		closeDialog,
 	)
+	list.HideSeparators = true
 	list.Select(initial)
 
-	spacer := canvas.NewRectangle(color.Transparent)
-	spacer.SetMinSize(fyne.NewSize(settingsSectionWidth, 0))
-	nav := container.NewBorder(nil, nil, nil, widget.NewSeparator(), container.NewStack(spacer, list))
-	body := container.NewBorder(nil, nil, nav, nil, detail)
-
-	closer := newKeyButton("Close", nil, closeDialog, closeDialog)
-	area = dialog.NewCustomWithoutButtons(settingsDialogTitle, body, w.window)
-	area.SetButtons([]fyne.CanvasObject{closer})
-	showSizedDialog(w.window, area, fyne.NewSize(settingsDialogWidth, troubleshootHeight), opener, nil, func() {
+	sidebar := modalSidebar(settingsDialogTitle, "", settingsSectionWidth, list)
+	area = newModal(w.window, title, subtitle, detail, sidebar, widget.MediumImportance, closeAction)
+	showSizedDialog(w.window, area, fyne.NewSize(660, troubleshootHeight), opener, nil, func() {
 		w.settingsHostCheck = nil
 		w.settingsInstanceCheck = nil
 		w.settingsIntervalEntry = nil
@@ -106,9 +107,9 @@ func (w *Window) showSettingsSection(operation *inventory.Operation, opener fyne
 }
 
 func (w *Window) monitoringSettingsContent(closeDialog func()) fyne.CanvasObject {
-	hostCheck := newSyncedCheck("Host monitoring", w.setHostMonitoring)
+	hostCheck := newSyncedCheck("", w.setHostMonitoring)
 	hostCheck.setChecked(w.monitor.HostSnapshot().Enabled)
-	instanceCheck := newSyncedCheck("Instance monitoring", w.setInstanceMonitoring)
+	instanceCheck := newSyncedCheck("", w.setInstanceMonitoring)
 	instanceCheck.setChecked(w.monitor.InstanceSnapshot().Enabled)
 	w.settingsHostCheck = hostCheck
 	w.settingsInstanceCheck = instanceCheck
@@ -124,30 +125,27 @@ func (w *Window) monitoringSettingsContent(closeDialog func()) fyne.CanvasObject
 		intervalSection.Refresh()
 	}, closeDialog)
 
-	hostGroup := container.New(layout.NewCustomPaddedVBoxLayout(0),
-		hostCheck.Check,
-		wrappedCaption("Collect CPU, memory and Lima storage usage of this computer."),
-	)
-	instanceGroup := container.New(layout.NewCustomPaddedVBoxLayout(0),
-		instanceCheck.Check,
-		wrappedCaption("Collect live CPU, memory, storage and I/O usage of the Linux instance opened from its monitoring button."),
-	)
+	hostGroup := settingRow("Host monitoring",
+		"Collect CPU, memory and Lima storage usage of this computer.", hostCheck.Check)
+	instanceGroup := settingRow("Instance monitoring",
+		"Collect live CPU, memory, storage and I/O usage of the Linux instance opened from its monitoring button.",
+		instanceCheck.Check)
 
 	intervalWidth := canvas.NewRectangle(color.Transparent)
 	intervalWidth.SetMinSize(fyne.NewSize(96, 0))
 	intervalBox := container.NewStack(intervalWidth, intervalEntry)
-	intervalRow := container.NewBorder(nil, nil, container.NewHBox(intervalBox, applyBtn), nil, statusLabel)
+	intervalRow := settingRow("Collection interval (seconds)", "Allowed: 2 to 60 seconds",
+		container.NewHBox(intervalBox, applyBtn))
 	intervalSection = container.New(layout.NewCustomPaddedVBoxLayout(2),
-		detailCaptionLabel("Collection interval (seconds)"),
 		intervalRow,
-		detailCaptionLabel("Allowed: 2 to 60 seconds"),
+		statusLabel,
 	)
 
 	pad := theme.Padding()
 	return container.New(layout.NewCustomPaddedLayout(0, 0, pad, pad), container.NewVBox(
-		sectionTitle("Monitoring"),
-		wrappedCaption("Read-only local collection without agents or elevated privileges. These settings apply to every monitoring screen."),
+		wrappedCaption("These settings apply to every monitoring screen."),
 		hostGroup,
+		widget.NewSeparator(),
 		instanceGroup,
 		widget.NewSeparator(),
 		intervalSection,

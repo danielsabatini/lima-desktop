@@ -8,7 +8,6 @@ import (
 
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/container"
-	"fyne.io/fyne/v2/dialog"
 	"fyne.io/fyne/v2/layout"
 	"fyne.io/fyne/v2/theme"
 	"fyne.io/fyne/v2/widget"
@@ -39,7 +38,7 @@ const (
 type snapshotDialog struct {
 	window   *Window
 	instance lima.Instance
-	shown    *dialog.CustomDialog
+	shown    *modalDialog
 
 	name        *confirmEntry
 	nameProblem *widget.Label
@@ -74,10 +73,11 @@ func (w *Window) showSnapshots(name string, opener fyne.Focusable) {
 	d := &snapshotDialog{window: w, instance: instances[index]}
 	w.snapshotting = d
 
-	d.closer = newKeyButton("Close", theme.CancelIcon(), d.close, d.close)
+	d.closer = newKeyButton("Close", nil, d.close, d.close)
 	content := d.newContent()
-	d.shown = dialog.NewCustomWithoutButtons(snapshotsDialogTitle+name, content, w.window)
-	d.shown.SetButtons([]fyne.CanvasObject{d.closer})
+	title, subtitle := modalHeader(snapshotsDialogTitle+name, "Create, apply or remove snapshots stored in the instance disk")
+	d.shown = newModal(w.window, title, subtitle, content, nil, widget.MediumImportance,
+		func(func()) []fyne.CanvasObject { return []fyne.CanvasObject{d.closer} })
 	showSizedDialog(w.window, d.shown, fyne.NewSize(createDialogWidth, snapshotDialogHeight), opener, nil,
 		func() { w.snapshotting = nil })
 	w.window.Canvas().Focus(d.name)
@@ -95,7 +95,7 @@ func (d *snapshotDialog) newContent() fyne.CanvasObject {
 	d.create.Importance = widget.HighImportance
 	d.command = widget.NewLabelWithStyle("", fyne.TextAlignLeading, fyne.TextStyle{Monospace: true})
 	d.command.Selectable = true
-	d.command.Wrapping = fyne.TextWrapWord
+	d.command.Wrapping = fyne.TextWrapBreak
 	d.copy = NewCopyButton(func() string { return d.command.Text })
 	d.name.OnChanged = func(string) { d.update() }
 
@@ -108,8 +108,7 @@ func (d *snapshotDialog) newContent() fyne.CanvasObject {
 		note,
 		titled(captionLabel(newSnapshotTitle), container.NewBorder(nil, nil, nil, d.create, d.name)),
 		d.nameProblem,
-		container.NewBorder(nil, nil, captionLabel(equivalentCommand), d.copy),
-		d.command,
+		titled(captionLabel(equivalentCommand), modalCommandField(d.command, d.copy)),
 		protected,
 		widget.NewSeparator(),
 	)
@@ -244,7 +243,7 @@ func (d *snapshotDialog) submit() {
 
 // snapshotConfirmation asks before a snapshot is applied or deleted.
 type snapshotConfirmation struct {
-	shown           *dialog.CustomDialog
+	shown           *modalDialog
 	cancel, confirm *keyButton
 }
 
@@ -268,8 +267,9 @@ func (w *Window) confirmSnapshot(action lima.Action, name, tag string, opener fy
 	}
 
 	c := &snapshotConfirmation{}
-	c.cancel = newKeyButton("Cancel", theme.CancelIcon(), c.close, c.close)
-	c.confirm = newKeyButton(label, theme.ConfirmIcon(), func() {
+	c.cancel = newKeyButton("Cancel", nil, c.close, c.close)
+	c.cancel.Importance = widget.LowImportance
+	c.confirm = newKeyButton(label, nil, func() {
 		c.close()
 		if w.snapshotting != nil {
 			w.snapshotting.close()
@@ -278,18 +278,13 @@ func (w *Window) confirmSnapshot(action lima.Action, name, tag string, opener fy
 	}, c.close)
 	c.confirm.Importance = widget.DangerImportance
 
-	text := widget.NewLabelWithStyle(command, fyne.TextAlignLeading, fyne.TextStyle{Monospace: true})
-	text.Selectable = true
-	text.Wrapping = fyne.TextWrapWord
-	content := container.NewVBox(wrappedLabel(message),
-		container.NewBorder(nil, nil, captionLabel(equivalentCommand),
-			NewCopyButton(func() string { return command })),
-		text)
+	body := container.NewVBox(wrappedLabel(message), captionLabel(equivalentCommand), codeStrip(command))
 	// "Apply snapshot <name>" and "Delete snapshot <name>".
-	c.shown = dialog.NewCustomWithoutButtons(string(action)+" "+tag, content, w.window)
-	c.shown.SetButtons([]fyne.CanvasObject{c.cancel, c.confirm})
+	title, subtitle := modalTitle(string(action) + " " + tag)
+	c.shown = newModal(w.window, title, subtitle, modalScroll(body), nil, widget.DangerImportance,
+		func(func()) []fyne.CanvasObject { return []fyne.CanvasObject{c.cancel, c.confirm} })
 	w.snapshotConfirm = c
-	showSizedDialog(w.window, c.shown, fyne.NewSize(createDialogWidth, 0), opener, nil,
+	showAutoHeightModal(w.window, c.shown, body, 520, opener, nil,
 		func() { w.snapshotConfirm = nil })
 	w.window.Canvas().Focus(c.cancel)
 }

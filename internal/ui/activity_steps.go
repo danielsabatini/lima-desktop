@@ -4,6 +4,7 @@ import (
 	"time"
 
 	"fyne.io/fyne/v2"
+	"fyne.io/fyne/v2/canvas"
 	"fyne.io/fyne/v2/container"
 	"fyne.io/fyne/v2/theme"
 	"fyne.io/fyne/v2/widget"
@@ -14,7 +15,65 @@ import (
 const (
 	showStepsLabel = "Show steps"
 	hideStepsLabel = "Hide steps"
+
+	activityBadgeSize = 20
+	activityGlyphSize = 13
 )
+
+// activityBadge draws a 20×20 rounded tinted square with a centered status
+// pictogram that updates when the theme changes.
+type activityBadge struct {
+	widget.BaseWidget
+	icon  *widget.Icon
+	color fyne.ThemeColorName
+}
+
+func newActivityBadge() *activityBadge {
+	b := &activityBadge{icon: widget.NewIcon(nil), color: colorSurfaceTint}
+	b.ExtendBaseWidget(b)
+	return b
+}
+
+func (b *activityBadge) setState(state inventory.State) {
+	b.color = resultSurface(state)
+	b.icon.SetResource(resultIcon(state))
+	b.Refresh()
+}
+
+func (b *activityBadge) CreateRenderer() fyne.WidgetRenderer {
+	rect := canvas.NewRectangle(theme.ColorForWidget(b.color, b))
+	rect.CornerRadius = 5
+	return &activityBadgeRenderer{badge: b, rect: rect}
+}
+
+type activityBadgeRenderer struct {
+	badge *activityBadge
+	rect  *canvas.Rectangle
+}
+
+func (r *activityBadgeRenderer) Layout(size fyne.Size) {
+	r.rect.Resize(size)
+	r.badge.icon.Resize(fyne.NewSize(activityGlyphSize, activityGlyphSize))
+	r.badge.icon.Move(fyne.NewPos((size.Width-activityGlyphSize)/2, (size.Height-activityGlyphSize)/2))
+}
+
+func (r *activityBadgeRenderer) MinSize() fyne.Size {
+	return fyne.NewSquareSize(activityBadgeSize)
+}
+
+func (r *activityBadgeRenderer) Refresh() {
+	r.rect.FillColor = theme.ColorForWidget(r.badge.color, r.badge)
+	r.rect.Refresh()
+	r.badge.icon.Refresh()
+}
+
+func (r *activityBadgeRenderer) Objects() []fyne.CanvasObject {
+	return []fyne.CanvasObject{r.rect, r.badge.icon}
+}
+
+func (r *activityBadgeRenderer) Destroy() {
+	// The renderer holds no resources.
+}
 
 // stepMark is the situation of a step.
 type stepMark int
@@ -26,16 +85,16 @@ const (
 	stepFailed
 )
 
-func (m stepMark) icon() fyne.Resource {
+func (m stepMark) state() inventory.State {
 	switch m {
 	case stepCurrent:
-		return theme.NewPrimaryThemedResource(theme.NavigateNextIcon())
+		return inventory.StateRunning
 	case stepWarning:
-		return resultIcon(inventory.StateUnconfirmed)
+		return inventory.StateUnconfirmed
 	case stepFailed:
-		return resultIcon(inventory.StateFailed)
+		return inventory.StateFailed
 	default:
-		return resultIcon(inventory.StateSucceeded)
+		return inventory.StateSucceeded
 	}
 }
 
@@ -84,7 +143,7 @@ type stepRow struct {
 	kind     *widget.Label
 	instance *widget.Label
 	action   *widget.Label
-	icon     *widget.Icon
+	badge    *activityBadge
 	text     *widget.Label
 	duration *widget.Label
 	mark     stepMark
@@ -94,11 +153,11 @@ type stepRow struct {
 func newStepRow() *stepRow {
 	row := &stepRow{
 		started: captionLabel(""), kind: captionLabel(""), instance: captionLabel(""), action: captionLabel(""),
-		icon: widget.NewIcon(nil), text: captionLabel(""), duration: captionLabel(""),
+		badge: newActivityBadge(), text: captionLabel(""), duration: captionLabel(""),
 	}
 	row.instance.Truncation = fyne.TextTruncateEllipsis
 	row.text.Truncation = fyne.TextTruncateEllipsis
-	status := container.NewBorder(nil, nil, container.NewCenter(row.icon), nil, row.text)
+	status := container.NewBorder(nil, nil, container.NewCenter(row.badge), nil, row.text)
 	columns := newActivityColumns(row.started, row.kind, row.instance, row.action, status, row.duration, captionLabel(""))
 	row.content = container.NewBorder(nil, widget.NewSeparator(), nil, nil, columns)
 	return row
@@ -116,6 +175,6 @@ func (r *stepRow) show(operation inventory.Operation, step inventory.Step, mark 
 	setText(r.duration, FormatElapsed(now.Sub(step.StartedAt)))
 	if r.mark != mark {
 		r.mark = mark
-		r.icon.SetResource(mark.icon())
+		r.badge.setState(mark.state())
 	}
 }

@@ -87,12 +87,19 @@ func TestCreationDialogOffersProtection(t *testing.T) {
 	if d.protect.Checked {
 		t.Error("protection starts checked")
 	}
-	assertShows(t, window, "Protect the instance against deletion", "The disk grows as it is used.")
+	assertShows(t, window, "The disk grows as it is used.")
+	d.sections.Select(1)
+	assertShows(t, window, "Protect the instance against deletion")
+	d.sections.Select(2)
 	assertHides(t, window, "limactl protect")
 
+	d.sections.Select(1)
 	d.protect.SetChecked(true)
+	d.sections.Select(2)
 	assertShows(t, window, "limactl protect <name>")
+	d.sections.Select(0)
 	d.name.SetText("dev")
+	d.sections.Select(2)
 	assertShows(t, window, "template:default\nlimactl protect dev")
 }
 

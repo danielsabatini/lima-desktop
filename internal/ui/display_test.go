@@ -163,6 +163,7 @@ func TestEditTurnsTheDisplayOnAndOff(t *testing.T) {
 	}
 
 	d.display.SetChecked(true)
+	d.sections.Select(3)
 	assertShows(t, window, `limactl edit --set '.video.display="vnc"' db`)
 	if d.confirm.Disabled() {
 		t.Fatal("Save is disabled")
@@ -181,6 +182,7 @@ func TestEditTurnsTheDisplayOnAndOff(t *testing.T) {
 		t.Fatal("the box does not show the VNC display")
 	}
 	d.display.SetChecked(false)
+	d.sections.Select(3)
 	assertShows(t, window, `limactl edit --set '.video.display="none"' db`)
 	test.Tap(d.confirm)
 	if fake.instances[0].Display != "none" {
@@ -202,10 +204,13 @@ func TestEditKeepsAnotherDisplayUntilVNCIsChosen(t *testing.T) {
 		t.Error("an untouched box asks for a change")
 	}
 	d.cpus.SetText("4")
+	d.sections.Select(3)
 	assertShows(t, window, "limactl edit --cpus=4 db")
 	assertHides(t, window, "--set")
 
+	d.sections.Select(0)
 	d.display.SetChecked(true)
+	d.sections.Select(3)
 	assertShows(t, window, `--set '.video.display="vnc"'`)
 }
 
@@ -216,6 +221,7 @@ func TestEditRenameAndDisplayTogether(t *testing.T) {
 	d.name.SetText("db-gui")
 	d.display.SetChecked(true)
 
+	d.sections.Select(3)
 	assertShows(t, window, `limactl rename --set '.video.display="vnc"' db db-gui`)
 }
 

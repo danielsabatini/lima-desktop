@@ -65,8 +65,10 @@ func TestEditDialogStartsWithCurrentValues(t *testing.T) {
 	if !d.share.Checked || !d.confirm.Disabled() || !d.copy.Disabled() {
 		t.Errorf("share = %t, save = %t, copy = %t", d.share.Checked, !d.confirm.Disabled(), !d.copy.Disabled())
 	}
-	assertShows(t, window, "Edit instance db", "CPUs (1 to 8)", "Memory GiB (1 to 31)", "Disk GiB (20 or more)",
-		"The disk can only grow.", "Make a change above to see the command.")
+	assertShows(t, window, "Edit instance", "db · Stopped", "CPUs (1 to 8)", "Memory GiB (1 to 31)", "Disk GiB (20 or more)",
+		"The disk can only grow.")
+	d.sections.Select(3)
+	assertShows(t, window, "Make a change above to see the command.")
 }
 
 func TestEditDialogValidatesAndBuildsCommand(t *testing.T) {
@@ -75,7 +77,10 @@ func TestEditDialogValidatesAndBuildsCommand(t *testing.T) {
 
 	// Disk cannot shrink below current 20 GiB.
 	d.disk.SetText("19")
-	assertShows(t, window, "Disk must be a whole number of GiB, 20 or more.", "Fix the values above to see the command.")
+	assertShows(t, window, "Disk must be a whole number of GiB, 20 or more.")
+	d.sections.Select(3)
+	assertShows(t, window, "Fix the values above to see the command.")
+	d.sections.Select(0)
 	if !d.confirm.Disabled() || !d.copy.Disabled() {
 		t.Error("Save enabled with smaller disk")
 	}
@@ -83,8 +88,10 @@ func TestEditDialogValidatesAndBuildsCommand(t *testing.T) {
 	// Valid change enables Save and updates command.
 	d.disk.SetText("500")
 	d.cpus.SetText("4")
-	assertShows(t, window, "The disk is larger than the free space (144 GiB).",
-		"limactl edit --cpus=4 --disk=500 db")
+	assertShows(t, window, "The disk is larger than the free space (144 GiB).")
+	d.sections.Select(3)
+	assertShows(t, window, "limactl edit --cpus=4 --disk=500 db")
+	d.sections.Select(0)
 	if d.confirm.Disabled() || d.copy.Disabled() {
 		t.Error("Save disabled with valid changes")
 	}
@@ -92,6 +99,7 @@ func TestEditDialogValidatesAndBuildsCommand(t *testing.T) {
 	// Returning to initial values disables Save again.
 	d.disk.SetText("20")
 	d.cpus.SetText("2")
+	d.sections.Select(3)
 	assertShows(t, window, "Make a change above to see the command.")
 	if !d.confirm.Disabled() {
 		t.Error("Save enabled with no changes")
@@ -111,13 +119,16 @@ func TestEditPreservesOrWarnsOnCustomMounts(t *testing.T) {
 
 	// Changing only CPUs keeps ShareHome nil so custom mounts are preserved.
 	d.cpus.SetText("4")
+	d.sections.Select(3)
 	assertShows(t, window, "limactl edit --cpus=4 db")
 	assertHides(t, window, "--mount")
 
 	// Toggling sharing shows the replacement warning and adds --mount-only.
+	d.sections.Select(1)
 	d.share.SetChecked(true)
-	assertShows(t, window, "Changing this replaces the custom folders currently shared with this instance.",
-		"limactl edit --cpus=4 --mount-only=/home/user db")
+	assertShows(t, window, "Changing this replaces the custom folders currently shared with this instance.")
+	d.sections.Select(3)
+	assertShows(t, window, "limactl edit --cpus=4 --mount-only=/home/user db")
 }
 
 func TestEditUnknownMountsDisablesSharing(t *testing.T) {
@@ -126,6 +137,7 @@ func TestEditUnknownMountsDisablesSharing(t *testing.T) {
 	window := openWindow(t, fake)
 
 	d := openEdit(t, window, "db")
+	d.sections.Select(1)
 	if !d.share.Disabled() {
 		t.Error("sharing enabled when MountsKnown is false")
 	}
@@ -217,6 +229,7 @@ func TestEditDialogFitsWindowSizes(t *testing.T) {
 		window := openWindow(t, fake)
 		window.window.Resize(size)
 		d := openEdit(t, window, "db")
+		d.sections.Select(1)
 		d.share.SetChecked(true)
 
 		driver := fyne.CurrentApp().Driver()
@@ -276,7 +289,10 @@ func TestEditDialogRenameFlowAndSelection(t *testing.T) {
 		{"web", "already exists"},
 	} {
 		d.name.SetText(bad.typed)
-		assertShows(t, window, bad.want, "Fix the values above to see the command.")
+		assertShows(t, window, bad.want)
+		d.sections.Select(3)
+		assertShows(t, window, "Fix the values above to see the command.")
+		d.sections.Select(0)
 		if !d.confirm.Disabled() {
 			t.Errorf("Save enabled for %q", bad.typed)
 		}
@@ -285,6 +301,7 @@ func TestEditDialogRenameFlowAndSelection(t *testing.T) {
 	// Valid new name + CPU change builds limactl rename and tracks Rename.
 	d.name.SetText("db-staging")
 	d.cpus.SetText("4")
+	d.sections.Select(3)
 	assertShows(t, window, "limactl rename --cpus=4 db db-staging")
 	if d.confirm.Disabled() {
 		t.Fatal("Save disabled for valid rename")
@@ -329,6 +346,7 @@ func TestEditDialogProtectedDisablesNameOnly(t *testing.T) {
 
 	// Resources remain editable on protected instances.
 	d.cpus.SetText("4")
+	d.sections.Select(3)
 	assertShows(t, window, "limactl edit --cpus=4 db")
 	if d.confirm.Disabled() {
 		t.Error("Save disabled when editing resources of a protected instance")
