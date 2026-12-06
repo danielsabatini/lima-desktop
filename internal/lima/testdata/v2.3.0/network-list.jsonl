@@ -1,0 +1,6 @@
+{"name":"bridged","mode":"bridged","interface":"br0"}
+{"name":"host","mode":"host","gateway":"192.168.106.1","dhcpEnd":"192.168.106.254","netmask":"255.255.255.0"}
+{"name":"lan1","mode":"bridged","interface":"br9"}
+{"name":"net1","mode":"user-v2","gateway":"192.168.42.1","netmask":"255.255.255.0"}
+{"name":"shared","mode":"shared","gateway":"192.168.105.1","dhcpEnd":"192.168.105.254","netmask":"255.255.255.0"}
+{"name":"user-v2","mode":"user-v2","gateway":"192.168.104.1","netmask":"255.255.255.0"}

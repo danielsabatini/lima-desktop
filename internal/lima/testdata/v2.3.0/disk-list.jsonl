@@ -1,0 +1,2 @@
+{"name":"data1","size":2147483648,"format":"qcow2","dir":"/home/user/.lima/_disks/data1","instance":"","instanceDir":"","mountPoint":"/mnt/lima-data1"}
+{"name":"imp_raw","size":67108864,"format":"raw","dir":"/home/user/.lima/_disks/imp_raw","instance":"default","instanceDir":"/home/user/.lima/default","mountPoint":"/mnt/lima-imp_raw"}

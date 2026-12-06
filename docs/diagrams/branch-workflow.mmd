@@ -1,0 +1,6 @@
+flowchart LR
+    Dev1["dev"] -->|branch from dev| Feat["NNN-feature<br/>(spec -&gt; plan -&gt; tasks -&gt; code)"]
+    Feat -->|make verify PASSED| Dev2["dev<br/>(merge --no-ff)"]
+    Dev2 -->|promote + make verify| Stg["stg<br/>(merge --no-ff)"]
+    Stg -->|promote + make verify| Main["main<br/>(merge --no-ff)"]
+    Main -->|maintainer tag| Tag["vX.Y.Z<br/>(official release)"]

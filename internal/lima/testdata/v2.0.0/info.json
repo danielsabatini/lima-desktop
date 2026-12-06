@@ -1,0 +1,80 @@
+{
+  "version": "v2.0.0",
+  "templates": [
+    {
+      "name": "almalinux",
+      "location": "/usr/local/share/lima/templates/almalinux.yaml"
+    },
+    {
+      "name": "almalinux-10",
+      "location": "/usr/local/share/lima/templates/almalinux-10.yaml"
+    }
+  ],
+  "limaHome": "/home/user/.lima",
+  "vmTypes": [
+    "qemu"
+  ],
+  "vmTypesEx": {
+    "qemu": {
+      "location": "internal"
+    }
+  },
+  "guestAgents": {
+    "x86_64": {
+      "location": "/usr/local/share/lima/lima-guestagent.Linux-x86_64.gz"
+    }
+  },
+  "shellEnvBlock": [
+    "BASH*",
+    "DISPLAY",
+    "DYLD_*",
+    "EUID",
+    "FPATH",
+    "GID",
+    "GROUP",
+    "HOME",
+    "HOSTNAME",
+    "LD_*",
+    "LOGNAME",
+    "OLDPWD",
+    "PATH",
+    "PWD",
+    "SHELL",
+    "SHLVL",
+    "SSH_*",
+    "TERM",
+    "TERMINFO",
+    "TMPDIR",
+    "UID",
+    "USER",
+    "XAUTHORITY",
+    "XDG_*",
+    "ZDOTDIR",
+    "ZSH*",
+    "_*"
+  ],
+  "hostOS": "linux",
+  "hostArch": "x86_64",
+  "identityFile": "/home/user/.lima/_config/user",
+  "plugins": [
+    {
+      "name": "mcp",
+      "path": "/usr/local/libexec/lima/limactl-mcp"
+    }
+  ],
+  "libexecPaths": [
+    "/usr/local/libexec/lima"
+  ],
+  "sharePaths": [
+    "/usr/local/share/lima"
+  ],
+  "defaultTemplate": {
+    "arch": "x86_64",
+    "provision": [
+      {
+        "mode": "system",
+        "script": "echo FIXTURE-SECRET"
+      }
+    ]
+  }
+}

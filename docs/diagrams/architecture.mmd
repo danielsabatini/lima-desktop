@@ -1,0 +1,36 @@
+flowchart TB
+    Main["cmd/lima-desktop<br/>(wiring, --version, --serial-console)"]
+    UI["internal/ui<br/>(Fyne GUI, dialogs, theme)"]
+    Inv["internal/inventory<br/>(state, availability, monitoring)"]
+    Env["internal/environment<br/>(discovery, prerequisites)"]
+    Lima["internal/lima<br/>(limactl CLI &amp; contracts)"]
+    Plat["internal/platform<br/>(OS isolation, metrics, terminal)"]
+    Log["internal/applog<br/>(rotating redacted log)"]
+    Single["internal/singleinstance<br/>(per-user local lock)"]
+    Build["internal/buildinfo<br/>(version metadata)"]
+
+    HostLima[("Host limactl &amp; ~/.lima<br/>(SSOT)")]
+
+    Main --> UI
+    Main --> Inv
+    Main --> Env
+    Main --> Lima
+    Main --> Plat
+    Main --> Log
+    Main --> Single
+    Main --> Build
+
+    UI --> Inv
+    UI --> Env
+    UI --> Lima
+    UI --> Build
+
+    Inv --> Lima
+    Inv --> Env
+    Env --> Lima
+    Env --> Plat
+    Lima --> Plat
+    Log --> Plat
+    Single --> Plat
+
+    Lima -->|exec without shell| HostLima
