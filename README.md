@@ -5,8 +5,8 @@ Aplicação desktop open source para administração de máquinas virtuais geren
 
 ## Status
 
-Em desenvolvimento inicial, preparado para o lançamento da série `v0.1.0` no **GitHub Releases**
-(sem versão publicada até o momento).
+Versão inicial `v0.1.0` disponível para **Linux AMD64 (AppImage)** no **GitHub Releases**.
+macOS e Windows serão habilitados após validação em especificações próprias.
 
 ## Highlights
 
