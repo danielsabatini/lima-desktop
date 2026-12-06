@@ -6,7 +6,7 @@ import (
 
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/container"
-	"fyne.io/fyne/v2/theme"
+	"fyne.io/fyne/v2/layout"
 	"fyne.io/fyne/v2/widget"
 
 	"lima-desktop/internal/inventory"
@@ -28,14 +28,13 @@ type diskCreateForm struct {
 // diskResizeForm is the form of Resize.
 type diskResizeForm struct {
 	content                       fyne.CanvasObject
-	title, current                *widget.Label
 	sizeTitle, sizeProblem, space *widget.Label
 	copy                          *widget.Button
 	minimum                       int
 }
 
 func commandBox(command *widget.Label, copyButton *widget.Button) fyne.CanvasObject {
-	return titled(captionLabel(equivalentCommand), container.NewBorder(nil, nil, nil, container.NewCenter(copyButton), command))
+	return titled(captionLabel(equivalentCommand), modalCommandField(command, copyButton))
 }
 
 func newCommandLabel() *widget.Label {
@@ -56,16 +55,16 @@ func (d *diskDialog) newCreateForm() *diskCreateForm {
 	d.createName.OnChanged, d.createSize.OnChanged = changed, changed
 	d.createCommand = newCommandLabel()
 	form.copy = NewCopyButton(func() string { return d.createCommand.Text })
-	d.createCancel = newKeyButton("Cancel", theme.CancelIcon(), d.showSelection, d.close)
-	d.createConfirm = newKeyButton("Create", theme.ContentAddIcon(), d.submitCreate, d.close)
+	d.createCancel = newKeyButton("Cancel", nil, d.showSelection, d.close)
+	d.createCancel.Importance = widget.LowImportance
+	d.createConfirm = newKeyButton("Create", nil, d.submitCreate, d.close)
 	d.createConfirm.Importance = widget.HighImportance
-	form.content = container.NewVScroll(container.NewPadded(container.NewVBox(
-		sectionTitle("New disk"),
+	form.content = modalScroll(container.NewVBox(
 		titled(captionLabel("Name"), d.createName), form.nameProblem,
 		titled(captionLabel("Size (GiB)"), d.createSize), form.sizeProblem, form.space,
 		commandBox(d.createCommand, form.copy),
-		container.NewHBox(d.createCancel, d.createConfirm),
-	)))
+		container.NewHBox(layout.NewSpacer(), d.createCancel, d.createConfirm),
+	))
 	return form
 }
 
@@ -74,6 +73,7 @@ func (d *diskDialog) showCreate() {
 	if !d.listed {
 		return
 	}
+	d.setHeader("New disk", "Create a new Lima disk")
 	d.createName.SetText("")
 	d.createSize.SetText(defaultDiskGiB)
 	d.updateCreate()
@@ -124,24 +124,24 @@ func (d *diskDialog) submitCreate() {
 
 func (d *diskDialog) newResizeForm() *diskResizeForm {
 	form := &diskResizeForm{
-		title: sectionTitle(""), current: captionLabel(""), sizeTitle: captionLabel(""),
+		sizeTitle:   captionLabel(""),
 		sizeProblem: problemLabel(widget.DangerImportance), space: problemLabel(widget.WarningImportance),
 	}
 	d.resizeSize = newConfirmEntry(d.close)
 	d.resizeSize.OnChanged = func(string) { d.updateResize() }
 	d.resizeCommand = newCommandLabel()
 	form.copy = NewCopyButton(func() string { return d.resizeCommand.Text })
-	cancel := newKeyButton("Cancel", theme.CancelIcon(), d.showSelection, d.close)
-	d.resizeConfirm = newKeyButton("Resize", theme.ViewFullScreenIcon(), d.submitResize, d.close)
+	cancel := newKeyButton("Cancel", nil, d.showSelection, d.close)
+	cancel.Importance = widget.LowImportance
+	d.resizeConfirm = newKeyButton("Resize", nil, d.submitResize, d.close)
 	d.resizeConfirm.Importance = widget.HighImportance
 	note := problemLabel(widget.MediumImportance)
 	setProblem(note, resizeNote)
-	form.content = container.NewVScroll(container.NewPadded(container.NewVBox(
-		form.title, form.current,
+	form.content = modalScroll(container.NewVBox(
 		titled(form.sizeTitle, d.resizeSize), form.sizeProblem, form.space, note,
 		commandBox(d.resizeCommand, form.copy),
-		container.NewHBox(cancel, d.resizeConfirm),
-	)))
+		container.NewHBox(layout.NewSpacer(), cancel, d.resizeConfirm),
+	))
 	return form
 }
 
@@ -153,8 +153,7 @@ func (d *diskDialog) showResize() {
 	}
 	form := d.resizer
 	form.minimum = inventory.MinimumDiskResizeGiB(disk.Size)
-	form.title.SetText("Resize disk " + disk.Name)
-	form.current.SetText("Current size: " + FormatDiskSize(disk.Size))
+	d.setHeader("Resize disk "+disk.Name, "Current size: "+FormatDiskSize(disk.Size))
 	form.sizeTitle.SetText("New size (GiB, " + strconv.Itoa(form.minimum) + " or more)")
 	d.resizeSize.SetText(strconv.Itoa(form.minimum))
 	d.updateResize()

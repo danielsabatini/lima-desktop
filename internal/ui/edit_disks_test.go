@@ -24,6 +24,7 @@ func TestEditListsTheDisksOfLima(t *testing.T) {
 	fake := diskServices()
 	window := openWindow(t, fake)
 	d := openEdit(t, window, "db")
+	d.sections.Select(1)
 
 	assertShows(t, window, "Additional disks", "data", "logs", "old", "cache", diskFormatNote)
 	for label, want := range map[string]bool{"data": false, "logs": false, "old": false, "cache": true} {
@@ -43,10 +44,12 @@ func TestEditAttachesAndDetachesDisks(t *testing.T) {
 	fake := diskServices()
 	window := openWindow(t, fake)
 	d := openEdit(t, window, "db")
+	d.sections.Select(1)
 
 	d.diskChecks[0].SetChecked(!d.diskChecks[0].Checked) // data: attach
 	diskCheck(t, d, "cache").SetChecked(false)           // cache: detach
 
+	d.sections.Select(3)
 	assertShows(t, window, `--set '.additionalDisks = (.additionalDisks // []) + [{"name": "data"}]'`,
 		`--set 'del(.additionalDisks[] | select(. == "cache" or .name == "cache"))'`)
 	if d.confirm.Disabled() {
@@ -77,7 +80,9 @@ func TestEditCombinesDisksWithOtherChanges(t *testing.T) {
 	window := openWindow(t, fake)
 	d := openEdit(t, window, "db")
 	d.name.SetText("db2")
+	d.sections.Select(1)
 	d.diskChecks[0].SetChecked(true)
+	d.sections.Select(3)
 	assertShows(t, window, "limactl rename --set")
 	d.submit()
 	request := fake.edited[0]
@@ -91,6 +96,7 @@ func TestEditShowsAMissingDiskSoItCanBeDetached(t *testing.T) {
 	fake.instances[0].AdditionalDisks = append(fake.instances[0].AdditionalDisks, lima.AdditionalDisk{Name: "ghost"})
 	window := openWindow(t, fake)
 	d := openEdit(t, window, "db")
+	d.sections.Select(1)
 
 	assertShows(t, window, "ghost (missing)")
 	missing := diskCheck(t, d, "ghost (missing)")
@@ -111,6 +117,7 @@ func TestEditKeepsTheDisksWhenTheyCannotBeRead(t *testing.T) {
 	fake.diskListErr = &lima.Error{Context: "list disks", Cause: "limactl did not answer in time"}
 	window := openWindow(t, fake)
 	d := openEdit(t, window, "db")
+	d.sections.Select(1)
 
 	assertShows(t, window, diskReadFailure)
 	if len(d.diskChecks) != 0 {
@@ -119,6 +126,7 @@ func TestEditKeepsTheDisksWhenTheyCannotBeRead(t *testing.T) {
 	if !d.confirm.Disabled() {
 		t.Error("Save enabled without a change")
 	}
+	d.sections.Select(0)
 	d.cpus.SetText("3")
 	d.submit()
 	if len(fake.edited) != 1 || len(fake.edited[0].AttachDisks) != 0 || len(fake.edited[0].DetachDisks) != 0 {
@@ -131,7 +139,8 @@ func TestEditWithoutAnyDisk(t *testing.T) {
 	fake.disks = nil
 	fake.instances[0].AdditionalDisks = nil
 	window := openWindow(t, fake)
-	openEdit(t, window, "db")
+	d := openEdit(t, window, "db")
+	d.sections.Select(1)
 	assertShows(t, window, noLimaDisks)
 }
 
@@ -140,6 +149,7 @@ func TestEditDoesNotTouchDisksWhenLimaDoesNotReportThem(t *testing.T) {
 	fake.instances[0].AdditionalDisksKnown = false
 	window := openWindow(t, fake)
 	d := openEdit(t, window, "db")
+	d.sections.Select(1)
 	assertShows(t, window, unknownDisksNote)
 	for _, check := range d.diskChecks {
 		if !check.Disabled() {
@@ -182,6 +192,7 @@ func TestInstanceNotesDoNotListTheDisks(t *testing.T) {
 func TestEditShowsTheRootDisk(t *testing.T) {
 	window := openWindow(t, diskServices())
 	d := openEdit(t, window, "db")
+	d.sections.Select(1)
 	assertShows(t, window, disksSectionLabel, "Root disk (boot) | 20.0 GiB", rootDiskNote, "Additional disks")
 	if !d.rootDisk.Checked || !d.rootDisk.Disabled() {
 		t.Error("the root disk can be detached")

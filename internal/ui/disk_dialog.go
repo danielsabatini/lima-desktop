@@ -7,14 +7,10 @@ import (
 	"strings"
 
 	"fyne.io/fyne/v2"
-	"fyne.io/fyne/v2/canvas"
 	"fyne.io/fyne/v2/container"
-	"fyne.io/fyne/v2/dialog"
 	"fyne.io/fyne/v2/layout"
 	"fyne.io/fyne/v2/theme"
 	"fyne.io/fyne/v2/widget"
-
-	"image/color"
 
 	"lima-desktop/internal/inventory"
 	"lima-desktop/internal/lima"
@@ -24,7 +20,7 @@ const (
 	disksDialogTitle  = "Disks"
 	disksDialogWidth  = 700
 	disksDialogHeight = 480
-	disksListWidth    = 190
+	disksListWidth    = 212
 
 	readingDisks      = "Reading disks…"
 	noDisks           = "No disks yet."
@@ -39,7 +35,7 @@ const (
 // confirming an action closes it and hands the operation to the Activity area.
 type diskDialog struct {
 	window *Window
-	shown  *dialog.CustomDialog
+	shown  *modalDialog
 	closer *keyButton
 
 	newDisk, refresh *keyButton
@@ -62,7 +58,8 @@ type diskDialog struct {
 	host     inventory.HostResources
 	selected string
 
-	title, status, mountCaption                *widget.Label
+	headerTitle, headerSubtitle                *widget.Label
+	status, mountCaption                       *widget.Label
 	size, format, mount, lockedBy, configured  *widget.Label
 	directory, info                            *widget.Label
 	resize, unlock, remove, cli                *keyButton
@@ -79,15 +76,25 @@ func (w *Window) showDisks(opener fyne.Focusable) {
 	d := &diskDialog{window: w, rows: map[string]*keyButton{}}
 	w.disking = d
 
-	d.closer = newKeyButton("Close", theme.CancelIcon(), d.close, d.close)
-	d.shown = dialog.NewCustomWithoutButtons(disksDialogTitle, d.newContent(), w.window)
-	d.shown.SetButtons([]fyne.CanvasObject{d.closer})
+	d.closer = newKeyButton("Close", nil, d.close, d.close)
+	d.headerTitle, d.headerSubtitle = modalTitle(disksDialogTitle)
+	sidebar := d.newSidebar()
+	d.shown = newModal(w.window, d.headerTitle, d.headerSubtitle, d.right, sidebar, widget.MediumImportance,
+		func(func()) []fyne.CanvasObject { return []fyne.CanvasObject{d.closer} })
 	showSizedDialog(w.window, d.shown, fyne.NewSize(disksDialogWidth, disksDialogHeight), opener, nil,
 		func() { w.disking = nil })
 	d.load()
 }
 
-func (d *diskDialog) newContent() fyne.CanvasObject {
+func (d *diskDialog) setHeader(title, subtitle string) {
+	setText(d.headerTitle, title)
+	setModalSubtitle(d.headerSubtitle, subtitle)
+	if d.shown != nil {
+		d.shown.Content.Refresh()
+	}
+}
+
+func (d *diskDialog) newSidebar() fyne.CanvasObject {
 	d.newDisk = newKeyButton("New disk", theme.ContentAddIcon(), d.showCreate, d.close)
 	d.newDisk.Importance = widget.HighImportance
 	d.refresh = newKeyButton("", theme.ViewRefreshIcon(), d.load, d.close)
@@ -97,10 +104,6 @@ func (d *diskDialog) newContent() fyne.CanvasObject {
 	left := container.NewBorder(
 		container.NewBorder(nil, nil, nil, d.refresh, d.newDisk), nil, nil, nil,
 		container.NewVScroll(container.NewVBox(d.noneLabel, d.listBox)))
-	spacer := canvas.NewRectangle(color.Transparent)
-	spacer.SetMinSize(fyne.NewSize(disksListWidth, 0))
-	nav := container.NewBorder(nil, nil, nil, widget.NewSeparator(), container.NewStack(spacer, left))
-
 	d.message = wrappedLabel(readingDisks)
 	d.failure = newProblemView("", d.load)
 	d.failure.message.Importance = widget.DangerImportance
@@ -108,10 +111,10 @@ func (d *diskDialog) newContent() fyne.CanvasObject {
 	d.create = d.newCreateForm()
 	d.resizer = d.newResizeForm()
 	d.right = container.NewStack(
-		container.NewCenter(d.message), d.failure.content, container.NewVScroll(container.NewPadded(d.details)),
+		modalEmptyState(disksIcon(), d.message), d.failure.content, modalScroll(d.details),
 		d.create.content, d.resizer.content)
 	d.showPart(d.right.Objects[0])
-	return container.NewBorder(nil, nil, nav, nil, d.right)
+	return modalSidebar(disksDialogTitle, "", disksListWidth, left)
 }
 
 // showPart displays one part of the right side and hides the others.
@@ -123,6 +126,7 @@ func (d *diskDialog) showPart(part fyne.CanvasObject) {
 }
 
 func (d *diskDialog) showMessage(text string) {
+	d.setHeader(disksDialogTitle, "")
 	d.message.SetText(text)
 	d.showPart(d.right.Objects[0])
 }
@@ -183,6 +187,7 @@ func (d *diskDialog) fail(err error) {
 	d.failure.message.SetText(message)
 	d.rebuildRows()
 	d.update()
+	d.setHeader(disksDialogTitle, "")
 	d.showPart(d.failure.content)
 }
 
@@ -276,42 +281,45 @@ func (d *diskDialog) newDetails() *fyne.Container {
 		value.Wrapping = fyne.TextWrapBreak
 		return value
 	}
-	d.title = widget.NewLabelWithStyle("", fyne.TextAlignLeading, fyne.TextStyle{Bold: true})
-	d.title.SizeName = theme.SizeNameHeadingText
-	d.title.Truncation = fyne.TextTruncateEllipsis
-	d.status = widget.NewLabel("")
+	d.status = label()
 	d.mountCaption = captionLabel("Mount point")
 	d.size, d.format, d.mount, d.lockedBy, d.configured, d.directory = label(), label(), label(), label(), label(), label()
 	d.info = wrappedLabel("")
 	d.info.SizeName = theme.SizeNameCaptionText
 
-	d.resize = newKeyButton("Resize", theme.ViewFullScreenIcon(), d.showResize, d.close)
-	d.unlock = newKeyButton("Unlock", protectionIcon(lima.ActionProtect), nil, d.close)
+	d.resize = newKeyButton("Resize", nil, d.showResize, d.close)
+	d.unlock = newKeyButton("Unlock", nil, nil, d.close)
 	d.unlock.OnTapped = func() { d.confirmUnlock(&d.unlock.Button) }
-	d.remove = newKeyButton("Delete", theme.DeleteIcon(), nil, d.close)
+	d.remove = newKeyButton("Delete", nil, nil, d.close)
 	d.remove.OnTapped = func() { d.confirmDelete(&d.remove.Button) }
 	d.remove.Importance = widget.DangerImportance
-	d.cli = newKeyButton(commandsLabel, theme.ComputerIcon(), nil, d.close)
+	d.cli = newKeyButton(commandsLabel, nil, nil, d.close)
 	d.cli.OnTapped = func() { d.showCommands(&d.cli.Button) }
 
 	field := func(title string, value *widget.Label) fyne.CanvasObject {
 		return tightBox(captionLabel(title), value)
 	}
-	return container.NewVBox(
-		container.NewBorder(nil, nil, nil, container.NewCenter(d.status), d.title),
-		container.NewHBox(d.resize, d.unlock, d.remove, layout.NewSpacer(), d.cli),
-		container.NewGridWithColumns(3, field("Virtual size", d.size), field("Format", d.format),
-			tightBox(d.mountCaption, d.mount)),
+	meta := modalTintedBox(compactBox(
+		container.NewGridWithColumns(2, field("Virtual size", d.size), field("Format", d.format)),
+		container.NewGridWithColumns(2, tightBox(d.mountCaption, d.mount), field("Status", d.status)),
 		container.NewGridWithColumns(2, field("Locked by", d.lockedBy), field("Configured on", d.configured)),
 		field("Directory", d.directory),
-		newFrame(container.NewVBox(sectionTitle("Disk information"), d.info)),
-	)
+	))
+	actions := container.New(layout.NewCustomPaddedHBoxLayout(frameGap()), d.resize, d.unlock, d.cli, d.remove)
+	return container.New(layout.NewCustomPaddedVBoxLayout(frameGap()), meta, actions, d.info)
 }
 
 func (d *diskDialog) fillDetails(disk lima.Disk) {
 	view := d.view(disk)
-	d.title.SetText(disk.Name)
-	d.status.SetText(string(inventory.StatusOfDisk(disk, view)))
+	statusText := string(inventory.StatusOfDisk(disk, view))
+	subtitle := orNotAvailable(disk.Format)
+	if configured := configuredOnText(disk, view); configured != noneText && configured != notAvailable {
+		subtitle = "Attached to " + configured + " · " + subtitle
+	} else {
+		subtitle = statusText + " · " + subtitle
+	}
+	d.setHeader(disk.Name, subtitle)
+	d.status.SetText(statusText)
 	d.size.SetText(FormatDiskSize(disk.Size))
 	d.format.SetText(orNotAvailable(disk.Format))
 	if configured := configuredMountText(disk.Name, view); configured != "" {

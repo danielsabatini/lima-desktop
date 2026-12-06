@@ -2,7 +2,7 @@ package ui
 
 import (
 	"fyne.io/fyne/v2"
-	"fyne.io/fyne/v2/dialog"
+	"fyne.io/fyne/v2/widget"
 
 	"lima-desktop/internal/inventory"
 	"lima-desktop/internal/lima"
@@ -20,17 +20,17 @@ func (w *Window) showInstanceMonitoring(name string, opener fyne.Focusable) {
 	if !ok {
 		return
 	}
-	var area *dialog.CustomDialog
+	var area *modalDialog
 	view := newMonitoringView(func() { w.openMonitoringSettings(area) })
 	view.showInstance(instance)
 	view.show(w.monitor.InstanceSnapshot())
 	w.monitoring = view
 
-	closeDialog := func() { area.Hide() }
-	closer := newKeyButton("Close", nil, closeDialog, closeDialog)
-	area = dialog.NewCustomWithoutButtons(instanceMonitoringDialogTitle, view.content, w.window)
-	area.SetButtons([]fyne.CanvasObject{closer})
-	showSizedDialog(w.window, area, fyne.NewSize(settingsDialogWidth, troubleshootHeight), opener, nil, func() {
+	area = buildModal(w.window, modalOptions{
+		title: view.title, subtitle: view.subtitle, headerExtra: view.state,
+		body: view.content, tone: widget.MediumImportance, actions: closeAction,
+	})
+	showSizedDialog(w.window, area, fyne.NewSize(settingsDialogWidth, 550), opener, nil, func() {
 		if w.monitoring == view {
 			w.monitoring = nil
 		}
@@ -43,7 +43,7 @@ func (w *Window) showMonitoring(snap inventory.InstanceMonitorSnapshot) {
 	if w.monitoring == nil {
 		return
 	}
-	if instance, ok := w.instanceNamed(w.monitoring.title.Text); ok {
+	if instance, ok := w.instanceNamed(w.monitoring.instance); ok {
 		w.monitoring.showInstance(instance)
 	}
 	w.monitoring.show(snap)

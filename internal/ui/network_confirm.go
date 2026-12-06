@@ -3,8 +3,6 @@ package ui
 import (
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/container"
-	"fyne.io/fyne/v2/dialog"
-	"fyne.io/fyne/v2/theme"
 	"fyne.io/fyne/v2/widget"
 
 	"lima-desktop/internal/lima"
@@ -20,7 +18,7 @@ const (
 // networkConfirmation asks before a network is deleted. It opens above the
 // Network Manager, which stays as it was if the user cancels.
 type networkConfirmation struct {
-	shown           *dialog.CustomDialog
+	shown           *modalDialog
 	entry           *confirmEntry
 	cancel, confirm *keyButton
 }
@@ -44,9 +42,10 @@ func (d *networkDialog) confirmDelete(opener fyne.Focusable) {
 	}
 
 	c := &networkConfirmation{}
-	c.cancel = newKeyButton("Cancel", theme.CancelIcon(), c.close, c.close)
+	c.cancel = newKeyButton("Cancel", nil, c.close, c.close)
+	c.cancel.Importance = widget.LowImportance
 	c.entry = newConfirmEntry(c.close)
-	c.confirm = newKeyButton(string(lima.ActionDelete), theme.DeleteIcon(), func() {
+	c.confirm = newKeyButton(string(lima.ActionDelete), nil, func() {
 		if c.entry.Text != request.Name {
 			return
 		}
@@ -60,13 +59,14 @@ func (d *networkDialog) confirmDelete(opener fyne.Focusable) {
 
 	warning := wrappedLabel(networkDeleteWarning)
 	warning.Importance = widget.DangerImportance
-	body := container.NewVBox(warning, wrappedLabel(forceNote), wrappedLabel(typeNetworkNameConfirm), c.entry,
-		captionLabel(equivalentCommand), commandRow(command))
+	body := container.NewVBox(warning, wrappedCaption(forceNote), titled(captionLabel(typeNetworkNameConfirm), c.entry),
+		captionLabel(equivalentCommand), codeStrip(command))
 
-	c.shown = dialog.NewCustomWithoutButtons("Delete network "+network.Name+"?", body, w.window)
-	c.shown.SetButtons([]fyne.CanvasObject{c.cancel, c.confirm})
+	title, subtitle := modalTitle("Delete network " + network.Name + "?")
+	c.shown = newModal(w.window, title, subtitle, modalScroll(body), nil, widget.DangerImportance,
+		func(func()) []fyne.CanvasObject { return []fyne.CanvasObject{c.cancel, c.confirm} })
 	w.networkConfirm = c
-	showSizedDialog(w.window, c.shown, fyne.NewSize(createDialogWidth, 0), opener, nil,
+	showAutoHeightModal(w.window, c.shown, body, modalReadWidth, opener, nil,
 		func() { w.networkConfirm = nil })
 	w.window.Canvas().Focus(c.entry)
 }
@@ -77,12 +77,10 @@ func (d *networkDialog) showCommands(opener fyne.Focusable) {
 	if !found {
 		return
 	}
-	content := container.NewVBox(sectionTitle("List"), commandRow(networkListCommand))
+	content := container.NewVBox(sectionTitle("List"), codeStrip(networkListCommand))
 	if command, ok := lima.NetworkCommand(lima.NetworkRequest{Name: network.Name, Action: lima.ActionDelete}); ok {
 		content.Add(sectionTitle(string(lima.ActionDelete)))
-		content.Add(commandRow(command))
+		content.Add(codeStrip(command))
 	}
-	area := dialog.NewCustom(commandsDialogTitle+" for network "+network.Name, "Close",
-		container.NewVScroll(content), d.window.window)
-	showDialog(d.window.window, area, troubleshootHeight, opener, nil)
+	d.window.showReadingModal(commandsDialogTitle+" for network "+network.Name, "Equivalent limactl network commands", content, opener)
 }

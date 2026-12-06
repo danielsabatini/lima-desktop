@@ -84,15 +84,6 @@ func commandRow(command string) fyne.CanvasObject {
 	return container.NewBorder(nil, nil, nil, container.NewCenter(button), label)
 }
 
-// pathRow shows a file path on one line, scrolling if needed, with a button to
-// copy it.
-func pathRow(path string) fyne.CanvasObject {
-	label := widget.NewLabelWithStyle(path, fyne.TextAlignLeading, fyne.TextStyle{Monospace: true})
-	label.Selectable = true
-	button := NewCopyButton(func() string { return path })
-	return container.NewBorder(nil, nil, nil, container.NewCenter(button), container.NewHScroll(label))
-}
-
 // documentationLink returns a link to a fixed official page. An address that
 // cannot be parsed is shown as text.
 func documentationLink(text, address string) fyne.CanvasObject {

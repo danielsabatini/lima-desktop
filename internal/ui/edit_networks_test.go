@@ -22,6 +22,7 @@ func TestEditListsTheNetworksOfLima(t *testing.T) {
 	fake := networkServices()
 	window := openWindow(t, fake)
 	d := openEdit(t, window, "db")
+	d.sections.Select(2)
 
 	assertShows(t, window, "Networks", limaConnectionLabel, networkEditNote)
 	// lab is the user-v2 network of eth0. Only user-v2 networks are offered:
@@ -43,6 +44,7 @@ func TestEditShowsTheDefaultUserModeNetwork(t *testing.T) {
 	fake.instances[0].Networks = nil
 	window := openWindow(t, fake)
 	d := openEdit(t, window, "db")
+	d.sections.Select(2)
 	if d.primary.Selected != defaultUserModeNetwork || !d.confirm.Disabled() {
 		t.Errorf("primary = %q, save = %t", d.primary.Selected, !d.confirm.Disabled())
 	}
@@ -55,12 +57,14 @@ func TestEditDisconnectsANetworkConnectedWithTheCLI(t *testing.T) {
 	fake.instances[0].Networks = []lima.InstanceNetwork{{Lima: "bridged"}}
 	window := openWindow(t, fake)
 	d := openEdit(t, window, "db")
+	d.sections.Select(2)
 
 	assertShows(t, window, additionalNetworksLabel, "bridged (bridged)")
 	if d.primary.Selected != defaultUserModeNetwork {
 		t.Errorf("primary = %q", d.primary.Selected)
 	}
 	networkCheck(t, d, "bridged").SetChecked(false)
+	d.sections.Select(3)
 	assertShows(t, window, `--set 'del(.networks[] | select(.lima == "bridged"))'`)
 	d.submit()
 
@@ -80,7 +84,9 @@ func TestEditSwitchesEth0ToAUserV2Network(t *testing.T) {
 	fake.instances[0].Networks = nil
 	window := openWindow(t, fake)
 	d := openEdit(t, window, "db")
+	d.sections.Select(2)
 	d.primary.SetSelected("user-v2 (192.168.104.0/24)")
+	d.sections.Select(3)
 	assertShows(t, window, `--set '.networks = (.networks // []) + [{"lima": "user-v2"}]'`)
 	d.submit()
 	if len(fake.edited) != 1 || !slices.Equal(fake.edited[0].AttachNetworks, []string{"user-v2"}) {
@@ -92,6 +98,7 @@ func TestEditChangesTheUserV2NetworkOfEth0(t *testing.T) {
 	fake := networkServices()
 	window := openWindow(t, fake)
 	d := openEdit(t, window, "db")
+	d.sections.Select(2)
 	d.primary.SetSelected("user-v2 (192.168.104.0/24)")
 	request, _, _, _, valid, _ := d.request()
 	if !valid || !slices.Equal(request.AttachNetworks, []string{"user-v2"}) ||
@@ -107,6 +114,7 @@ func TestEditRefusesAConnectionThatLimaWouldNotUse(t *testing.T) {
 	fake.instances[0].Networks = []lima.InstanceNetwork{{Lima: "user-v2"}, {Lima: "lab"}}
 	window := openWindow(t, fake)
 	d := openEdit(t, window, "db")
+	d.sections.Select(2)
 	if d.primary.Selected != "user-v2 (192.168.104.0/24)" {
 		t.Fatalf("primary = %q", d.primary.Selected)
 	}
@@ -133,6 +141,7 @@ func TestEditIsDiscardedWhenTheNetworkIsGone(t *testing.T) {
 	fake.instances[0].Networks = nil
 	window := openWindow(t, fake)
 	d := openEdit(t, window, "db")
+	d.sections.Select(2)
 	d.primary.SetSelected("lab (192.168.42.0/24)")
 	fake.networks = builtInNetworks()
 
@@ -154,6 +163,7 @@ func TestEditShowsMissingAndInvalidNetworks(t *testing.T) {
 		lima.Network{Name: "lima:v2", Mode: lima.NetworkModeUserV2})
 	window := openWindow(t, fake)
 	d := openEdit(t, window, "db")
+	d.sections.Select(2)
 
 	assertShows(t, window, "gone (missing)")
 	if check := networkCheck(t, d, "gone"); !check.Checked || check.Disabled() {
@@ -189,6 +199,7 @@ func TestEditKeepsTheNetworksItCannotRead(t *testing.T) {
 		test.change(fake)
 		window := openWindow(t, fake)
 		d := openEdit(t, window, "db")
+		d.sections.Select(2)
 		assertShows(t, window, test.want)
 		if len(d.networkChecks) != 0 || d.primary != nil {
 			t.Errorf("%s: check boxes offered", name)

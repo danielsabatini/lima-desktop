@@ -11,13 +11,8 @@ import (
 
 const (
 	// UnknownDisk is the free space when it cannot be measured.
-	UnknownDisk = -1
-	// defaultTemplate, defaultCPUs, defaultMemoryGiB and defaultDiskGiB are the
-	// ones of Lima, reduced when the computer is smaller.
-	defaultTemplate  = "default"
-	defaultCPUs      = 4
-	defaultMemoryGiB = 4
-	defaultDiskGiB   = 100
+	UnknownDisk     = -1
+	defaultTemplate = "default"
 )
 
 // HostResources is what the computer has. A limit that is unknown is not imposed.
@@ -48,16 +43,18 @@ func gibibytes(bytes uint64) int {
 // Defaults returns the initial values of a new instance (FR-011).
 func Defaults(host HostResources) lima.CreateRequest {
 	request := lima.CreateRequest{
-		Template: defaultTemplate, CPUs: defaultCPUs, MemoryGiB: defaultMemoryGiB, DiskGiB: defaultDiskGiB,
+		Template: defaultTemplate, CPUs: 1, MemoryGiB: 2, DiskGiB: 10,
 	}
-	if host.CPUs > 0 {
-		request.CPUs = min(defaultCPUs, host.CPUs)
-	}
+	request.MemoryGiB = defaultMemoryForHost(host, request.MemoryGiB)
+	return request
+}
+
+func defaultMemoryForHost(host HostResources, preferred int) int {
 	// Half of the memory is left to the computer.
 	if host.MemoryGiB > 0 {
-		request.MemoryGiB = max(1, min(defaultMemoryGiB, host.MemoryGiB/2))
+		return max(1, min(preferred, host.MemoryGiB/2))
 	}
-	return request
+	return preferred
 }
 
 // CheckName explains why a name cannot be used for a new instance, or returns ""

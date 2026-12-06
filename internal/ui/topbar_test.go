@@ -89,11 +89,23 @@ func TestHelpDialogContentAndFocus(t *testing.T) {
 	} {
 		window.window.Resize(size)
 		test.Tap(window.bar.help)
-		assertShows(t, window, "Help", "Action icons", "Keyboard shortcuts", "Ctrl+R", "Ctrl+]",
-			"Settings (gear) with Troubleshoot", "Disks (hard disk)",
-			"Networks (connected nodes)", "Resources (activity pulse)",
-			"Closing Lima Desktop never stops virtual machines", "Lima documentation")
+		assertShows(t, window, "Help", "Action icons", "Settings (gear) with Troubleshoot",
+			"Disks (hard disk)", "Networks (connected nodes)", "Resources (activity pulse)")
 		assertHides(t, window, "wrench")
+
+		var sections *keyList
+		walk(window.window.Canvas().Overlays().Top(), func(object fyne.CanvasObject) {
+			if list, ok := object.(*keyList); ok {
+				sections = list
+			}
+		})
+		if sections == nil {
+			t.Fatalf("%v: Help has no section list", size)
+		}
+		sections.Select(1)
+		assertShows(t, window, "Keyboard shortcuts", "Ctrl+R", "Ctrl+]")
+		sections.Select(2)
+		assertShows(t, window, "Closing Lima Desktop never stops virtual machines", "Lima documentation")
 
 		closeBtn := findButton(t, window, "Close")
 		pos := fyne.CurrentApp().Driver().AbsolutePositionForObject(closeBtn)

@@ -8,7 +8,6 @@ import (
 
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/container"
-	"fyne.io/fyne/v2/dialog"
 	"fyne.io/fyne/v2/layout"
 	"fyne.io/fyne/v2/theme"
 	"fyne.io/fyne/v2/widget"
@@ -41,8 +40,9 @@ const (
 // createDialog asks for the data of a new instance. The resources of the computer
 // are measured away from the interface when it opens.
 type createDialog struct {
-	window *Window
-	shown  *dialog.CustomDialog
+	window   *Window
+	shown    *modalDialog
+	sections *keyList
 	// ready reports that the form is filled and may be checked.
 	ready    bool
 	host     inventory.HostResources
@@ -73,8 +73,9 @@ func (w *Window) showCreation(opener fyne.Focusable) {
 	d := &createDialog{window: w}
 	w.creating = d
 
-	d.cancel = newKeyButton("Cancel", theme.CancelIcon(), d.close, d.close)
-	d.confirm = newKeyButton(createLabel, theme.ConfirmIcon(), d.submit, d.close)
+	d.cancel = newKeyButton("Cancel", nil, d.close, d.close)
+	d.cancel.Importance = widget.LowImportance
+	d.confirm = newKeyButton(createLabel, nil, d.submit, d.close)
 	d.confirm.Importance = widget.HighImportance
 	d.confirm.Disable()
 
@@ -84,15 +85,25 @@ func (w *Window) showCreation(opener fyne.Focusable) {
 	d.loading = container.NewCenter(container.NewVBox(d.activity, message))
 	d.failure = newProblemView("", d.load)
 	d.form = d.newForm()
+	title, subtitle := modalTitle("")
+	sections := []modalSection{
+		{name: "General", summary: "Choose template, name and allocated resources"},
+		{name: "Options", summary: "Folder sharing, startup and deletion protection"},
+		{name: "CLI command", summary: "Equivalent command Lima Desktop will run"},
+	}
+	d.sections = modalSectionList(sections, title, subtitle, d.form, d.close)
+	sidebar := modalSidebar(newInstanceLabel, "From a Lima template", settingsSectionWidth, d.sections)
 
 	body := container.NewStack(d.loading, d.failure.content, d.form)
-	d.shown = dialog.NewCustomWithoutButtons(newInstanceLabel, container.NewVScroll(body), w.window)
-	d.shown.SetButtons([]fyne.CanvasObject{d.cancel, d.confirm})
-	showDialog(w.window, d.shown, createDialogHeight, opener, nil, func() {
+	d.shown = buildModal(w.window, modalOptions{
+		title: title, subtitle: subtitle, body: body, sidebar: sidebar,
+		tone: widget.MediumImportance, footerNote: wrappedCaption(downloadNotice),
+		actions: func(func()) []fyne.CanvasObject { return []fyne.CanvasObject{d.cancel, d.confirm} },
+	})
+	showSizedDialog(w.window, d.shown, fyne.NewSize(disksDialogWidth, createDialogHeight), opener, nil, func() {
 		d.image.stopInspection()
 		w.creating = nil
 	})
-	d.shown.Resize(fyne.NewSize(createDialogWidth, createDialogHeight))
 	d.load()
 }
 
@@ -117,37 +128,34 @@ func (d *createDialog) newForm() *fyne.Container {
 	d.location.Truncation = fyne.TextTruncateEllipsis
 	d.cpusTitle, d.memoryTitle = captionLabel(""), captionLabel("")
 
-	d.share = newKeyCheck(shareLabel, func(bool) { d.update() }, d.close)
-	d.start = newKeyCheck(startLabel, nil, d.close)
+	d.share = newKeyCheck("", func(bool) { d.update() }, d.close)
+	d.start = newKeyCheck("", nil, d.close)
 	d.start.SetChecked(true)
-	d.protect = newKeyCheck(protectLabel, func(bool) { d.update() }, d.close)
+	d.protect = newKeyCheck("", func(bool) { d.update() }, d.close)
 
 	d.command = widget.NewLabelWithStyle("", fyne.TextAlignLeading, fyne.TextStyle{Monospace: true})
 	d.command.Selectable = true
-	d.command.Wrapping = fyne.TextWrapWord
+	d.command.Wrapping = fyne.TextWrapBreak
 	d.copy = NewCopyButton(func() string { return d.command.Text })
 
 	resources := container.New(columns{},
 		titled(d.cpusTitle, d.cpus),
 		titled(d.memoryTitle, d.memory),
 		titled(captionLabel("Disk GiB ("+strconv.Itoa(lima.MinimumDiskGiB)+" or more)"), d.disk))
-	return container.NewVBox(
-		titled(captionLabel("Template"), d.template),
-		d.image.section,
-		titled(captionLabel("Name"), d.name),
-		d.nameProblem,
-		titled(captionLabel(locationLabel), d.location),
-		resources,
-		captionLabel(diskNotice),
-		d.resourceProblem,
-		d.diskWarning,
-		d.share,
-		d.reason,
-		d.start,
-		d.protect,
-		captionLabel(downloadNotice),
-		titled(captionLabel(equivalentCommand),
-			container.NewBorder(nil, nil, nil, container.NewCenter(d.copy), d.command)),
+	return container.NewStack(
+		modalFormPage(titled(captionLabel("Template"), d.template), d.image.section,
+			titled(captionLabel("Name"), d.name), d.nameProblem,
+			titled(captionLabel(locationLabel), d.location), resources, captionLabel(diskNotice),
+			d.resourceProblem, d.diskWarning),
+		modalFormPage(
+			settingRow(shareLabel, "By default the instance has no access to folders on this computer", d.share),
+			d.reason,
+			widget.NewSeparator(),
+			settingRow(startLabel, "Boot the VM immediately once Lima finishes creating it", d.start),
+			widget.NewSeparator(),
+			settingRow(protectLabel, "Require unprotecting before the instance can be deleted", d.protect),
+		),
+		modalFormPage(captionLabel(equivalentCommand), modalCommandField(d.command, d.copy)),
 	)
 }
 
@@ -273,7 +281,9 @@ func (d *createDialog) fill(templates []lima.Template, host inventory.HostResour
 	d.ready = true
 	d.showPart(d.form)
 	d.update()
-	d.window.window.Canvas().Focus(d.name)
+	if d.form.Objects[0].Visible() {
+		d.window.window.Canvas().Focus(d.name)
+	}
 }
 
 func limitText(maximum int) string {

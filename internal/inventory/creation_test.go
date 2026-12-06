@@ -177,13 +177,13 @@ func TestDefaultsRespectTheComputer(t *testing.T) {
 		host         HostResources
 		cpus, memory int
 	}{
-		"large":   {HostResources{CPUs: 8, MemoryGiB: 31}, 4, 4},
-		"small":   {HostResources{CPUs: 2, MemoryGiB: 4}, 2, 2},
+		"large":   {HostResources{CPUs: 8, MemoryGiB: 31}, 1, 2},
+		"small":   {HostResources{CPUs: 2, MemoryGiB: 4}, 1, 2},
 		"tiny":    {HostResources{CPUs: 1, MemoryGiB: 1}, 1, 1},
-		"unknown": {HostResources{}, 4, 4},
+		"unknown": {HostResources{}, 1, 2},
 	} {
 		got := Defaults(test.host)
-		want := lima.CreateRequest{Template: "default", CPUs: test.cpus, MemoryGiB: test.memory, DiskGiB: 100}
+		want := lima.CreateRequest{Template: "default", CPUs: test.cpus, MemoryGiB: test.memory, DiskGiB: 10}
 		if got != want {
 			t.Errorf("%s: Defaults() = %+v, want %+v", name, got, want)
 		}

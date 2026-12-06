@@ -88,6 +88,9 @@ func TestHostIOLayoutFit(t *testing.T) {
 			window.window.Resize(size)
 			openResourcesDialog(t, window)
 			assertCloseFits(t, window, choice, size, "Resources")
+			if need, have := window.resourcing.body.Content.MinSize().Height, window.resourcing.body.Size().Height; need > have {
+				t.Errorf("%s %v: Resources needs vertical scroll (content %v > viewport %v)", choice, size, need, have)
+			}
 			pressKey(window, fyne.KeyEscape)
 		}
 	}

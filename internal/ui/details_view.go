@@ -171,7 +171,7 @@ func newDetailsView(
 	view.notes.SizeName = theme.SizeNameCaptionText
 	view.information = newFrame(container.NewVBox(
 		sectionTitle(informationTitle), reasons, view.problem, view.notes))
-	view.empty = container.NewCenter(widget.NewLabel(noSelectionMessage))
+	view.empty = modalEmptyState(instanceIcon(), widget.NewLabel(noSelectionMessage))
 	// The scroll is only needed for what Lima may add, such as long problems. The
 	// padding keeps the content away from the divider.
 	view.panel = container.NewBorder(view.body, nil, nil, nil, view.information)

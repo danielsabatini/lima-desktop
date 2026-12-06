@@ -56,6 +56,7 @@ func TestLocalInstallationImage(t *testing.T) {
 	assertShows(t, w, "Choose a file on this computer, not an address.")
 	available = true
 	d.image.path.SetText(chosen)
+	d.disk.SetText("100")
 	if d.confirm.Disabled() || !strings.Contains(d.command.Text, `"~/My images/win.iso"`) {
 		t.Fatalf("Create disabled or incorrect command: %q", d.command.Text)
 	}
@@ -225,7 +226,7 @@ func TestCreationDialogStartsSafe(t *testing.T) {
 	if d.template.Selected != "default" || !slices.Equal(d.template.Options, fake.templates) {
 		t.Errorf("template = %q of %v", d.template.Selected, d.template.Options)
 	}
-	if got := []string{d.cpus.Text, d.memory.Text, d.disk.Text}; !slices.Equal(got, []string{"4", "4", "100"}) {
+	if got := []string{d.cpus.Text, d.memory.Text, d.disk.Text}; !slices.Equal(got, []string{"1", "2", "10"}) {
 		t.Errorf("resources = %v", got)
 	}
 	if d.share.Checked || !d.start.Checked || !d.confirm.Disabled() || !d.copy.Disabled() {
@@ -233,12 +234,15 @@ func TestCreationDialogStartsSafe(t *testing.T) {
 	}
 	assertShows(t, window, "New instance", "Template", "Name", "Location", "/home/user/.lima/<name>",
 		"CPUs (1 to 8)", "Memory GiB (1 to 31)", "Disk GiB (5 or more)",
-		"Share my home folder with the instance (read-only)", "Start after creating",
-		"Creating may download a system image from the network.", "Equivalent command",
-		"limactl create --name=<name> --cpus=4 --memory=4 --disk=100 --mount-none template:default")
+		"Creating may download a system image from the network.")
 	if window.window.Canvas().Focused() != d.name {
 		t.Error("the name does not have the focus")
 	}
+	d.sections.Select(1)
+	assertShows(t, window, "Share my home folder with the instance (read-only)", "Start after creating")
+	d.sections.Select(2)
+	assertShows(t, window, "Equivalent command",
+		"limactl create --name=<name> --cpus=1 --memory=2 --disk=10 --mount-none template:default")
 }
 
 func TestCreationDialogFollowsTheName(t *testing.T) {
@@ -259,9 +263,10 @@ func TestCreationDialogFollowsTheName(t *testing.T) {
 	d.name.SetText("dev")
 	d.template.SetSelected("alpine")
 
-	assertShows(t, window, "/home/user/.lima/dev",
-		"limactl create --name=dev --cpus=4 --memory=4 --disk=100 --mount-none template:alpine")
+	assertShows(t, window, "/home/user/.lima/dev")
 	assertHides(t, window, "already exists")
+	d.sections.Select(2)
+	assertShows(t, window, "limactl create --name=dev --cpus=1 --memory=2 --disk=10 --mount-none template:alpine")
 	if d.confirm.Disabled() || d.copy.Disabled() {
 		t.Error("a valid request cannot be created")
 	}
@@ -276,7 +281,10 @@ func TestCreationDialogExplainsResources(t *testing.T) {
 	d.disk.SetText("4")
 
 	assertShows(t, window, "CPUs must be a whole number from 1 to 8.",
-		"Disk must be a whole number of GiB, 5 or more.", "Fix the values above to see the command.")
+		"Disk must be a whole number of GiB, 5 or more.")
+	d.sections.Select(2)
+	assertShows(t, window, "Fix the values above to see the command.")
+	d.sections.Select(0)
 	if !d.confirm.Disabled() {
 		t.Error("invalid resources can be created")
 	}
@@ -284,7 +292,9 @@ func TestCreationDialogExplainsResources(t *testing.T) {
 	d.cpus.SetText("2")
 	d.disk.SetText("500")
 
-	assertShows(t, window, "The disk is larger than the free space (144 GiB).", "--disk=500")
+	assertShows(t, window, "The disk is larger than the free space (144 GiB).")
+	d.sections.Select(2)
+	assertShows(t, window, "--disk=500")
 	if d.confirm.Disabled() {
 		t.Error("a large disk blocks the creation")
 	}
@@ -349,7 +359,7 @@ func TestCreationIsFollowedInTheActivity(t *testing.T) {
 	if len(window.listing.instances) != 3 || len(fake.ran) != 0 {
 		t.Errorf("instances = %d, actions = %v", len(window.listing.instances), fake.ran)
 	}
-	want := lima.CreateRequest{Name: "dev", Template: "default", CPUs: 4, MemoryGiB: 4, DiskGiB: 100}
+	want := lima.CreateRequest{Name: "dev", Template: "default", CPUs: 1, MemoryGiB: 2, DiskGiB: 10}
 	if !slices.Equal(fake.created, []lima.CreateRequest{want}) {
 		t.Errorf("created = %+v", fake.created)
 	}
@@ -362,6 +372,7 @@ func TestStartAfterCreating(t *testing.T) {
 	d := openCreation(t, window)
 	d.name.SetText("dev")
 	d.share.SetChecked(true)
+	d.sections.Select(2)
 	assertShows(t, window, "--mount-only=/home/user")
 	test.Tap(d.confirm)
 
@@ -499,6 +510,7 @@ func TestDialogWaitsForTheTemplatesBeingRead(t *testing.T) {
 	for _, work := range *held {
 		work()
 	}
+	d.sections.Select(2)
 	assertShows(t, window, "Equivalent command")
 	if fake.templateLoads != 1 {
 		t.Errorf("loads = %d", fake.templateLoads)
@@ -540,6 +552,7 @@ func TestTemplatesFailure(t *testing.T) {
 	fake.templatesErr = nil
 	test.Tap(findButton(t, window, "Try again"))
 
+	d.sections.Select(2)
 	assertShows(t, window, "Equivalent command")
 	// When starting, when opening and when trying again.
 	if fake.templateLoads != 3 {
@@ -557,6 +570,7 @@ func TestHomeThatCannotBeShared(t *testing.T) {
 	if !d.share.Disabled() {
 		t.Error("the folder can be shared")
 	}
+	d.sections.Select(1)
 	assertShows(t, window, "Your home folder cannot be shared because of its path.")
 }
 

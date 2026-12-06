@@ -9,8 +9,6 @@ import (
 
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/container"
-	"fyne.io/fyne/v2/dialog"
-	"fyne.io/fyne/v2/theme"
 	"fyne.io/fyne/v2/widget"
 
 	"lima-desktop/internal/inventory"
@@ -19,7 +17,7 @@ import (
 
 const (
 	saveLabel            = "Save"
-	editDialogTitle      = "Edit instance "
+	editDialogTitle      = "Edit instance"
 	editDialogHeight     = 500
 	noChangesCommand     = "Make a change above to see the command."
 	protectedRenameNote  = "Protected instances cannot be renamed. Use Unprotect first."
@@ -40,7 +38,7 @@ const (
 	unknownNetworksNote = "The networks of this instance are unknown, so they cannot be changed here."
 	disksSectionLabel   = "Disks"
 	rootDiskLabel       = "Root disk (boot)"
-	rootDiskNote        = "Always attached. Change its size in Disk GiB above."
+	rootDiskNote        = "Always attached. Change its size in General."
 	limaConnectionLabel = "Lima connection (eth0)"
 	limaConnectionNote  = "Used by Lima for SSH and port forwarding. The default user-mode network " +
 		"or a user-v2 network."
@@ -51,7 +49,8 @@ const (
 type editDialog struct {
 	window       *Window
 	instance     lima.Instance
-	shown        *dialog.CustomDialog
+	shown        *modalDialog
+	sections     *keyList
 	form         *fyne.Container
 	host         inventory.HostResources
 	minDisk      int
@@ -114,15 +113,32 @@ func (w *Window) showEdit(name string, opener fyne.Focusable) {
 	d := &editDialog{window: w, instance: instances[index]}
 	w.editing = d
 
-	d.cancel = newKeyButton("Cancel", theme.CancelIcon(), d.close, d.close)
-	d.confirm = newKeyButton(saveLabel, theme.ConfirmIcon(), d.submit, d.close)
+	d.cancel = newKeyButton("Cancel", nil, d.close, d.close)
+	d.cancel.Importance = widget.LowImportance
+	d.confirm = newKeyButton(saveLabel, nil, d.submit, d.close)
 	d.confirm.Importance = widget.HighImportance
 	d.confirm.Disable()
 
 	d.form = d.newForm()
-	d.shown = dialog.NewCustomWithoutButtons(editDialogTitle+d.instance.Name, container.NewVScroll(d.form), w.window)
-	d.shown.SetButtons([]fyne.CanvasObject{d.cancel, d.confirm})
-	showSizedDialog(w.window, d.shown, fyne.NewSize(createDialogWidth, editDialogHeight), opener, nil,
+	title, subtitle := modalTitle("")
+	sections := []modalSection{
+		{name: "General", summary: "Name, allocated resources and graphical display"},
+		{name: "Storage", summary: "Shared folders, root disk and additional Lima disks"},
+		{name: networksTitle, summary: "Lima connection (eth0) and additional networks"},
+		{name: "CLI command", summary: "Equivalent command for the pending changes"},
+	}
+	d.sections = modalSectionList(sections, title, subtitle, d.form, d.close)
+	sidebar := modalSidebar(editDialogTitle, d.instance.Name+" · "+string(d.instance.State), settingsSectionWidth, d.sections)
+	var footerNote fyne.CanvasObject
+	if d.instance.Protected {
+		footerNote = wrappedCaption(protectedRenameNote)
+	}
+	d.shown = buildModal(w.window, modalOptions{
+		title: title, subtitle: subtitle, body: d.form, sidebar: sidebar,
+		tone: widget.MediumImportance, footerNote: footerNote,
+		actions: func(func()) []fyne.CanvasObject { return []fyne.CanvasObject{d.cancel, d.confirm} },
+	})
+	showSizedDialog(w.window, d.shown, fyne.NewSize(disksDialogWidth, editDialogHeight), opener, nil,
 		func() { w.editing = nil })
 	d.load()
 }
@@ -141,8 +157,8 @@ func (d *editDialog) newForm() *fyne.Container {
 	d.resourceProblem = problemLabel(widget.DangerImportance)
 	d.diskWarning = problemLabel(widget.WarningImportance)
 
-	d.share = newKeyCheck(shareLabel, func(bool) { d.update() }, d.close)
-	d.display = newKeyCheck(displayLabel, func(bool) { d.update() }, d.close)
+	d.share = newKeyCheck("", func(bool) { d.update() }, d.close)
+	d.display = newKeyCheck("", func(bool) { d.update() }, d.close)
 	d.displayNote = problemLabel(widget.MediumImportance)
 	setProblem(d.displayNote, displayNote)
 	d.disksBox = container.NewVBox()
@@ -159,31 +175,25 @@ func (d *editDialog) newForm() *fyne.Container {
 
 	d.command = widget.NewLabelWithStyle("", fyne.TextAlignLeading, fyne.TextStyle{Monospace: true})
 	d.command.Selectable = true
-	d.command.Wrapping = fyne.TextWrapWord
+	d.command.Wrapping = fyne.TextWrapBreak
 	d.copy = NewCopyButton(func() string { return d.command.Text })
 
 	resources := container.New(columns{},
 		titled(d.cpusTitle, d.cpus),
 		titled(d.memoryTitle, d.memory),
 		titled(d.diskTitle, d.disk))
-	return container.NewVBox(
-		titled(captionLabel("Name"), d.name),
-		d.nameProblem,
-		d.nameNote,
-		resources,
-		captionLabel(diskOnlyGrowsLabel),
-		d.resourceProblem,
-		d.diskWarning,
-		d.share,
-		d.shareReason,
-		d.replaceWarning,
-		d.display,
-		d.displayNote,
-		sectionTitle(disksSectionLabel), d.rootDisk, captionLabel(rootDiskNote),
-		captionLabel(additionalDisksLabel), d.disksBox, d.diskProblem,
-		sectionTitle(networksTitle), d.networksBox, d.networkProblem, d.primaryProblem,
-		titled(captionLabel(equivalentCommand),
-			container.NewBorder(nil, nil, nil, container.NewCenter(d.copy), d.command)),
+	displayRow := container.NewBorder(nil, nil, nil, container.NewCenter(d.display),
+		compactBox(sectionTitle(displayLabel), d.displayNote))
+	shareRow := settingRow(shareLabel, "By default the instance cannot access files from this computer", d.share)
+	return container.NewStack(
+		modalFormPage(titled(captionLabel("Name"), d.name), d.nameProblem, d.nameNote,
+			resources, captionLabel(diskOnlyGrowsLabel), d.resourceProblem, d.diskWarning,
+			widget.NewSeparator(), displayRow),
+		modalFormPage(shareRow, d.shareReason, d.replaceWarning, widget.NewSeparator(),
+			sectionTitle(disksSectionLabel), d.rootDisk, captionLabel(rootDiskNote),
+			captionLabel(additionalDisksLabel), d.disksBox, d.diskProblem),
+		modalFormPage(d.networksBox, d.networkProblem, d.primaryProblem),
+		modalFormPage(captionLabel(equivalentCommand), modalCommandField(d.command, d.copy)),
 	)
 }
 
@@ -469,6 +479,9 @@ func (d *editDialog) fill(host inventory.HostResources) {
 	}
 	d.ready = true
 	d.update()
+	if !d.form.Objects[0].Visible() {
+		return
+	}
 	if d.instance.Protected {
 		d.window.window.Canvas().Focus(d.cpus)
 	} else {

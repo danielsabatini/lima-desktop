@@ -219,7 +219,7 @@ func metricTile(caption fyne.CanvasObject) (fyne.CanvasObject, *widget.Label) {
 	value.Selectable = true
 	value.TextStyle = fyne.TextStyle{Bold: true}
 	value.Wrapping = fyne.TextWrapWord
-	return container.New(layout.NewCustomPaddedVBoxLayout(0), caption, value), value
+	return tightBox(caption, value), value
 }
 
 // addRateGrid appends the 2×2 grid of disk and network rates to box and
@@ -251,34 +251,6 @@ func newDisabledNote(text string, onOpenSettings func()) *fyne.Container {
 func keyValueRow(caption string) (fyne.CanvasObject, *widget.Label) {
 	value := newCardValueLabel()
 	return container.NewBorder(nil, nil, detailCaptionLabel(caption), value), value
-}
-
-// cardHeader shows an icon, a title with a subtitle and, when given, a state
-// on the right.
-func cardHeader(icon fyne.Resource, title, subtitle, state *widget.Label) fyne.CanvasObject {
-	var right fyne.CanvasObject
-	if state != nil {
-		right = container.NewCenter(state)
-	}
-	return container.NewBorder(nil, nil,
-		container.NewCenter(widget.NewIcon(icon)),
-		right,
-		compactBox(title, subtitle),
-	)
-}
-
-func newCardTitle(text string) *widget.Label {
-	label := widget.NewLabel(text)
-	label.SizeName = theme.SizeNameSubHeadingText
-	label.TextStyle = fyne.TextStyle{Bold: true}
-	label.Truncation = fyne.TextTruncateEllipsis
-	return label
-}
-
-func newCardSubtitle(text string) *widget.Label {
-	label := detailCaptionLabel(text)
-	label.Truncation = fyne.TextTruncateEllipsis
-	return label
 }
 
 func newStatusLabel() *widget.Label {

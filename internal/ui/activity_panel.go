@@ -198,12 +198,12 @@ type activityRow struct {
 	kind      *widget.Label
 	instance  *widget.Label
 	action    *widget.Label
-	icon      *widget.Icon
+	badge     *activityBadge
 	status    *widget.Label
 	duration  *widget.Label
 	details   *widget.Button
 	operation inventory.Operation
-	// state is the one whose icon is shown.
+	// state is the one whose badge is shown.
 	state   inventory.State
 	content fyne.CanvasObject
 	// lines are those of the steps, reused between refreshes.
@@ -219,13 +219,13 @@ type activityRow struct {
 func newActivityRow(onDetails func(inventory.Operation, fyne.Focusable)) *activityRow {
 	row := &activityRow{
 		started: captionLabel(""), kind: captionLabel(""), instance: captionLabel(""), action: captionLabel(""),
-		icon: widget.NewIcon(nil), status: captionLabel(""),
+		badge: newActivityBadge(), status: captionLabel(""),
 		duration: captionLabel(""),
 	}
 	row.instance.Truncation = fyne.TextTruncateEllipsis
 	row.details = widget.NewButton("Show details", nil)
 	row.details.OnTapped = func() { onDetails(row.operation, row.details) }
-	status := container.NewBorder(nil, nil, container.NewCenter(row.icon), nil, row.status)
+	status := container.NewBorder(nil, nil, container.NewCenter(row.badge), nil, row.status)
 	row.toggle = widget.NewButton(showStepsLabel, row.toggleSteps)
 	row.toggle.Hide()
 	columns := newActivityColumns(row.started, row.kind, row.instance, row.action, status, row.duration,
@@ -249,18 +249,19 @@ func (r *activityRow) show(operation inventory.Operation, now time.Time) {
 
 	status := statusText(operation, now)
 	setText(r.status, status)
-	// A running operation without problems needs only its verb.
 	attention := needsAttention(status)
-	setVisible(r.icon, !operation.Active() || attention)
 	setVisible(r.details, attention)
 	shown := operation.State
 	if operation.Active() {
-		// The only icon of an active operation is the warning of a delay.
-		shown = inventory.StateUnconfirmed
+		if attention {
+			shown = inventory.StateUnconfirmed
+		} else {
+			shown = inventory.StateRunning
+		}
 	}
 	if r.state != shown {
 		r.state = shown
-		r.icon.SetResource(resultIcon(shown))
+		r.badge.setState(shown)
 	}
 }
 

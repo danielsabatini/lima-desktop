@@ -145,6 +145,26 @@ func TestThemeContrast(t *testing.T) {
 	}
 }
 
+func TestDialogSurfaceContrast(t *testing.T) {
+	brand := newTheme(themeSystem)
+	pairs := map[fyne.ThemeColorName]fyne.ThemeColorName{
+		colorSurfaceTint:         theme.ColorNameForeground,
+		theme.ColorNameSelection: theme.ColorNamePrimary,
+		colorSuccessSurface:      theme.ColorNameSuccess,
+		colorWarningSurface:      theme.ColorNameWarning,
+		colorDangerSurface:       theme.ColorNameError,
+	}
+	for name, variant := range variants {
+		for surface, foreground := range pairs {
+			bg := color.NRGBAModel.Convert(brand.Color(surface, variant)).(color.NRGBA)
+			fg := color.NRGBAModel.Convert(brand.Color(foreground, variant)).(color.NRGBA)
+			if ratio := contrast(bg, fg); ratio < 4.5 {
+				t.Errorf("%s %s contrast = %.2f, want at least 4.5", name, surface, ratio)
+			}
+		}
+	}
+}
+
 // drawnColor returns how a named color of the contract appears on screen.
 func drawnColor(brand fyne.Theme, variant fyne.ThemeVariant) func(string) color.NRGBA {
 	lookup := func(name fyne.ThemeColorName) color.NRGBA {

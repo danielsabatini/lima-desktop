@@ -74,9 +74,9 @@ func TestStartingStaysAVerb(t *testing.T) {
 		fake.instances[0].State = state
 		window.refresh()
 		row := window.activity.row(0)
-		if row.status.Text != "Starting…" || row.icon.Visible() || row.details.Visible() {
-			t.Errorf("%s: status = %q, icon = %t, details = %t",
-				state, row.status.Text, row.icon.Visible(), row.details.Visible())
+		if row.status.Text != "Starting…" || row.state != inventory.StateRunning || row.details.Visible() {
+			t.Errorf("%s: status = %q, state = %v, details = %t",
+				state, row.status.Text, row.state, row.details.Visible())
 		}
 	}
 }
@@ -94,8 +94,8 @@ func TestSlowOperationIsAWarningWithDetails(t *testing.T) {
 	fake.tick(t)
 
 	row := window.activity.row(0)
-	if row.status.Text != "Warning" || !row.icon.Visible() || !row.details.Visible() {
-		t.Fatalf("status = %q, icon = %t, details = %t", row.status.Text, row.icon.Visible(), row.details.Visible())
+	if row.status.Text != "Warning" || row.state != inventory.StateUnconfirmed || !row.details.Visible() {
+		t.Fatalf("status = %q, state = %v, details = %t", row.status.Text, row.state, row.details.Visible())
 	}
 	test.Tap(row.details)
 	assertShows(t, window, "Start db", slowMessage, "Starting…", "Lima reports: Broken")

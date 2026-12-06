@@ -11,9 +11,6 @@ import (
 
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/container"
-	"fyne.io/fyne/v2/dialog"
-	"fyne.io/fyne/v2/layout"
-	"fyne.io/fyne/v2/theme"
 	"fyne.io/fyne/v2/widget"
 
 	"lima-desktop/internal/inventory"
@@ -36,7 +33,7 @@ const (
 type cloneDialog struct {
 	window      *Window
 	source      lima.Instance
-	shown       *dialog.CustomDialog
+	shown       *modalDialog
 	form        *fyne.Container
 	disks       []lima.Disk
 	disksReady  bool
@@ -71,15 +68,17 @@ func (w *Window) showClone(name string, opener fyne.Focusable) {
 	d := &cloneDialog{window: w, source: instances[index], token: newResetToken()}
 	w.cloning = d
 
-	d.cancel = newKeyButton("Cancel", theme.CancelIcon(), d.close, d.close)
-	d.confirm = newKeyButton(cloneLabel, theme.ContentCopyIcon(), d.submit, d.close)
+	d.cancel = newKeyButton("Cancel", nil, d.close, d.close)
+	d.cancel.Importance = widget.LowImportance
+	d.confirm = newKeyButton(cloneLabel, nil, d.submit, d.close)
 	d.confirm.Importance = widget.HighImportance
 
 	d.form = d.newForm()
 	d.name.SetText(inventory.SuggestCloneName(name, instances, w.tracker.Active))
 	d.update()
-	d.shown = dialog.NewCustomWithoutButtons(cloneDialogTitle+name, container.NewVScroll(d.form), w.window)
-	d.shown.SetButtons([]fyne.CanvasObject{d.cancel, d.confirm})
+	title, subtitle := modalHeader(cloneDialogTitle+name, "Create an independent copy of this stopped instance")
+	d.shown = newModal(w.window, title, subtitle, modalScroll(d.form), nil, widget.MediumImportance,
+		func(func()) []fyne.CanvasObject { return []fyne.CanvasObject{d.cancel, d.confirm} })
 	showSizedDialog(w.window, d.shown, fyne.NewSize(createDialogWidth, cloneDialogHeight), opener, nil,
 		func() { w.cloning = nil })
 	w.window.Canvas().Focus(d.name)
@@ -127,11 +126,7 @@ func (d *cloneDialog) newForm() *fyne.Container {
 		d.reset,
 		resetNote,
 		d.start,
-		// The button stays beside the title: the command may be long, and the
-		// scroll bar must not cover it.
-		container.NewBorder(nil, nil, captionLabel(equivalentCommand),
-			container.New(layout.NewCustomPaddedLayout(0, 0, 0, theme.Padding()*3), d.copy)),
-		d.command,
+		titled(captionLabel(equivalentCommand), modalCommandField(d.command, d.copy)),
 	)
 }
 

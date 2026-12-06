@@ -26,19 +26,21 @@ func MinimumDisk(diskBytes *int64) int {
 // EditDefaults returns the current resources of an instance in whole numbers,
 // falling back to host defaults if any field was not reported.
 func EditDefaults(instance lima.Instance, host HostResources) (cpus, memoryGiB, diskGiB int) {
-	defaults := Defaults(host)
-	cpus = defaults.CPUs
+	cpus = 4
+	if host.CPUs > 0 {
+		cpus = min(cpus, host.CPUs)
+	}
 	if instance.Resources.CPUs != nil && *instance.Resources.CPUs >= 1 {
 		cpus = *instance.Resources.CPUs
 	}
-	memoryGiB = defaults.MemoryGiB
+	memoryGiB = defaultMemoryForHost(host, 4)
 	if instance.Resources.Memory != nil && *instance.Resources.Memory > 0 {
 		memoryGiB = int(wholeGiBRoundedUp(*instance.Resources.Memory))
 	}
 	if instance.Resources.Disk != nil && *instance.Resources.Disk > 0 {
 		diskGiB = MinimumDisk(instance.Resources.Disk)
 	} else {
-		diskGiB = defaults.DiskGiB
+		diskGiB = 100
 	}
 	return cpus, memoryGiB, diskGiB
 }
