@@ -4,9 +4,12 @@ import (
 	"testing"
 
 	"fyne.io/fyne/v2"
+	"fyne.io/fyne/v2/container"
 	"fyne.io/fyne/v2/test"
 	"fyne.io/fyne/v2/theme"
 	"fyne.io/fyne/v2/widget"
+
+	"lima-desktop/internal/buildinfo"
 )
 
 func TestTopBarIconsAndOrder(t *testing.T) {
@@ -120,6 +123,60 @@ func TestHelpDialogContentAndFocus(t *testing.T) {
 			t.Errorf("%v: focus did not return to Help button", size)
 		}
 	}
+}
+
+func TestHelpAboutShowsApplicationVersionMetadata(t *testing.T) {
+	for _, choice := range []themeChoice{themeLight, themeDark} {
+		for _, size := range []fyne.Size{
+			fyne.NewSize(minimumWidth, minimumHeight), fyne.NewSize(windowWidth, windowHeight),
+		} {
+			checkHelpAbout(t, choice, size)
+		}
+	}
+}
+
+func checkHelpAbout(t *testing.T, choice themeChoice, size fyne.Size) {
+	t.Helper()
+	fake := runningAndStopped()
+	services := fake.services()
+	services.BuildInfo = buildinfo.Info{
+		Version:   "0.1.0",
+		Commit:    "97008f2",
+		BuildTime: "2026-12-05T18:00:00Z",
+		OS:        "linux",
+		Arch:      "amd64",
+	}
+	app := test.NewTempApp(t)
+	window := newWindow(app, services, fake.dispatcher())
+	t.Cleanup(window.Close)
+	app.Settings().SetTheme(newTheme(choice))
+	window.window.Resize(size)
+	window.Start()
+
+	test.Tap(window.bar.help)
+	var sections *keyList
+	walk(window.window.Canvas().Overlays().Top(), func(object fyne.CanvasObject) {
+		if list, ok := object.(*keyList); ok {
+			sections = list
+		}
+	})
+	if sections == nil {
+		t.Fatalf("%s %v: Help has no section list", choice, size)
+	}
+	sections.Select(2)
+
+	assertShows(t, window, "About Lima Desktop", "0.1.0", "97008f2", "2026-12-05T18:00:00Z", "linux/amd64")
+	// Application version must not be confused with the host Lima version shown in Activity.
+	assertShows(t, window, "Lima v2.3.0")
+	walk(window.window.Canvas().Overlays().Top(), func(object fyne.CanvasObject) {
+		scroll, ok := object.(*container.Scroll)
+		if !ok || !scroll.Visible() {
+			return
+		}
+		if need, have := scroll.Content.MinSize().Height, scroll.Size().Height; need > have {
+			t.Errorf("%s %v: About page needs vertical scroll (content %v > viewport %v)", choice, size, need, have)
+		}
+	})
 }
 
 func TestDetailsMetadataValuesAreBold(t *testing.T) {

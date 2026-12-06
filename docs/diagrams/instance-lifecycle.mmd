@@ -1,0 +1,25 @@
+stateDiagram-v2
+    [*] --> Stopped: Create / Clone
+    Stopped --> Running: Start
+    Running --> Stopped: Stop
+    Running --> Running: Restart
+    Broken --> Running: Start (recovery)
+    Stopped --> [*]: Delete (unprotected + name typed)
+
+    state Stopped {
+        [*] --> Idle
+        note right of Idle
+            Allowed: Start, Edit, Rename*,
+            Clone, Snapshots*, Protect/Unprotect,
+            Delete* (*requires unprotected)
+        end note
+    }
+
+    state Running {
+        [*] --> Active
+        note right of Active
+            Allowed: Stop, Restart, Shell,
+            Console (QEMU Linux), Display (VNC),
+            Instance monitoring, Protect/Unprotect
+        end note
+    }

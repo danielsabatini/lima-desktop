@@ -1,0 +1,6 @@
+flowchart LR
+    Specify["1. Specify<br/>spec.md + checklist<br/>(approval required)"] --> Clarify["2. Clarify<br/>resolve ambiguities<br/>(interactive prototype if UI)"]
+    Clarify --> Plan["3. Plan<br/>Constitution Check + plan.md<br/>research.md + contracts/ + quickstart.md"]
+    Plan --> Tasks["4. Tasks<br/>tasks.md<br/>(tests before code)"]
+    Tasks --> Implement["5. Implement<br/>TDD + code + docs<br/>(traceable to FR/task)"]
+    Implement --> Validate["6. Validate<br/>make verify (SonarQube PASSED)<br/>validation.md + merge into dev"]

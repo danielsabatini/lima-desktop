@@ -3,6 +3,7 @@
 
 # Binários e artefatos de build
 /bin/
+/dist/
 /lima-desktop
 *.exe
 *.test

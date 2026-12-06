@@ -1,0 +1,10 @@
+flowchart LR
+    Dev["dev<br/>(integration)"] --> Verify["Local Gate<br/>make verify + SonarQube PASSED"]
+    Verify --> Stg["stg<br/>(staging)"]
+    Stg --> Main["main<br/>(production)"]
+    Main -->|explicit tag vX.Y.Z| Gate1["Tag &amp; Branch Gate<br/>SemVer, origin/main, immutable, CHANGELOG"]
+    Gate1 --> Gate2["Quality &amp; Security Gate<br/>make check (tests, vet, lint, vuln)"]
+    Gate2 --> Build["Build &amp; Package<br/>build-release.sh + AppImage (linux/amd64)"]
+    Build --> Val["Artifact Validation<br/>validate-appimage.sh (--version, extract, SHA-256)"]
+    Val --> Supply["Supply Chain<br/>SBOM (SPDX) + Cosign keyless + SLSA Provenance"]
+    Supply --> Publish["Atomic GitHub Release<br/>AppImage, checksums, signatures, SBOM, notes"]

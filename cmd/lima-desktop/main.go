@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"log/slog"
 	"os"
 	"path/filepath"
@@ -16,6 +17,7 @@ import (
 	"fyne.io/fyne/v2/app"
 
 	"lima-desktop/internal/applog"
+	"lima-desktop/internal/buildinfo"
 	"lima-desktop/internal/environment"
 	"lima-desktop/internal/inventory"
 	"lima-desktop/internal/lima"
@@ -29,6 +31,10 @@ const appID = "lima-desktop"
 
 // main only builds the parts of the application and connects them.
 func main() {
+	info := buildinfo.Current()
+	if handleVersionFlag(os.Args, os.Stdout, info) {
+		return
+	}
 	if len(os.Args) == 4 && os.Args[1] == lima.SerialConsoleFlag {
 		os.Exit(runSerialConsole(os.Args[2], os.Args[3]))
 	}
@@ -161,9 +167,10 @@ func main() {
 		InspectFile:      platform.InspectFile,
 		Home:             home,
 
-		LogFile:  log.Path,
-		Warnings: warnings,
-		Logger:   log.Logger,
+		BuildInfo: info,
+		LogFile:   log.Path,
+		Warnings:  warnings,
+		Logger:    log.Logger,
 	})
 	stopServing := serve(instance, log.Logger, window.FocusRequested)
 	window.Start()
@@ -171,6 +178,16 @@ func main() {
 	stopServing()
 	window.Close()
 	log.Logger.Info("application closed")
+}
+
+// handleVersionFlag prints build metadata to out and reports whether the process
+// should exit immediately without opening the GUI or locking single instance.
+func handleVersionFlag(args []string, out io.Writer, info buildinfo.Info) bool {
+	if len(args) != 2 || args[1] != "--version" {
+		return false
+	}
+	_, _ = fmt.Fprint(out, info.FormatCLI())
+	return true
 }
 
 // openDisplay shows the VNC display of a running instance in the viewer. The
