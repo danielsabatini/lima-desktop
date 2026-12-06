@@ -7,6 +7,8 @@ O formato segue [Keep a Changelog 1.1](https://keepachangelog.com/en/1.1.0/), e 
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-05
+
 ### Added
 
 - Diagnóstico do ambiente Lima (versão, sistema, arquitetura, driver de virtualização e diretório de
