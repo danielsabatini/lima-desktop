@@ -1,0 +1,39 @@
+# Security Policy
+
+A segurança é o pilar de maior prioridade do **Lima Desktop** (Princípio I da
+[constituição](.specify/memory/constitution.md)).
+
+## Supported Versions
+
+Somente a release mais recente publicada na branch `main` (e a branch de integração `dev`) recebe
+correções de segurança:
+
+| Version | Supported |
+|---|---|
+| Última release oficial (`vX.Y.Z`) | Sim |
+| Versões anteriores | Não |
+
+## Reporting a Vulnerability
+
+**Não abra uma issue pública** para relatar vulnerabilidades de segurança.
+
+1. Utilize o canal privado **GitHub Security Advisories** na aba **Security → Advisories → Report a
+   vulnerability** do repositório `danielsabatini/lima-desktop`.
+2. Inclua na descrição:
+   - versão afetada (`lima-desktop --version` ou **Help → About & Docs**);
+   - versão do Lima (`limactl --version`), sistema operacional e arquitetura;
+   - passos claros para reprodução e impacto estimado;
+   - logs sempre anonimizados (nunca envie chaves SSH, senhas ou credenciais reais).
+
+Após o relato, a falha será analisada, corrigida seguindo o fluxo de qualidade do projeto e
+divulgada juntamente com uma nova versão corrigida.
+
+## Security Guarantees
+
+- O Lima Desktop executa exclusivamente com os privilégios do usuário corrente e nunca exige `root`.
+- Processos externos (`limactl`, terminais, `remote-viewer`) são acionados com argumentos explícitos
+  e separados, sem interpolação em shell.
+- Credenciais, senhas VNC e caminhos sensíveis são isolados/redigidos e nunca gravados em logs.
+- Artefatos oficiais publicados no GitHub Releases incluem checksums SHA-256, SBOM (SPDX),
+  assinatura digital Cosign (*keyless* OIDC) e atestação de proveniência SLSA. Instruções de
+  verificação estão em [`docs/release.md`](docs/release.md).
