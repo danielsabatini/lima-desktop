@@ -1,0 +1,103 @@
+{
+  "version": "v2.3.0",
+  "templates": [
+    {
+      "name": "_default/mounts",
+      "location": "/usr/local/share/lima/templates/_default/mounts.yaml"
+    },
+    {
+      "name": "_images/almalinux-10",
+      "location": "/usr/local/share/lima/templates/_images/almalinux-10.yaml"
+    }
+  ],
+  "limaHome": "/home/user/.lima",
+  "vmTypes": [
+    "qemu"
+  ],
+  "vmTypesEx": {
+    "qemu": {
+      "location": "internal"
+    }
+  },
+  "guestAgents": {
+    "aarch64": {
+      "location": "/usr/local/share/lima/lima-guestagent.Linux-aarch64.gz"
+    },
+    "armv7l": {
+      "location": "/usr/local/share/lima/lima-guestagent.Linux-armv7l.gz"
+    },
+    "ppc64le": {
+      "location": "/usr/local/share/lima/lima-guestagent.Linux-ppc64le.gz"
+    },
+    "riscv64": {
+      "location": "/usr/local/share/lima/lima-guestagent.Linux-riscv64.gz"
+    },
+    "s390x": {
+      "location": "/usr/local/share/lima/lima-guestagent.Linux-s390x.gz"
+    },
+    "x86_64": {
+      "location": "/usr/local/share/lima/lima-guestagent.Linux-x86_64.gz"
+    }
+  },
+  "shellEnvBlock": [
+    "BASH*",
+    "DISPLAY",
+    "DYLD_*",
+    "EUID",
+    "FPATH",
+    "GID",
+    "GROUP",
+    "HOME",
+    "HOSTNAME",
+    "LD_*",
+    "LOGNAME",
+    "OLDPWD",
+    "PATH",
+    "PWD",
+    "SHELL",
+    "SHLVL",
+    "SSH_*",
+    "TERM",
+    "TERMINFO",
+    "TMPDIR",
+    "UID",
+    "USER",
+    "XAUTHORITY",
+    "XDG_*",
+    "ZDOTDIR",
+    "ZSH*",
+    "_*"
+  ],
+  "hostOS": "linux",
+  "hostArch": "x86_64",
+  "identityFile": "/home/user/.lima/_config/user",
+  "plugins": [
+    {
+      "name": "mcp",
+      "path": "/usr/local/libexec/lima/limactl-mcp"
+    },
+    {
+      "name": "menu",
+      "path": "/usr/local/libexec/lima/limactl-menu"
+    },
+    {
+      "name": "url-fedora-rawhide",
+      "path": "/usr/local/libexec/lima/limactl-url-fedora-rawhide"
+    }
+  ],
+  "libexecPaths": [
+    "/usr/local/libexec/lima"
+  ],
+  "sharePaths": [
+    "/usr/local/share/lima"
+  ],
+  "defaultTemplate": {
+    "arch": "x86_64",
+    "provision": [
+      {
+        "mode": "system",
+        "script": "echo FIXTURE-SECRET"
+      }
+    ]
+  }
+}

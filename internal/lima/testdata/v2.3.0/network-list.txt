@@ -1,0 +1,7 @@
+NAME       MODE       GATEWAY             INTERFACE
+bridged    bridged    -                   br0
+host       host       192.168.106.1/24    -
+lan1       bridged    -                   br9
+net1       user-v2    192.168.42.1/24     -
+shared     shared     192.168.105.1/24    -
+user-v2    user-v2    192.168.104.1/24    -
