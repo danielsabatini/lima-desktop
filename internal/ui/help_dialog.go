@@ -7,6 +7,8 @@ import (
 	"fyne.io/fyne/v2/canvas"
 	"fyne.io/fyne/v2/container"
 	"fyne.io/fyne/v2/widget"
+
+	"lima-desktop/internal/buildinfo"
 )
 
 const limaDocsURL = "https://lima-vm.io/docs/"
@@ -54,7 +56,35 @@ func (w *Window) showHelp(opener fyne.Focusable) {
 		shortcutRow("Ctrl+]", "Detach from serial Console without stopping the VM"),
 	)))
 
+	info := w.services.BuildInfo
+	if info == (buildinfo.Info{}) {
+		info = buildinfo.Current()
+	} else {
+		info = info.Normalized()
+	}
+	aboutValue := func(label string) fyne.CanvasObject {
+		v := widget.NewLabel(label)
+		v.Selectable = true
+		v.SizeName = sizeDetailText
+		v.TextStyle = fyne.TextStyle{Bold: true}
+		v.Wrapping = fyne.TextWrapBreak
+		return v
+	}
+	aboutField := func(title, value string) fyne.CanvasObject {
+		return tightBox(captionLabel(title), aboutValue(value))
+	}
 	aboutPage := modalFormPage(
+		modalTintedBox(compactBox(
+			sectionTitle("About Lima Desktop"),
+			container.NewGridWithColumns(2,
+				aboutField("Version", info.Version),
+				aboutField("Platform", info.Platform()),
+			),
+			container.NewGridWithColumns(2,
+				aboutField("Commit", info.Commit),
+				aboutField("Built (UTC)", info.BuildTime),
+			),
+		)),
 		modalTintedBox(compactBox(
 			sectionTitle("Good to know"),
 			wrappedLabel("Closing Lima Desktop never stops virtual machines or open terminal sessions."),

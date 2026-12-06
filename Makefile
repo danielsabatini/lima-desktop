@@ -17,10 +17,12 @@ LIMA_TEST_VERSIONS ?= 2.0.0 2.3.0
 GO_DIRS := $(wildcard cmd internal)
 
 # Packages without Fyne must stay buildable on macOS and Windows (constitution VII).
-PORTABLE_DIRS := $(wildcard $(addprefix internal/,lima environment inventory platform applog singleinstance))
+PORTABLE_DIRS := $(wildcard $(addprefix internal/,lima environment inventory platform applog singleinstance buildinfo))
 PORTABLE_PKGS := $(addprefix ./,$(addsuffix /...,$(PORTABLE_DIRS)))
 
-.PHONY: install-icon uninstall-icon check fmt-check vet vet-portable lint test test-integration vuln sonar sonar-reports verify
+VERSION ?= dev
+
+.PHONY: install-icon uninstall-icon build package-appimage validate-appimage check fmt-check vet vet-portable lint test test-integration vuln sonar sonar-reports verify
 
 check: fmt-check vet vet-portable lint test test-integration vuln
 
@@ -94,3 +96,12 @@ install-icon:
 
 uninstall-icon:
 	@sh scripts/desktop-integration.sh uninstall
+
+build:
+	@VERSION="$(VERSION)" bash scripts/build-release.sh dist/lima-desktop
+
+package-appimage: build
+	@VERSION="$(VERSION)" bash scripts/package-appimage.sh dist/lima-desktop dist
+
+validate-appimage:
+	@bash scripts/validate-appimage.sh "dist/lima-desktop_$(VERSION)_linux_amd64.AppImage" "$(VERSION)"

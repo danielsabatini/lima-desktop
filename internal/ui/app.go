@@ -8,6 +8,7 @@ import (
 
 	"fyne.io/fyne/v2"
 
+	"lima-desktop/internal/buildinfo"
 	"lima-desktop/internal/environment"
 	"lima-desktop/internal/inventory"
 	"lima-desktop/internal/lima"
@@ -69,6 +70,8 @@ type Services struct {
 	InspectFile func(path string) (size int64, problem string)
 	// Home is the home folder of the user, or "" if unknown.
 	Home string
+	// BuildInfo holds version metadata embedded at build time.
+	BuildInfo buildinfo.Info
 	// LogFile is the path of the log, or "" if it is unavailable.
 	LogFile string
 	// Warnings describes application features that are not working.
