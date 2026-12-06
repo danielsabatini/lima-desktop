@@ -42,7 +42,9 @@ snapshots de instâncias e o gerenciamento de discos e de redes do Lima estão i
   verde escuro enquanto habilitados
   (preferências persistidas, sem banco de dados e sem agentes nas VMs).
 - Criar instâncias pelo botão **New instance**, a partir dos modelos do Lima que o computador pode
-  executar, com nome, CPUs, memória e disco. Por padrão a instância não acessa pastas do
+  executar, com nome e recursos editáveis. Os valores iniciais são 1 vCPU, 2 GiB de memória e
+  10 GiB de disco; a memória inicial pode ser menor em computadores com pouca RAM. Por padrão a
+  instância não acessa pastas do
   computador; a pasta pessoal pode ser compartilhada somente para leitura. O local da instância e o
   comando equivalente são mostrados antes de criar. Para modelos que exigem uma imagem local,
   como o Windows 11, **Installation image** permite escolher o arquivo no computador. A criação

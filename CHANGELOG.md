@@ -9,6 +9,17 @@ O formato segue [Keep a Changelog 1.1](https://keepachangelog.com/en/1.1.0/), e 
 
 ### Changed
 
+- Todos os diálogos próprios do aplicativo (**Settings**, **Help**, **CLI commands**, detalhes
+  da **Activity**, confirmações, **Edit**, **New instance**, **Clone**, **Snapshots**, **Disks**,
+  **Networks**, **Resources** e **Instance monitoring**) seguem o padrão Flat Editorial, com botão
+  de fechar no cabeçalho, ações alinhadas à direita no rodapé e comandos/caminhos em faixa suave.
+  **Settings**, **Edit**, **New instance**, **Disks** e **Networks** usam submenus ou listas na
+  barra lateral esquerda.
+- **New instance** começa com 1 vCPU, 2 GiB de memória e 10 GiB de disco. A sugestão de memória
+  continua sujeita ao limite de RAM do computador.
+- O painel **Activity** exibe selos suaves tingidos com pictogramas originais para cada estado
+  (em execução, concluído, aviso e falha), e o estado sem seleção de instâncias, discos e redes
+  compartilha o mesmo layout centralizado com ícone neutro.
 - Os detalhes da instância ganham o cartão **Connected network**, e **Shell**, **Console**,
   **Display** e **CLI** passam a ficar entre os cartões e as abas, visíveis com qualquer aba. Em
   janelas estreitas os cartões ocupam duas linhas.
