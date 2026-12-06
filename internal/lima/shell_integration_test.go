@@ -22,7 +22,7 @@ func TestIntegrationShellDoesNotStart(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
 	defer cancel()
 	vm := disposable{ctx: ctx, runner: runner, client: lima.Client{Runner: runner}, name: "shell-test"}
-	vm.create(t)
+	lima.CreateStoppedInstance(t, runner, vm.name)
 
 	args := integrationShellArgs(t, vm)
 	//nolint:gosec // G204: the pinned executable and argv come from the shell contract.

@@ -21,7 +21,7 @@ func TestIntegrationConsoleStoppedHasNoSocket(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
 	defer cancel()
 	vm := disposable{ctx: ctx, runner: runner, client: lima.Client{Runner: runner}, name: "console-test"}
-	vm.create(t)
+	lima.CreateStoppedInstance(t, runner, vm.name)
 
 	instances, err := vm.client.List(ctx)
 	if err != nil || len(instances) != 1 {
