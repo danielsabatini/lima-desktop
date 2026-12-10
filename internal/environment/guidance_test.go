@@ -78,7 +78,15 @@ func TestLimaInstallGuidance(t *testing.T) {
 	if linux.DocumentationURL != limaInstallURL || linux.RequiresAdmin {
 		t.Errorf("guidance = %+v", linux)
 	}
-	// Other platforms only link to the documentation until they are validated.
+	// macOS gets the same package managers: Homebrew and Nix both install Lima there.
+	darwin := limaInstallGuidance("darwin")
+	if want := []string{"brew install lima", "nix-env -i lima"}; !slices.Equal(darwin.Commands, want) {
+		t.Errorf("macOS commands = %v", darwin.Commands)
+	}
+	if darwin.DocumentationURL != limaInstallURL || darwin.RequiresAdmin {
+		t.Errorf("macOS guidance = %+v", darwin)
+	}
+	// Windows only links to the documentation until it is validated.
 	if other := limaInstallGuidance("windows"); len(other.Commands) != 0 || other.DocumentationURL != limaInstallURL {
 		t.Errorf("guidance = %+v", other)
 	}
@@ -86,7 +94,7 @@ func TestLimaInstallGuidance(t *testing.T) {
 
 func TestGuidanceIsInEnglishAndNeverUsesSudo(t *testing.T) {
 	for _, guidance := range []Guidance{
-		limaInstallGuidance("linux"), qemuGuidance([]byte("ID=debian")), limaFixGuidance(), limaUpgradeGuidance(),
+		limaInstallGuidance("linux"), limaInstallGuidance("darwin"), qemuGuidance([]byte("ID=debian")), limaFixGuidance(), limaUpgradeGuidance(),
 	} {
 		if guidance.Summary == "" || guidance.DocumentationURL == "" {
 			t.Errorf("guidance = %+v", guidance)

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"io/fs"
 	"os/exec"
+	"slices"
 	"strings"
 	"testing"
 
@@ -171,16 +172,67 @@ func TestDiscoverWithoutLimaDescribesTheHost(t *testing.T) {
 	}
 }
 
-// Guidance for the default driver of macOS and Windows comes with their own
-// specifications, so no driver is checked there.
-func TestDiscoverChecksNoDriverOutsideLinux(t *testing.T) {
+// Lima is the only prerequisite outside Linux: its default driver on macOS (vz)
+// is part of the operating system, and Windows is not validated yet.
+func TestDiscoverChecksNoQEMUOutsideLinux(t *testing.T) {
+	for _, goos := range []string{"darwin", "windows"} {
+		t.Run(goos, func(t *testing.T) {
+			discoverer := healthy()
+			discoverer.GOOS = goos
+
+			env := discoverer.Discover(context.Background())
+
+			if len(env.Prerequisites) != 1 || env.Readiness != Ready {
+				t.Errorf("environment = %+v", env)
+			}
+		})
+	}
+}
+
+// QEMU is optional on macOS: instances with the vz driver do not use it, and an
+// instance that does shows the problem reported by Lima.
+func TestDiscoverOnMacOS(t *testing.T) {
 	discoverer := healthy()
-	discoverer.GOOS = "darwin"
+	discoverer.GOOS, discoverer.GOARCH = "darwin", "arm64"
+	discoverer.Locate = func() (string, error) { return "/opt/homebrew/bin/limactl", nil }
+	discoverer.NewRunner = func(string) lima.Runner {
+		return fakeRunner{stdout: `{"version":"2.3.1","limaHome":"/Users/ana/.lima",` +
+			`"vmTypes":["qemu","vz","krunkit"],"hostOS":"darwin","hostArch":"aarch64"}`}
+	}
+	discoverer.LookPath = func(name string) (string, error) {
+		t.Errorf("LookPath(%q) was called: no driver program is a prerequisite on macOS", name)
+		return "", fs.ErrNotExist
+	}
+	discoverer.QEMUVersion = func(context.Context, string) ([]byte, error) {
+		t.Error("QEMU was queried on macOS")
+		return nil, fs.ErrNotExist
+	}
 
 	env := discoverer.Discover(context.Background())
 
-	if len(env.Prerequisites) != 1 || env.Readiness != Ready {
-		t.Errorf("environment = %+v", env)
+	if env.Readiness != Ready || len(env.Prerequisites) != 1 || env.Prerequisites[0].Name != LimaName {
+		t.Fatalf("environment = %+v", env)
+	}
+	if env.HostOS != "darwin" || env.HostArch != "aarch64" || env.LimactlPath != "/opt/homebrew/bin/limactl" {
+		t.Errorf("host = %s/%s at %q", env.HostOS, env.HostArch, env.LimactlPath)
+	}
+	if want := []string{"qemu", "vz", "krunkit"}; !slices.Equal(env.VMTypes, want) {
+		t.Errorf("VMTypes = %v, want %v", env.VMTypes, want)
+	}
+}
+
+func TestDiscoverWithoutLimaOnMacOSGivesMacOSGuidance(t *testing.T) {
+	discoverer := healthy()
+	discoverer.GOOS = "darwin"
+	discoverer.Locate = func() (string, error) { return "", errors.Join(lima.ErrNotInstalled, fs.ErrNotExist) }
+
+	env := discoverer.Discover(context.Background())
+
+	if env.Readiness == Ready || len(env.Prerequisites) != 1 || env.Prerequisites[0].Guidance == nil {
+		t.Fatalf("environment = %+v", env)
+	}
+	if got := env.Prerequisites[0].Guidance.Commands; !slices.Contains(got, "brew install lima") {
+		t.Errorf("commands = %v, want Homebrew among them", got)
 	}
 }
 

@@ -48,7 +48,9 @@ func limaInstallGuidance(goos string) Guidance {
 		Summary:          "Install Lima using one of the official methods.",
 		DocumentationURL: limaInstallURL,
 	}
-	if goos == "linux" {
+	// Homebrew and Nix are official installation methods on Linux and macOS.
+	// MacPorts needs root, so it is only reachable through the documentation.
+	if goos == "linux" || goos == "darwin" {
 		guidance.Commands = []string{"brew install lima", "nix-env -i lima"}
 	}
 	return guidance
