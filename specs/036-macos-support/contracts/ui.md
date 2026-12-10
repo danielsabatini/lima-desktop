@@ -14,7 +14,7 @@ Exibidos em **Instance information** e na dica do botão correspondente.
 | **Display** em `vz` com tela habilitada | `The display is shown in the window opened by Lima` |
 | **Display** em `vz` com tela desabilitada | `Turn on Graphical display in Edit while the instance is stopped` |
 | **Display** em `krunkit` | `This instance's driver does not offer a display to Lima Desktop` |
-| **Display** de `qemu` sem visualizador nativo utilizável (R8) | `Opening the VNC display is not supported on macOS` |
+| **Display** de `qemu` com o Compartilhamento de Tela ausente (R8) | `Screen Sharing is not available on this Mac, so the display cannot be opened` |
 | Métrica sem equivalente nativo | `Not available on macOS` no lugar do valor |
 
 - No Linux, os textos atuais não mudam (FR-018), inclusive `DisplayOffReason` com `(VNC)`.

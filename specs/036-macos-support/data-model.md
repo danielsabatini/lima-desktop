@@ -10,7 +10,7 @@ Lima: `vmType`, estado, `video.display`, tela ativa e existência de `serial.soc
 
 | Driver | `video.display` | State | **Console** | **Display** |
 |---|---|---|---|---|
-| `qemu` | `vnc` | Running, tela ativa | Disponível se `serial.sock` existe | Abre o visualizador nativo (R8) ou indisponível com motivo |
+| `qemu` | `vnc` | Running, tela ativa | Disponível se `serial.sock` existe | Abre o Compartilhamento de Tela (R8); indisponível com motivo se ele estiver ausente |
 | `qemu` | `none` | Running | Disponível se `serial.sock` existe | Indisponível: habilitar em **Edit** |
 | `qemu` | outro | Running | Disponível se `serial.sock` existe | Indisponível: outra tela configurada fora da aplicação |
 | `vz` | `vz` ou `default` | Running | Indisponível: só QEMU tem console | Informa que a tela está na janela aberta pelo Lima |

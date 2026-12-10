@@ -138,9 +138,18 @@ do driver `vz` do Lima (`pkg/driver/vz/vz_driver_darwin.go`, `pkg/driver/vz/vm_d
 - **Decision**: Gravar um `.vncloc` com `vnc://:<senha>@127.0.0.1:<porta>` em diretório privado
   (`0700`, arquivo `0600`), abri-lo com `open`, e apagá-lo depois da abertura, como o arquivo
   `display.vv` atual do `remote-viewer`. A senha não aparece em argumentos de processo nem em logs.
-- **To validate**: Se o Compartilhamento de Tela não aceitar a senha pelo `.vncloc` ou não se
-  conectar ao servidor VNC do QEMU, **Display** de instâncias `qemu` fica indisponível no macOS
-  com o motivo (FR-009), sem programa de terceiros.
+- **Verified** (2026-12-10, macOS 27.2.1, QEMU 11.1.4): contra um servidor VNC do QEMU com senha
+  (`-vnc 127.0.0.1:N,password=on`), o Compartilhamento de Tela abriu o `.vncloc` e autenticou: o
+  `info vnc` do QEMU listou o cliente (`Auth: vnc`) e a conexão TCP permaneceu estabelecida. Com uma
+  senha errada, o QEMU não listou cliente algum e não houve conexão. O código de produção
+  (`OpenViewer`) foi exercitado com `Zx9secrT` e com `p@ss:w/%`; as duas autenticaram, então o
+  Compartilhamento de Tela decodifica o escape da URL. O conteúdo da janela não foi inspecionado.
+- **File lifetime**: `open` retorna antes de o aplicativo ler o arquivo, então o diretório privado é
+  removido 30 s depois da abertura; sobras (aplicativo fechado nesse intervalo) são apagadas na
+  abertura seguinte quando passam de 10 minutos. Limite: nesse intervalo o arquivo, `0600` em
+  diretório `0700`, guarda a senha da sessão, que o Lima também mantém em `vncpassword`.
+- **CLI command**: o diálogo **CLI** mostra `open vnc://127.0.0.1:<porta>` no macOS (o Compartilhamento
+  de Tela pede a senha, lida do arquivo que o Lima mantém) e `remote-viewer vnc://…` no Linux.
 - **Alternatives considered**: Senha na URL passada a `open` — rejeitado: expõe a senha nos
   argumentos do processo. `remote-viewer` via Homebrew — rejeitado: programa de terceiros.
 
