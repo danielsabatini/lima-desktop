@@ -118,12 +118,12 @@ a regra de cobertura de no mínimo 80 % no **código novo** (Princípio VI) não
 
 ## Pending
 
-1. **T028:** o efeito de fechar a janela nativa do `vz` sobre a VM. Observação de 2026-12-10, em uma
-   VM real (`t028`, `vz`, Alpine): o hostagent registrou `"exiting":true` às 12:04:00, cinco minutos
-   depois de a VM ficar pronta, e a VM passou a `Stopped`; o log da aplicação não tem **Stop** dessa
-   instância. É coerente com "fechar a janela encerra a VM" (o código do Lima roda a janela na thread
-   principal do hostagent, research R7), mas **não está confirmado** que foi a janela, e não um
-   `limactl stop`. Aguarda a confirmação do responsável.
+1. **T028 (observado, com limite):** fechar a janela nativa de uma instância `vz` **encerra a VM**.
+   Em 2026-12-10, em uma VM real (`t028`, `vz`, Alpine), o responsável fechou a VM sem querer; o
+   hostagent registrou `"exiting":true` às 12:04:00 e a VM passou a `Stopped`, sem **Stop** da
+   aplicação no log. Isso é coerente com o código do Lima, que roda a janela na thread principal do
+   hostagent (research R7). Limite: foi um acidente, e não um teste planejado, então não se verificou
+   se o desligamento é limpo para o convidado. A VM reiniciou normalmente com `limactl start`.
 2. **T046:** `make check` no Linux AMD64 (FR-018), execução completa do `quickstart.md` pelo
    responsável e o primeiro run do job `validate-macos` em uma tag.
 3. **Causa do lint na `v0.1.0`** (T006), a conferir na máquina Linux.

@@ -136,11 +136,10 @@ do driver `vz` do Lima (`pkg/driver/vz/vz_driver_darwin.go`, `pkg/driver/vz/vm_d
   inicia o hostagent com `--run-gui`; o hostagent roda `RunGUI` (`StartGraphicApplication`) na
   thread principal e as demais rotinas em uma goroutine (`pkg/hostagent/hostagent.go`,
   `cmd/limactl/hostagent.go`). Quando a janela fecha, `RunGUI` retorna e `Run` termina.
-- **Not verified**: o que acontece com a VM quando a janela é fechada (a VM do `vz` vive dentro do
-  processo do hostagent) não está claro no código e exige uma VM real e o clique de fechar a janela.
-  Tarefa T028 continua aberta; o resultado vai para este item, para `validation.md` e para as
-  limitações conhecidas do `docs/user-guide.md`. A aplicação só reflete o estado observado
-  (Princípio V).
+- **Observed** (2026-12-10, Lima 2.3.1, VM real): fechar a janela encerrou a VM: o hostagent
+  registrou `exiting` e a instância passou a `Stopped`. Foi um fechamento acidental, não um teste
+  planejado; não se verificou se o desligamento é limpo para o convidado. A aplicação só reflete o
+  estado observado (Princípio V) e a documentação avisa o usuário.
 
 ## R8. Native VNC Viewer for `qemu` Instances
 

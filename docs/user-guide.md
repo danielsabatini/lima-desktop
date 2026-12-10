@@ -190,9 +190,10 @@ Na exclusão e na edição, `Enter` dentro dos campos de texto não confirma: le
 - **Console** só existe em instâncias QEMU: o Lima não cria `serial.sock` nos drivers `vz` e
   `krunkit`. **Display** de instâncias `krunkit` não está disponível para a aplicação.
 - A tela de instâncias `vz` é a janela que o próprio Lima abre quando a instância inicia, com a opção
-  **Graphical display** em **Edit**; a aplicação não a abre nem a controla. O efeito de fechar essa
-  janela sobre a VM é definido pelo Lima e **ainda não foi validado** na aplicação: para desligar a
-  instância, use **Stop**.
+  **Graphical display** em **Edit**; a aplicação não a abre nem a controla. **Fechar essa janela
+  encerra a VM** (observado com o Lima 2.3.1: o processo do Lima que mantém a VM termina junto com a
+  janela), sem passar pelo desligamento do convidado que o **Stop** faz. Para desligar com segurança,
+  use **Stop**; para não correr o risco, deixe a tela gráfica desligada e acesse por **Shell**.
 - **Display** de instâncias QEMU abre o Compartilhamento de Tela com um arquivo `.vncloc` privado, que
   guarda a senha da sessão por cerca de 30 segundos e depois é apagado.
 - **Shell** e **Console** abrem o Terminal do sistema por um arquivo de requisição privado, sem
