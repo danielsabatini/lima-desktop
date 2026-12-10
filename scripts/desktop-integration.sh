@@ -16,6 +16,13 @@ fail() {
 usage="usage: desktop-integration.sh install|uninstall"
 [ "$#" -eq 1 ] || fail "$usage"
 
+# The desktop entry is a Linux convention. On macOS the icon and the name come
+# from the application bundle, so there is nothing to install or remove.
+if [ "$(uname -s)" = "Darwin" ]; then
+  echo "desktop-integration: on macOS the icon comes from the application bundle; run 'make package-macos-app'." >&2
+  exit 0
+fi
+
 # A relative XDG_DATA_HOME is invalid and ignored, as the specification requires.
 case "${XDG_DATA_HOME:-}" in
   /*) data=$XDG_DATA_HOME ;;

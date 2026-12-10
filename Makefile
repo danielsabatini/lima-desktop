@@ -31,7 +31,7 @@ PORTABLE_PKGS := $(addprefix ./,$(addsuffix /...,$(PORTABLE_DIRS)))
 
 VERSION ?= dev
 
-.PHONY: install-icon uninstall-icon build package-appimage validate-appimage check fmt-check vet vet-portable lint test test-integration vuln sonar sonar-reports verify
+.PHONY: install-icon uninstall-icon build package-appimage validate-appimage package-macos-app validate-macos-app check fmt-check vet vet-portable lint test test-integration vuln sonar sonar-reports verify
 
 check: fmt-check vet vet-portable lint test test-integration vuln
 
@@ -114,3 +114,11 @@ package-appimage: build
 
 validate-appimage:
 	@bash scripts/validate-appimage.sh "dist/lima-desktop_$(VERSION)_linux_amd64.AppImage" "$(VERSION)"
+
+# The application bundle of macOS is made and checked on macOS only, and stays
+# local: it is not notarized and the release pipeline does not publish it.
+package-macos-app: build
+	@VERSION="$(VERSION)" bash scripts/package-macos-app.sh dist/lima-desktop dist
+
+validate-macos-app:
+	@bash scripts/validate-macos-app.sh "dist/lima-desktop_$(VERSION)_darwin_arm64.app" "$(VERSION)"
