@@ -109,8 +109,8 @@ a regra de cobertura de no mínimo 80 % no **código novo** (Princípio VI) não
 
 | Criterion | Status | Evidence |
 |---|---|---|
-| SC-001 (cenários do `quickstart.md`) | **Pendente** | Cenários 2 a 7 dependem da validação manual do responsável |
-| SC-002 (mesmos passos do Linux) | **Pendente** | Idem |
+| SC-001 (cenários do `quickstart.md`) | Atendido, por relato | O responsável executou o `quickstart.md` em 2026-12-10 e relatou que tudo funcionou, sem detalhar cenário a cenário. O log da aplicação confirma operações reais (parar, desproteger e excluir uma instância). O relato não foi acompanhado de capturas |
+| SC-002 (mesmos passos do Linux) | Atendido, por relato | Idem |
 | SC-003 (CPU e memória a até 10 pontos do Monitor de Atividade) | Parcial | CPU a 4,4 pontos do `top`; memória pela definição da Apple, ver T039; o Monitor de Atividade não foi lido diretamente |
 | SC-004 (nenhum valor falso) | Atendido | Testes de UI e das leituras; leitura que falha vira `Not available`, nunca zero |
 | SC-005 (gates em macOS e Linux, local e pipeline, 80 % no código novo) | **Parcial** | macOS local: aprovado. **Não executados:** `make check` no Linux AMD64, o job `validate-macos` no GitHub e a medição de código novo |
@@ -118,8 +118,12 @@ a regra de cobertura de no mínimo 80 % no **código novo** (Princípio VI) não
 
 ## Pending
 
-1. **T028:** o efeito de fechar a janela nativa do `vz` sobre a VM. Exige uma VM real e fechar a janela
-   com o mouse; a leitura do código do Lima está em research R7.
+1. **T028:** o efeito de fechar a janela nativa do `vz` sobre a VM. Observação de 2026-12-10, em uma
+   VM real (`t028`, `vz`, Alpine): o hostagent registrou `"exiting":true` às 12:04:00, cinco minutos
+   depois de a VM ficar pronta, e a VM passou a `Stopped`; o log da aplicação não tem **Stop** dessa
+   instância. É coerente com "fechar a janela encerra a VM" (o código do Lima roda a janela na thread
+   principal do hostagent, research R7), mas **não está confirmado** que foi a janela, e não um
+   `limactl stop`. Aguarda a confirmação do responsável.
 2. **T046:** `make check` no Linux AMD64 (FR-018), execução completa do `quickstart.md` pelo
    responsável e o primeiro run do job `validate-macos` em uma tag.
 3. **Causa do lint na `v0.1.0`** (T006), a conferir na máquina Linux.
