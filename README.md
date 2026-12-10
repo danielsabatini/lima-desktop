@@ -96,6 +96,8 @@ VERSION=0.2.0 make package-macos-app validate-macos-app
 open dist/lima-desktop_0.2.0_darwin_arm64.app
 ```
 
+Para gerar uma imagem `.dmg` local em Apple Silicon, veja [macOS Application Bundle and DMG](docs/release.md#macos-application-bundle-and-dmg).
+
 O aplicativo aberto pelo Finder encontra o `limactl` nos diretórios dos métodos oficiais de
 instalação (Homebrew, MacPorts e Nix), sem depender do `PATH` do shell. As diferenças em relação ao
 Linux estão em [Known Limitations](docs/user-guide.md#known-limitations).

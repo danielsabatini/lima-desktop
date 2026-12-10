@@ -12,10 +12,10 @@
 
 ### Session 2026-12-10
 
-- Q: O `.dmg` é assinado e notarizado pela Apple? → A: Não. Esta entrega publica um `.dmg` com a assinatura *ad-hoc* já usada no `.app` local, sem conta Apple Developer e sem segredos novos. A primeira abertura passa pelo Gatekeeper, e a documentação descreve o caminho do usuário. Assinatura com Developer ID e notarização ficam para uma especificação futura.
+- Q: O `.dmg` é assinado e notarizado pela Apple? → A: Não. O `.app` dentro do `.dmg` mantém a assinatura *ad-hoc* usada no build local, sem conta Apple Developer e sem segredos novos. A primeira abertura passa pelo Gatekeeper, e a documentação descreve o caminho do usuário. Assinatura com Developer ID e notarização ficam para uma especificação futura.
 - Q: A versão do `.dmg` pode diferir da do AppImage? → A: Não. A versão é única para todas as plataformas (`docs/release.md`): o `.dmg` usa o `X.Y.Z` da tag.
-- Q: Quais arquivos de verificação acompanham o `.dmg`? → A: Os mesmos do AppImage, no mesmo padrão: checksum SHA-256 no `SHA256SUMS.txt`, assinatura Cosign própria e SBOM do binário publicado (premissa a confirmar na aprovação; ver Assumptions).
-- Q: Como testar o pipeline do macOS sem criar uma release pública imutável? → A: Com uma execução manual de teste (*dry-run*) que roda tudo, menos a publicação. Uma tag de teste que passasse publicaria de verdade e não poderia ser desfeita (decisão tomada no plano, a partir da pesquisa).
+- Q: Quais arquivos de verificação acompanham o `.dmg`? → A: Checksum no manifesto SHA-256 compartilhado, assinatura Cosign própria, SBOM do binário do macOS e atestação de proveniência no GitHub. O conjunto previsto totaliza 8 assets de produto.
+- Q: Como testar o pipeline do macOS sem criar uma release pública imutável? → A: Com uma execução manual (*dry-run*) que valida, empacota e verifica as duas plataformas sem assinatura Cosign, atestação ou publicação. A assinatura *ad-hoc* continua no `.app` de teste.
 - Q: O que acontece se o `.dmg` não puder ser gerado ou validado? → A: A release não é publicada: a publicação é atômica e depende de todas as plataformas (princípio da `034`).
 
 ## User Scenarios & Testing *(mandatory)*
@@ -43,12 +43,12 @@ Quem mantém o projeto cria a tag `vX.Y.Z` e o pipeline valida, empacota e publi
 
 **Why this priority**: Uma release com só uma plataforma quebraria a regra de versão única e a imutabilidade das releases.
 
-**Independent Test**: Criar uma tag em um repositório de teste e conferir que a release só aparece com todos os arquivos; simular a falha do empacotamento do macOS e conferir que nenhuma release é criada.
+**Independent Test**: Exercitar o fluxo de publicação com respostas simuladas do GitHub e conferir que só promove um rascunho com o conjunto completo de arquivos. Validar o empacotamento também no modo manual, com e sem uma falha no macOS, sem criar uma tag.
 
 **Acceptance Scenarios**:
 
 1. **Given** uma tag `vX.Y.Z` válida na `main`, **When** o pipeline termina com sucesso, **Then** a release contém o AppImage, o `.dmg`, os arquivos de verificação de ambos e as notas extraídas do `CHANGELOG.md`.
-2. **Given** a falha ao gerar ou validar o `.dmg`, **When** o pipeline roda, **Then** nenhuma release e nenhum arquivo são publicados.
+2. **Given** uma falha ao gerar ou validar o `.dmg`, **When** o pipeline roda, **Then** nenhuma release nem arquivo chega ao GitHub Releases.
 3. **Given** o `.dmg` gerado, **When** o pipeline o valida, **Then** monta o volume somente leitura, confere o conteúdo e a assinatura do aplicativo, executa `--version` e desmonta o volume, mesmo se uma conferência falhar.
 4. **Given** uma release já publicada, **When** alguém tenta publicar de novo a mesma versão, **Then** o pipeline recusa, como hoje.
 
@@ -87,8 +87,8 @@ Quem lê o `README.md`, o `docs/release.md`, o `docs/user-guide.md` e o `SECURIT
 
 ### Edge Cases
 
-- **Quarentena do Gatekeeper:** um `.dmg` baixado pelo navegador carrega o atributo de quarentena, e o aplicativo copiado dele também. A documentação diz o que o usuário vê e como liberar, sem pedir que ele desligue o Gatekeeper do sistema.
-- **Falha na desmontagem do volume:** o pipeline desmonta o volume em qualquer caso e não deixa um volume montado no runner.
+- **Quarentena do Gatekeeper:** o teste confirma se o navegador marcou o `.dmg` e se a marca foi propagada ao `.app` copiado. A documentação descreve o que o usuário vê e a autorização individual oferecida pelo sistema, sem alterar a proteção global.
+- **Falha na desmontagem do volume:** a validação tenta desmontar também em caso de erro e impede a publicação se não conseguir confirmar a desmontagem.
 - **Versão `dev`:** o empacotamento do `.dmg` continua aceitando `VERSION=dev` para uso local, mas o pipeline só publica `X.Y.Z`.
 - **Execução fora do macOS:** o empacotamento e a validação do `.dmg` recusam rodar fora do macOS Apple Silicon, como os do `.app`.
 - **Nome do volume e do arquivo:** nenhum caractere do nome é controlado pelo usuário; o volume tem nome fixo.
@@ -102,7 +102,7 @@ Quem lê o `README.md`, o `docs/release.md`, o `docs/user-guide.md` e o `SECURIT
 - **FR-001**: O projeto MUST gerar `lima-desktop_X.Y.Z_darwin_arm64.dmg` com o aplicativo `Lima Desktop.app` da `036` e um atalho para **Applications**, usando somente ferramentas do macOS.
 - **FR-002**: O `.dmg` MUST usar o mesmo `X.Y.Z` do AppImage e da tag, e o aplicativo dentro dele MUST ter a assinatura *ad-hoc* verificável e `--version` igual à versão da release.
 - **FR-003**: O pipeline MUST validar o `.dmg` antes de publicar: nome, tamanho não nulo, montagem somente leitura, conteúdo do volume, assinatura e `--version` do aplicativo, e desmontagem garantida.
-- **FR-004**: A release MUST ser publicada de forma atômica, e uma falha na geração ou na validação do `.dmg` MUST impedir a publicação de qualquer arquivo.
+- **FR-004**: A release MUST se tornar pública com todos os assets esperados já anexados. Falhas na geração ou validação do `.dmg` MUST impedir a criação da release; falhas no envio ou na conferência dos assets MUST impedir que o rascunho se torne público.
 - **FR-005**: O `SHA256SUMS.txt` MUST listar o AppImage, o `.dmg` e os SBOMs (os arquivos que ele já lista hoje, mais os do macOS) e MUST ser conferido, arquivo a arquivo, antes da assinatura.
 - **FR-006**: O `.dmg` MUST ter uma assinatura Cosign *keyless* própria, publicada como arquivo `.sigstore.json`, e a atestação de proveniência de build MUST cobrir o `.dmg`.
 - **FR-007**: A release MUST incluir um SBOM do binário de cada plataforma, no mesmo formato do já publicado para o Linux.
@@ -113,7 +113,7 @@ Quem lê o `README.md`, o `docs/release.md`, o `docs/user-guide.md` e o `SECURIT
 - **FR-012**: O empacotamento e a validação do `.dmg` MUST ter testes automatizados que executem no macOS, com cobertura dos casos recusados.
 - **FR-013**: O comportamento da release do Linux (nome, conteúdo e verificação do AppImage) MUST permanecer inalterado.
 - **FR-014**: Releases e tags publicadas MUST permanecer imutáveis; a correção de uma release com defeito MUST gerar nova versão.
-- **FR-015**: O pipeline MUST poder ser executado manualmente em modo de teste, que valida, empacota e verifica as duas plataformas e **nunca** assina nem publica; esse modo MUST rodar somente com permissão de leitura.
+- **FR-015**: O pipeline MUST poder ser executado manualmente em modo de teste, que valida, empacota e verifica as duas plataformas, inclusive os checksums dos instaladores e dos SBOMs. Esse modo MUST rodar somente com permissões de leitura no repositório e MUST NOT criar tag, release, assinaturas Cosign ou atestações.
 
 ### Key Entities
 
@@ -135,8 +135,8 @@ Quem lê o `README.md`, o `docs/release.md`, o `docs/user-guide.md` e o `SECURIT
 ## Assumptions
 
 - Somente Apple Silicon (`darwin/arm64`), como na `036`; macOS 13.5 ou posterior, validado no macOS 27.
-- **Aprovada em 2026-12-10 ao seguir para o plano, sem objeção:** cada plataforma publica o seu SBOM, e o `.dmg` ganha o seu `.sigstore.json`. A release passa a ter 8 arquivos (AppImage, `.dmg`, duas assinaturas, dois SBOMs, `SHA256SUMS.txt` e a sua assinatura), contra 5 hoje. Se a lista for considerada longa, outra forma de entregar a mesma verificação (por exemplo, atestações guardadas no GitHub em vez de arquivos) exige decisão própria, porque reduz o que a `034` promete.
-- O Gatekeeper trata o aplicativo copiado do `.dmg` como não notarizado; o passo exato do usuário em **Ajustes do Sistema** é confirmado no macOS 27 durante a validação, e a documentação só descreve o que foi verificado.
+- Os assets publicados na `v0.2.0` seguem o contrato da [034](../034-release-management/contracts/release.md); a lista ampliada vale a partir da primeira release que inclui esta entrega.
+- O teste de instalação no macOS 27 deve identificar o passo exato em **Ajustes do Sistema** com um `.dmg` baixado pelo navegador, antes da primeira publicação. A documentação só descreve o que foi verificado.
 - O runner do GitHub de Apple Silicon (`macos-15`) fornece `hdiutil`, `codesign` e `swift`, como o Mac usado na `036`.
 - Atualização automática, Homebrew cask e instalador `.pkg` ficam fora do escopo.
 

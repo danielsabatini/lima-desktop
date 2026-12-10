@@ -1,6 +1,6 @@
 # Specification Quality Checklist: macOS DMG Release
 
-**Purpose**: Validate specification completeness and quality before proceeding to planning
+**Purpose**: Verificar a completude e a qualidade da especificação antes do planejamento.
 
 **Created**: 2026-12-10
 
@@ -33,16 +33,14 @@
 
 ## Notes
 
-- Os dois itens de "implementation details" ficam desmarcados de propósito: a funcionalidade **é** o
-  pipeline de release, então a spec cita `Cosign`, `SHA256SUMS.txt`, `hdiutil`-style montagem e
-  `contents: read`, como a spec [034](../../034-release-management/spec.md) já faz. Os requisitos
-  descrevem o resultado verificável (o que o usuário confere), e a escolha das ferramentas fica no plano.
+- Os itens sobre detalhes de implementação e critérios independentes de tecnologia têm exceções
+  explícitas: a entrega amplia um contrato de release existente ([034](../../034-release-management/spec.md))
+  que exige `Cosign`, `SHA256SUMS.txt`, atestação GitHub e gates de qualidade específicos. A ferramenta
+  de montagem e a divisão dos jobs ficam no plano.
 - Decisão do responsável em 2026-12-10, registrada em **Clarifications**: sem assinatura Developer ID e
   sem notarização nesta entrega.
-- **Aprovado ao seguir para o plano** (Assumptions): SBOM e `.sigstore.json` por plataforma, o que leva a
-  release de 5 para 8 arquivos. O responsável já decidiu manter os arquivos atuais da release
-  (2026-12-10); esta spec só acrescenta os equivalentes do `.dmg`.
+- O plano usa o conjunto de 8 assets de **Clarifications**: preserva os 5 arquivos atuais e
+  acrescenta o `.dmg`, sua assinatura Cosign e seu SBOM.
 - O passo exato do usuário no Gatekeeper do macOS 27 **não foi verificado** e a spec não o afirma: ele
-  é confirmado na validação, com um `.dmg` real baixado pelo navegador.
-- Items marked incomplete require spec updates before `/speckit.clarify` or `/speckit.plan`.
+  deve ser confirmado antes da primeira publicação com `.dmg`, com um download pelo navegador.
 - Especificação aprovada pelo responsável em 2026-12-10 (`Status: Approved`), ao pedir que o plano seguisse.

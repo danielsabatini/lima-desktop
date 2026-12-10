@@ -2,7 +2,7 @@
 # Packages the Lima Desktop binary as a macOS application bundle for Apple
 # Silicon, using only tools that come with macOS: swift (icon), sips and iconutil
 # (icns), plutil and codesign (ad-hoc signature, which needs no credentials).
-# The bundle is for local use: it is neither notarized nor published.
+# The bundle can run locally or be included in the DMG. It is not notarized.
 #
 # Usage: VERSION=0.1.0 scripts/package-macos-app.sh <binary> <output-dir>
 # Output: <output-dir>/lima-desktop_<version>_darwin_arm64.app
@@ -82,6 +82,6 @@ PLIST
 plutil -lint "$app/Contents/Info.plist" >/dev/null
 
 # Apple Silicon only runs signed code. An ad-hoc signature needs no credentials
-# and does not replace the signature and notarization of a published release.
+# and does not provide Developer ID signing or notarization.
 codesign --force --sign - --timestamp=none "$app" >/dev/null 2>&1
 echo "Packaged $app (version=$version)"

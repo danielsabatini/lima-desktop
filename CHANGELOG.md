@@ -7,6 +7,11 @@ O formato segue [Keep a Changelog 1.1](https://keepachangelog.com/en/1.1.0/), e 
 
 ## [Unreleased]
 
+### Added
+
+- Empacotamento do Lima Desktop para Apple Silicon em `.dmg`, com o aplicativo e um atalho
+  para **Aplicativos**. Gere uma imagem local com `make package-macos-dmg validate-macos-dmg`.
+
 ## [0.2.0] - 2026-12-10
 
 ### Added
