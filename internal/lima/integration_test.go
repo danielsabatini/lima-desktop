@@ -8,11 +8,15 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
 	"time"
+
+	"lima-desktop/internal/platform"
 )
 
 // These tests run a real limactl against a temporary LIMA_HOME, so they never
@@ -22,6 +26,40 @@ import (
 // integrationVersionEnv names the Lima release under test. It is required, so
 // that these tests never pick up a limactl by accident.
 const integrationVersionEnv = "LIMA_DESKTOP_IT_VERSION"
+
+// defaultVMType is the driver that Lima picks when a template names none.
+func defaultVMType() string {
+	if runtime.GOOS == "darwin" {
+		return "vz"
+	}
+	return "qemu"
+}
+
+// requireQEMU skips a test that needs QEMU, with the reason, when it is not
+// installed. The application does not need QEMU on a Mac; only these tests do.
+func requireQEMU(t *testing.T) {
+	t.Helper()
+	program, ok := platform.QEMUBinary(runtime.GOARCH, os.Getenv)
+	if !ok {
+		t.Skipf("QEMU does not support the architecture %s", runtime.GOARCH)
+	}
+	for _, needed := range []string{program, "qemu-img"} {
+		if _, err := exec.LookPath(needed); err != nil {
+			t.Skipf("%s is not installed; install QEMU to run this test", needed)
+		}
+	}
+}
+
+// shortTempBase is where the Lima home of a test is created. A Unix socket path
+// is limited to 104 characters on macOS, and Lima puts ssh.sock.<number> inside
+// the directory of each instance; the temporary directory of macOS
+// (/var/folders/xx/.../T) already takes half of that, so /tmp is used there.
+func shortTempBase() string {
+	if runtime.GOOS == "darwin" {
+		return "/tmp"
+	}
+	return ""
+}
 
 // integrationRunner prepares an isolated Lima and returns a runner for it.
 func integrationRunner(t *testing.T) (ExecRunner, string) {
@@ -33,7 +71,7 @@ func integrationRunner(t *testing.T) (ExecRunner, string) {
 
 	// Lima limits the length of LIMA_HOME because of its socket paths, and the
 	// directories of t.TempDir can be too long.
-	home, err := os.MkdirTemp("", "lima-it")
+	home, err := os.MkdirTemp(shortTempBase(), "lima-it")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -77,8 +115,9 @@ func createInstance(t *testing.T, runner ExecRunner, name string) {
 		t.Fatal(err)
 	}
 	template := filepath.Join(dir, "template.yaml")
+	// No vmType: the instance uses the default driver of the computer, which is
+	// vz on a Mac and QEMU on Linux, so that nothing but Lima is needed to make it.
 	content := fmt.Sprintf(`minimumLimaVersion: %q
-vmType: qemu
 cpus: 1
 memory: 512MiB
 disk: 1GiB
@@ -123,8 +162,13 @@ func TestIntegrationInfo(t *testing.T) {
 	if got := info["version"]; got != "v"+version {
 		t.Errorf("version = %v, want v%s", got, version)
 	}
-	if got := info["limaHome"]; got != os.Getenv("LIMA_HOME") {
-		t.Errorf("limaHome = %v, want the temporary directory", got)
+	// /tmp and /var are links on macOS, and Lima reports the resolved path.
+	want, err := filepath.EvalSymlinks(os.Getenv("LIMA_HOME"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := info["limaHome"].(string); got != want {
+		t.Errorf("limaHome = %v, want the temporary directory %s", got, want)
 	}
 	for _, field := range []string{"vmTypes", "hostOS", "hostArch"} {
 		if _, ok := info[field]; !ok {
@@ -243,7 +287,7 @@ func TestIntegrationInstance(t *testing.T) {
 	for field, want := range map[string]any{
 		"name":      name,
 		"status":    "Stopped",
-		"vmType":    "qemu",
+		"vmType":    defaultVMType(),
 		"cpus":      float64(1),
 		"memory":    float64(512 << 20),
 		"disk":      float64(1 << 30),
