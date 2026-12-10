@@ -15,6 +15,7 @@
 - Q: O `.dmg` é assinado e notarizado pela Apple? → A: Não. Esta entrega publica um `.dmg` com a assinatura *ad-hoc* já usada no `.app` local, sem conta Apple Developer e sem segredos novos. A primeira abertura passa pelo Gatekeeper, e a documentação descreve o caminho do usuário. Assinatura com Developer ID e notarização ficam para uma especificação futura.
 - Q: A versão do `.dmg` pode diferir da do AppImage? → A: Não. A versão é única para todas as plataformas (`docs/release.md`): o `.dmg` usa o `X.Y.Z` da tag.
 - Q: Quais arquivos de verificação acompanham o `.dmg`? → A: Os mesmos do AppImage, no mesmo padrão: checksum SHA-256 no `SHA256SUMS.txt`, assinatura Cosign própria e SBOM do binário publicado (premissa a confirmar na aprovação; ver Assumptions).
+- Q: Como testar o pipeline do macOS sem criar uma release pública imutável? → A: Com uma execução manual de teste (*dry-run*) que roda tudo, menos a publicação. Uma tag de teste que passasse publicaria de verdade e não poderia ser desfeita (decisão tomada no plano, a partir da pesquisa).
 - Q: O que acontece se o `.dmg` não puder ser gerado ou validado? → A: A release não é publicada: a publicação é atômica e depende de todas as plataformas (princípio da `034`).
 
 ## User Scenarios & Testing *(mandatory)*
@@ -102,7 +103,7 @@ Quem lê o `README.md`, o `docs/release.md`, o `docs/user-guide.md` e o `SECURIT
 - **FR-002**: O `.dmg` MUST usar o mesmo `X.Y.Z` do AppImage e da tag, e o aplicativo dentro dele MUST ter a assinatura *ad-hoc* verificável e `--version` igual à versão da release.
 - **FR-003**: O pipeline MUST validar o `.dmg` antes de publicar: nome, tamanho não nulo, montagem somente leitura, conteúdo do volume, assinatura e `--version` do aplicativo, e desmontagem garantida.
 - **FR-004**: A release MUST ser publicada de forma atômica, e uma falha na geração ou na validação do `.dmg` MUST impedir a publicação de qualquer arquivo.
-- **FR-005**: O `SHA256SUMS.txt` MUST listar todos os arquivos publicados que são artefatos do produto (AppImage e `.dmg`) e MUST ser conferido antes da assinatura.
+- **FR-005**: O `SHA256SUMS.txt` MUST listar o AppImage, o `.dmg` e os SBOMs (os arquivos que ele já lista hoje, mais os do macOS) e MUST ser conferido, arquivo a arquivo, antes da assinatura.
 - **FR-006**: O `.dmg` MUST ter uma assinatura Cosign *keyless* própria, publicada como arquivo `.sigstore.json`, e a atestação de proveniência de build MUST cobrir o `.dmg`.
 - **FR-007**: A release MUST incluir um SBOM do binário de cada plataforma, no mesmo formato do já publicado para o Linux.
 - **FR-008**: O trabalho no macOS MUST rodar com permissões mínimas (`contents: read`), sem segredos novos e sem credenciais da Apple; a assinatura e a publicação MUST continuar no job existente com as permissões atuais.
@@ -112,6 +113,7 @@ Quem lê o `README.md`, o `docs/release.md`, o `docs/user-guide.md` e o `SECURIT
 - **FR-012**: O empacotamento e a validação do `.dmg` MUST ter testes automatizados que executem no macOS, com cobertura dos casos recusados.
 - **FR-013**: O comportamento da release do Linux (nome, conteúdo e verificação do AppImage) MUST permanecer inalterado.
 - **FR-014**: Releases e tags publicadas MUST permanecer imutáveis; a correção de uma release com defeito MUST gerar nova versão.
+- **FR-015**: O pipeline MUST poder ser executado manualmente em modo de teste, que valida, empacota e verifica as duas plataformas e **nunca** assina nem publica; esse modo MUST rodar somente com permissão de leitura.
 
 ### Key Entities
 
@@ -128,7 +130,7 @@ Quem lê o `README.md`, o `docs/release.md`, o `docs/user-guide.md` e o `SECURIT
 - **SC-004**: Uma falha simulada no empacotamento do macOS resulta em zero arquivos publicados.
 - **SC-005**: Depois da validação, nenhum volume fica montado no runner.
 - **SC-006**: Nenhuma frase da documentação afirma assinatura ou notarização da Apple para o `.dmg`.
-- **SC-007**: `make verify` aprovado, com SonarQube `PASSED`, e o pipeline de uma tag de teste conclui sem erro.
+- **SC-007**: `make verify` aprovado, com SonarQube `PASSED`, e uma execução de teste do pipeline conclui sem erro e sem criar release nem tag.
 
 ## Assumptions
 
