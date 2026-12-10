@@ -20,7 +20,7 @@ verdade, consultada pela CLI oficial `limactl`.
 | `CONTRIBUTING.md` | Guia de contribuição, pré-requisitos, branches e quality gates |
 | `SECURITY.md` | Política de segurança e canal privado de relato de vulnerabilidades |
 | `specs/` | Especificações, planos e tarefas por funcionalidade |
-| `scripts/` | Scripts versionados: download do Lima para testes, build/empacotamento/validação de release (AppImage e `.app` local do macOS) e integração do ícone |
+| `scripts/` | Scripts versionados: download do Lima para testes, build/empacotamento/validação/publicação de release (AppImage, `.app` e `.dmg` do macOS) e integração do ícone |
 | `bin/` | Binários e ferramentas baixadas para testes/empacotamento; fora do controle de versão |
 | `dist/` | Artefatos locais de build e empacotamento; fora do controle de versão |
 | `.github/workflows/` | Pipelines automatizados de release (GitHub Actions) |
