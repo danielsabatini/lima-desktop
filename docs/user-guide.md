@@ -202,3 +202,8 @@ Na exclusão e na edição, `Enter` dentro dos campos de texto não confirma: le
   Compressed); o consumo de memória de uma instância é o *footprint* do processo (no Linux, o PSS);
   as taxas de rede somam apenas as placas `en*`, e as de disco, apenas dispositivos físicos. Uma
   leitura que falha aparece como **Not available**, nunca como zero.
+- O `.dmg` oficial usa assinatura *ad-hoc* sem Apple Developer ID nem notarização: ao baixar por
+  navegador, o Gatekeeper pode bloquear a primeira abertura (siga as
+  [orientações da Apple](https://support.apple.com/pt-br/102445), sem desativar a proteção global).
+  Atualizar ou remover **Lima Desktop** em **Aplicativos** preserva `~/.lima`, instâncias, discos
+  e redes.
