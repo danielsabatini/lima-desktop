@@ -42,7 +42,8 @@ Convenção oficial de nomes: `lima-desktop_X.Y.Z_OS_ARCH.EXT`.
 |---|---|---|---|---|
 | Linux | AMD64 (`linux/amd64`) | AppImage | `lima-desktop_X.Y.Z_linux_amd64.AppImage` | Publicado (`034`) |
 | Linux | ARM64 (`linux/arm64`) | AppImage | `lima-desktop_X.Y.Z_linux_arm64.AppImage` | Reservado (aguarda validação própria) |
-| macOS | AMD64 / ARM64 (ou Universal) | DMG (`.app`) | `lima-desktop_X.Y.Z_darwin_<arch\|universal>.dmg` | Reservado (aguarda validação própria) |
+| macOS | ARM64 (`darwin/arm64`) | Aplicativo (`.app`) | `lima-desktop_X.Y.Z_darwin_arm64.app` | Gerado e validado localmente (`036`); **não publicado** |
+| macOS | AMD64 | — | — | Fora do escopo (o macOS 27 só roda em Apple Silicon) |
 | Windows | AMD64 / ARM64 | MSIX (ou alternativa assinada) | `lima-desktop_X.Y.Z_windows_<arch>.msix` | Reservado (aguarda validação própria) |
 
 Conforme o Princípio VII da constituição, artefatos só passam a ser publicados após validação
@@ -63,6 +64,26 @@ bibliotecas do sistema nem define `LD_LIBRARY_PATH`, preservando o ambiente limp
   ```
 - **Empacotador fixado:** `AppImage/appimagetool` versão `1.9.1`, verificado por SHA-256 em
   `scripts/package-appimage.sh` e armazenado em `bin/tools/`.
+
+## macOS Application Bundle (Local)
+
+No macOS em Apple Silicon, o `.app` é gerado e conferido somente com ferramentas do sistema, sem
+credenciais:
+
+```sh
+VERSION=0.1.0 make package-macos-app validate-macos-app
+```
+
+- `scripts/package-macos-app.sh` monta `dist/lima-desktop_X.Y.Z_darwin_arm64.app` (`Info.plist`,
+  `LSMinimumSystemVersion` `13.5`, ícone `.icns` renderizado de `internal/ui/assets/icon.svg` com
+  `swift`, `sips` e `iconutil`) e aplica a assinatura *ad-hoc* (`codesign --sign -`), que o Apple
+  Silicon exige para executar código.
+- `scripts/validate-macos-app.sh` confere nome, estrutura, `Info.plist`, arquitetura, ícone, assinatura
+  e a saída de `--version`.
+- **Não há notarização nem publicação:** o `.app` é para uso local. O job `validate-macos` do
+  `release.yml` roda os quality gates e gera e valida o `.app` em um runner `macos-15`, e o
+  `publish-release` só prossegue se ele passar; nenhum artefato do macOS é anexado à release. Publicar
+  para o macOS (assinatura Developer ID e notarização) exige uma especificação própria.
 
 ## Local Build and Validation
 

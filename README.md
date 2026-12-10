@@ -6,7 +6,12 @@ Aplicação desktop open source para administração de máquinas virtuais geren
 ## Status
 
 Versão inicial `v0.1.0` disponível para **Linux AMD64 (AppImage)** no **GitHub Releases**.
-macOS e Windows serão habilitados após validação em especificações próprias.
+
+**macOS em Apple Silicon** roda a partir do código-fonte e de um `.app` gerado localmente
+(`make package-macos-app`), com o mesmo conjunto de funcionalidades do Linux, usando somente recursos
+nativos do macOS e do Lima. Ainda não há release publicada para o macOS; o estado da validação está
+em [`specs/036-macos-support`](specs/036-macos-support/). Windows será habilitado após validação em
+especificação própria.
 
 ## Highlights
 
@@ -29,11 +34,13 @@ Detalhes de todas as telas, atalhos e limitações conhecidas estão no
 
 | Requirement | Version |
 |---|---|
-| Linux AMD64 | Única plataforma validada nesta fase (`glibc >= 2.35`, Wayland ou X11) |
+| Linux AMD64 | Plataforma de referência (`glibc >= 2.35`, Wayland ou X11) |
+| macOS (Apple Silicon) | `>= 13.5`, validado no macOS 27; sem release publicada, ver [Running on macOS](#running-on-macos) |
 | [Lima](https://lima-vm.io/docs/installation/) | `>= 2.0.0` (validado até `2.3.0`); criar instâncias exige `>= 2.0.1`, porque o pacote oficial `2.0.0` vem incompleto |
 | [QEMU](https://www.qemu.org/download/) | `>= 6.2.0` (recomendado) |
 
-macOS e Windows são considerados na arquitetura e serão habilitados após validação própria.
+No macOS, o QEMU **não** é necessário: o driver padrão do Lima (`vz`) faz parte do sistema. Windows é
+considerado na arquitetura e será habilitado após validação própria.
 
 ## Installation and Usage
 
@@ -71,6 +78,27 @@ Fyne listadas em [`CONTRIBUTING.md`](CONTRIBUTING.md)):
 ```sh
 go run ./cmd/lima-desktop
 ```
+
+### Running on macOS
+
+Em um Mac com Apple Silicon e o [Lima](https://lima-vm.io/docs/installation/) instalado
+(`brew install lima`), execute a partir do código-fonte (requer Go 1.27 e as Command Line Tools do
+Xcode, conforme [`CONTRIBUTING.md`](CONTRIBUTING.md)):
+
+```sh
+go run ./cmd/lima-desktop
+```
+
+Para gerar o aplicativo local, com nome, ícone e versão (assinatura *ad-hoc*, sem notarização):
+
+```sh
+VERSION=0.1.0 make package-macos-app validate-macos-app
+open dist/lima-desktop_0.1.0_darwin_arm64.app
+```
+
+O aplicativo aberto pelo Finder encontra o `limactl` nos diretórios dos métodos oficiais de
+instalação (Homebrew, MacPorts e Nix), sem depender do `PATH` do shell. As diferenças em relação ao
+Linux estão em [Known Limitations](docs/user-guide.md#known-limitations).
 
 ## Documentation
 

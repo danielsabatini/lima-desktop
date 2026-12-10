@@ -7,6 +7,28 @@ O formato segue [Keep a Changelog 1.1](https://keepachangelog.com/en/1.1.0/), e 
 
 ## [Unreleased]
 
+### Added
+
+- Suporte ao **macOS em Apple Silicon**, usando somente recursos nativos do macOS e do Lima (sem
+  emulação e sem exigir QEMU): o aplicativo roda a partir do código-fonte e de um `.app` gerado
+  localmente (`make package-macos-app`), com nome, ícone e versão. Ainda não há release publicada para
+  o macOS.
+- No macOS, o aplicativo aberto pelo Finder encontra o `limactl` nos diretórios dos métodos oficiais de
+  instalação (Homebrew, MacPorts e Nix), e a orientação de instalação do Lima mostra os comandos do
+  macOS.
+- **Shell** e **Console** abrem o Terminal do macOS sem passar o comando por shell.
+- Tela gráfica nativa de instâncias `vz` (**Graphical display** em **Edit**), aberta pelo Lima, e
+  **Display** de instâncias QEMU pelo Compartilhamento de Tela, sem expor a senha do VNC em argumentos
+  de processo.
+- Monitoramento nativo no macOS: CPU, memória (como o Monitor de Atividade), armazenamento, taxas de
+  disco e de rede, e consumo de CPU e memória por instância.
+- Atalho `Command+R` na ajuda do macOS (a janela já o usava).
+
+### Changed
+
+- A opção **Graphical display** de **Edit** depende do driver da instância: VNC em instâncias QEMU,
+  a janela do Lima em instâncias `vz` e nenhuma em `krunkit`. O comportamento no Linux não muda.
+
 ## [0.1.0] - 2026-12-05
 
 ### Added
