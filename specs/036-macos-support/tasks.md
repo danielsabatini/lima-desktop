@@ -88,7 +88,7 @@ description: "Task list for macOS Support (036)"
 - [X] T025 [US2] Aceitar `video.display` `vz` em `internal/lima/edit.go` (FR-007; research R7)
 - [X] T026 [US2] Mostrar a opção de tela conforme o driver e os novos motivos em `internal/ui/edit_dialog.go` e `internal/ui/actions.go` ([contracts/ui.md](contracts/ui.md))
 - [X] T027 [US2] Implementar a abertura do VNC pelo Compartilhamento de Tela em `internal/platform/viewer_screensharing.go` e validar no Mac se a conexão com o VNC do QEMU funciona sem pedir senha; se não funcionar, desativar o visualizador no macOS e usar o motivo de [contracts/ui.md](contracts/ui.md), registrando o resultado em `specs/036-macos-support/research.md` R8 (FR-009)
-- [ ] T028 [US2] Validar o efeito de fechar a janela nativa do `vz` em um `LIMA_HOME` dedicado e registrá-lo em `specs/036-macos-support/research.md` R7 (Edge Cases)
+- [ ] T028 [US2] Validar o efeito de fechar a janela nativa do `vz` em um `LIMA_HOME` dedicado e registrá-lo em `specs/036-macos-support/research.md` R7 (Edge Cases). **Pendente**: exige uma VM real e fechar a janela com o mouse; leitura do código do Lima registrada em R7
 
 **Checkpoint**: Cenário 5 do [quickstart.md](quickstart.md) passa.
 

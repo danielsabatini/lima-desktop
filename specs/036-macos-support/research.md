@@ -125,10 +125,15 @@ do driver `vz` do Lima (`pkg/driver/vz/vz_driver_darwin.go`, `pkg/driver/vz/vm_d
   programa: com a tela habilitada e a instância ligada, informa que a tela está na janela aberta
   pelo Lima; com a tela desabilitada, fica indisponível com a orientação para habilitá-la em
   **Edit**. As regras ficam em funções puras de `internal/inventory/availability.go`.
-- **To validate**: O efeito de fechar a janela nativa sobre a VM (encerrar o hostagent ou só
-  esconder a janela) é definido pelo Lima e pela biblioteca `vz`; o comportamento observado é
-  registrado no `validation.md` e no `docs/user-guide.md`. A aplicação só reflete o estado
-  observado (Princípio V).
+- **Read in the Lima source** (branch `master`, 2026-12-10): com a tela habilitada, `limactl start`
+  inicia o hostagent com `--run-gui`; o hostagent roda `RunGUI` (`StartGraphicApplication`) na
+  thread principal e as demais rotinas em uma goroutine (`pkg/hostagent/hostagent.go`,
+  `cmd/limactl/hostagent.go`). Quando a janela fecha, `RunGUI` retorna e `Run` termina.
+- **Not verified**: o que acontece com a VM quando a janela é fechada (a VM do `vz` vive dentro do
+  processo do hostagent) não está claro no código e exige uma VM real e o clique de fechar a janela.
+  Tarefa T028 continua aberta; o resultado vai para este item, para `validation.md` e para as
+  limitações conhecidas do `docs/user-guide.md`. A aplicação só reflete o estado observado
+  (Princípio V).
 
 ## R8. Native VNC Viewer for `qemu` Instances
 

@@ -90,7 +90,7 @@ internal/platform/
 ├── process_metrics_darwin_nocgo.go
 ├── resources_darwin.go                  # memória total e espaço livre
 ├── allocated_size_unix.go               # conversão de Dev sem overflow (G115)
-└── viewer_darwin.go                     # .vncloc + Compartilhamento de Tela (R8)
+└── viewer_screensharing.go              # .vncloc + Compartilhamento de Tela (R8)
 internal/lima/
 ├── locate.go                            # usa a busca de platform
 └── edit.go                              # display "vz"
