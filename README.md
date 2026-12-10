@@ -30,7 +30,7 @@ Detalhes de todas as telas, atalhos e limitações conhecidas estão no
 | Requirement | Version |
 |---|---|
 | Linux AMD64 | Única plataforma validada nesta fase (`glibc >= 2.35`, Wayland ou X11) |
-| [Lima](https://lima-vm.io/docs/installation/) | `>= 2.0.0` (validado até `2.3.0`) |
+| [Lima](https://lima-vm.io/docs/installation/) | `>= 2.0.0` (validado até `2.3.0`); criar instâncias exige `>= 2.0.1`, porque o pacote oficial `2.0.0` vem incompleto |
 | [QEMU](https://www.qemu.org/download/) | `>= 6.2.0` (recomendado) |
 
 macOS e Windows são considerados na arquitetura e serão habilitados após validação própria.

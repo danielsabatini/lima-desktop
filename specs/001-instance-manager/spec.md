@@ -4,7 +4,7 @@
 
 **Created**: 2026-11-29
 
-**Status**: Draft
+**Status**: Approved (registro retroativo em 2026-12-10 pela [035-docs-consistency](../035-docs-consistency/spec.md); implementada e publicada na `v0.1.0`)
 
 **Input**: User description: "Primeira versão funcional do Lima Desktop: descoberta do ambiente
 Lima com orientação de instalação, inventário de instâncias, gerenciamento do ciclo de vida
