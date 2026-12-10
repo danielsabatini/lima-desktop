@@ -45,6 +45,10 @@ depreciação para criar, montar e desmontar, sem impedir o fluxo.
   integração.
 - O responsável confirmou o mesmo padrão da `v0.2.0` do Linux: preservar as releases existentes
   e manter a configuração do GitHub de imutabilidade nativa como está.
+- O responsável confirmou `v0.3.0` como versão única para os dois instaladores.
+- Em macOS 27.2.1, `spctl --assess --type execute` rejeitou o `.app` local com assinatura
+  *ad-hoc*. O DMG foi servido em loopback e o SHA-256 da resposta coincidiu com o arquivo em
+  `dist/`. Isso não comprova a quarentena nem a abertura pelo Finder.
 
 ## Pending
 
