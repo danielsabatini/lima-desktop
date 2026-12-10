@@ -23,18 +23,20 @@ e a `v0.1.0` foi publicada com o pipeline de release executando `make check`.
 | `73f31c0` | 1 apontamento `unexported-return` |
 | `v0.1.0` | 1 apontamento `unexported-return` |
 
-**Conclusion**: o apontamento não é uma regressão de código nem específico do macOS: aparece no
-commit que introduziu a função. A diferença está entre o ambiente em que ele foi reproduzido e o
-ambiente das validações anteriores (Linux AMD64 e o runner do pipeline).
+**Conclusion** (2026-12-10, com o `gh` autenticado e uma segunda reprodução): o apontamento **só
+existe quando o lint roda no macOS**; não é uma regressão de código nem um erro do pipeline.
 
-**Not determined**: a causa dessa diferença não foi identificada. O `gh` não está autenticado neste
-computador, então não foi possível consultar o histórico do pipeline. Hipóteses não verificadas:
-diferença entre o binário oficial da release e o instalado com `go install`; versão diferente do
-`golangci-lint` usada nas validações locais anteriores (o `CONTRIBUTING.md` aceita "ou compatível").
+| Onde | Linter | `v0.1.0` (commit `e54500e`) |
+|---|---|---|
+| Pipeline real do GitHub (`ubuntu-22.04`, run `47661181654`) | oficial `2.15.0` | `0 issues.` |
+| Linux amd64 (contêiner `ubuntu:22.04`, Go 1.27.5), inclusive com `GOOS=darwin` | oficial `2.15.0` | `0 issues.` |
+| macOS arm64 (Go 1.27.5) | oficial `2.15.0` (SHA-256 verificado) | 1 apontamento (`revive`, `unexported-return`) |
+| macOS arm64 (Go 1.27.5) | `go install ...@v2.15.0` | 1 apontamento (`revive`, `unexported-return`) |
 
-**Follow-up**: na máquina Linux, executar `golangci-lint version` e `make lint` na `v0.1.0` e
-comparar; registrar o resultado aqui. Enquanto isso, o `make lint` aprovado nesta entrega vale para
-o código corrigido (função não exportada).
+**Not determined**: por que o `revive` reporta no macOS e não no Linux, com o mesmo binário, a mesma
+versão do Go e a mesma configuração. Fica descartado que seja a forma de instalar o linter. Consequência
+prática: o gate do macOS pega algo que o do Linux não pega, o que justifica mantê-lo; e o código
+corrigido (função não exportada) passa nas duas plataformas.
 
 **Fix**: `computeInstanceHostConsumption` agora é não exportada (T003); `golangci-lint` sem
 apontamentos em `internal/inventory`.
@@ -143,9 +145,8 @@ sobre o `HEAD` `c1de2af` (as mudanças posteriores são só de documentação):
 ## Pending
 
 1. **Job `validate-macos` no GitHub:** só roda em uma tag; o primeiro run será o da release.
-2. **Causa do lint na `v0.1.0`** (T006): o apontamento não se reproduz mais (código corrigido; Linux
-   limpo com a mesma versão do linter). A causa de ele ter passado no pipeline antes não foi
-   identificada, porque o `gh` não está autenticado para ler o histórico.
+2. **Causa da diferença do `revive` entre macOS e Linux** (T006): reproduzida e delimitada (ver acima),
+   mas o motivo dentro do linter não foi investigado; o código foi corrigido e passa nas duas plataformas.
 3. **SC-006:** fechar a aplicação com uma VM ligada no Mac não foi verificado de forma isolada.
 4. **Declarar o macOS "suportado"** (FR-017): a documentação diz que o macOS roda a partir do código-fonte
    e de um `.app` local; só deve passar a "suportado" depois do primeiro run do pipeline e da publicação
