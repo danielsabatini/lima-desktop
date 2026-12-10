@@ -312,6 +312,9 @@ func TestDeletingANetworkNeedsItsName(t *testing.T) {
 	if window.networkConfirm != nil || window.networking != d || len(fake.networkRequests) != 0 {
 		t.Fatal("cancel changed something")
 	}
+	if window.window.Canvas().Focused() != d.remove {
+		t.Error("cancelling Delete did not return focus to the network's Delete button")
+	}
 
 	test.Tap(&d.remove.Button)
 	c = window.networkConfirm
@@ -355,6 +358,9 @@ func TestNetworkCommandsAreListed(t *testing.T) {
 	assertShows(t, window, "CLI commands for network spare", "limactl network list",
 		"limactl network delete --force spare")
 	pressKey(window, fyne.KeyEscape)
+	if window.window.Canvas().Focused() != d.cli {
+		t.Error("closing CLI commands did not return focus to the network's CLI button")
+	}
 
 	d.selectNetwork("user-v2")
 	test.Tap(&d.cli.Button)
