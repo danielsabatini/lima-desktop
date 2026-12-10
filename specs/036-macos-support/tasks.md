@@ -151,7 +151,7 @@ description: "Task list for macOS Support (036)"
 - [X] T043 [P] Atualizar `README.md`, `docs/user-guide.md` (atalhos, Console e Display por driver, limitações do macOS), `docs/release.md` (matriz de plataformas e `.app` local), `docs/architecture.md` (`golang.org/x/sys` no Darwin, cgo em `internal/platform`) e `SECURITY.md` (FR-017)
 - [X] T044 [P] Registrar as mudanças visíveis em `CHANGELOG.md` na seção `[Unreleased]`
 - [X] T045 [P] Criar `docs/learning/036-macos-support.md` com cgo, build tags, `syscall.Exec` e sysctl (Princípio IX)
-- [ ] T046 Executar `make verify` no macOS e `make check` no Linux AMD64, executar o [quickstart.md](quickstart.md) completo e registrar evidências e pendências em `specs/036-macos-support/validation.md` (SC-001 a SC-006)
+- [ ] T046 Executar `make verify` no macOS e `make check` no Linux AMD64, executar o [quickstart.md](quickstart.md) completo e registrar evidências e pendências em `specs/036-macos-support/validation.md` (SC-001 a SC-006). **Parcial**: `make verify` no macOS aprovado e registrado; faltam `make check` no Linux, o quickstart pelo responsável e o job no GitHub
 
 ---
 

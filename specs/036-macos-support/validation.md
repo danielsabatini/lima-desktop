@@ -2,7 +2,9 @@
 
 **Date**: 2026-12-10 | **Branch**: `036-macos-support`
 
-> Registro em andamento: cada seção é preenchida quando a tarefa correspondente é concluída.
+> Registro da validação feita em um Mac Apple Silicon (macOS 27.2.1, Go 1.27.5, Lima 2.3.1). O que
+> **não** foi feito está em [Pending](#pending): esta especificação ainda não pode ser declarada
+> concluída.
 
 ## T006: Lint Finding Not Reported by Earlier Validations
 
@@ -66,4 +68,61 @@ comparados com as ferramentas do próprio macOS, em janelas alinhadas.
 - **Processos**: a árvore a partir do PID de `ha.pid` inclui os filhos, o CPU avança com trabalho e
   o horário de início permanece estável; um arquivo de PID de outro boot (`kern.bootsessionuuid`
   diferente), o PID `1`, negativo ou inexistente não atribuem processo algum.
+
+## Automated on macOS
+
+Todos executados em 2026-12-10, no Mac, sobre o commit `7e0abc9` (mais a cobertura do commit seguinte).
+
+| Check | Result |
+|---|---|
+| `make fmt-check`, `make vet` | Aprovado |
+| `make vet-portable` (`darwin`, `windows`) e `CGO_ENABLED=0 GOOS=darwin go vet` (como o CI do Linux) | Aprovado |
+| `make lint` (`golangci-lint` 2.15.0, com `gosec`) | `0 issues` |
+| `make test` (`-race`) | Aprovado, 0 *data races* |
+| `make test-integration` com Lima `2.0.0` e `2.3.0` (Darwin arm64), com QEMU instalado e sem ele | Aprovado nos quatro casos |
+| `make vuln` (`govulncheck`) | `No vulnerabilities found` |
+| `make verify` (os anteriores e `make sonar`) | `exit=0`, `QUALITY GATE STATUS: PASSED` |
+
+Cobertura de `make test`: `internal/ui` 96,3 %; `internal/inventory` 93,8 %; `internal/lima` 93,1 %;
+`internal/applog` 90,9 %; `internal/buildinfo` 88,9 %; `internal/environment` 88,5 %;
+`internal/singleinstance` 79,6 %; `internal/platform` 77,9 %; `cmd/lima-desktop` 10,6 %.
+
+- **`internal/platform` abaixo de 80 %:** o que não é coberto são os lançadores que abririam janelas ou
+  trocariam o processo (`launchTerminal`, `launchScreenSharing`, `RunTerminalRequest`, `execProgram`),
+  verificados à mão de ponta a ponta (research R5 e R8), os caminhos de Linux que não executam no Mac
+  (`remote-viewer`) e o modo bruto do terminal, que exige um pseudo-terminal. Não foi acrescentado teste
+  só para elevar o número.
+
+### SonarQube
+
+Projeto `lima-desktop` criado na primeira análise do SonarQube local (26.10, Community). Medidas:
+cobertura total **89,3 %**; **0** bugs, **0** vulnerabilidades, **0** *security hotspots*, **0**
+*code smells*; duplicação **0,4 %**; classificações de confiabilidade, segurança e manutenibilidade
+**A**; 18 880 linhas de código.
+
+**Limite:** o *quality gate* devolveu `"conditions": []`, isto é, **nenhuma condição foi avaliada**.
+Esta é a primeira análise do projeto nesta instância, que ainda não tem período de código novo; portanto
+a regra de cobertura de no mínimo 80 % no **código novo** (Princípio VI) não foi medida. O status
+`PASSED` é real, mas não prova essa regra. A próxima análise, depois de um commit novo, a avaliará.
+
+## Success Criteria
+
+| Criterion | Status | Evidence |
+|---|---|---|
+| SC-001 (cenários do `quickstart.md`) | **Pendente** | Cenários 2 a 7 dependem da validação manual do responsável |
+| SC-002 (mesmos passos do Linux) | **Pendente** | Idem |
+| SC-003 (CPU e memória a até 10 pontos do Monitor de Atividade) | Parcial | CPU a 4,4 pontos do `top`; memória pela definição da Apple, ver T039; o Monitor de Atividade não foi lido diretamente |
+| SC-004 (nenhum valor falso) | Atendido | Testes de UI e das leituras; leitura que falha vira `Not available`, nunca zero |
+| SC-005 (gates em macOS e Linux, local e pipeline, 80 % no código novo) | **Parcial** | macOS local: aprovado. **Não executados:** `make check` no Linux AMD64, o job `validate-macos` no GitHub e a medição de código novo |
+| SC-006 (fechar o app mantém as VMs) | **Pendente** | O comportamento do Linux foi preservado, mas não foi verificado com uma VM ligada no Mac |
+
+## Pending
+
+1. **T028:** o efeito de fechar a janela nativa do `vz` sobre a VM. Exige uma VM real e fechar a janela
+   com o mouse; a leitura do código do Lima está em research R7.
+2. **T046:** `make check` no Linux AMD64 (FR-018), execução completa do `quickstart.md` pelo
+   responsável e o primeiro run do job `validate-macos` em uma tag.
+3. **Causa do lint na `v0.1.0`** (T006), a conferir na máquina Linux.
+4. **Declarar o macOS suportado** (FR-017): a documentação diz "em validação" de propósito, e só deve
+   mudar depois dos itens acima.
 
