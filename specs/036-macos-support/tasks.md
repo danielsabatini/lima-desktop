@@ -100,10 +100,10 @@ description: "Task list for macOS Support (036)"
 
 **Independent Test**: `make verify` aprovado no macOS e `make check` no Linux ([quickstart.md](quickstart.md) cenário 1).
 
-- [ ] T029 [US4] Fazer as fixtures de integração usarem o driver padrão do computador e declarar o requisito de QEMU nos testes que dependem dele, com motivo registrado ao ignorar, em `internal/lima/integration_test.go` e nos demais `internal/lima/*_integration_test.go` (research R11)
-- [ ] T030 [US4] Executar `make test-integration` no macOS com Lima `2.0.0` e `2.3.0` e corrigir as diferenças encontradas
-- [ ] T031 [US4] Adicionar o job `validate-macos` em runner macOS Apple Silicon a `.github/workflows/release.yml`, com permissões mínimas, e tornar `publish-release` dependente dele sem publicar artefatos macOS ([contracts/macos.md](contracts/macos.md) Pipeline)
-- [ ] T032 [US4] Documentar no `CONTRIBUTING.md` os pré-requisitos do macOS e a criação do projeto e do token no SonarQube local, sem versionar tokens (research R12)
+- [X] T029 [US4] Fazer as fixtures de integração usarem o driver padrão do computador e declarar o requisito de QEMU nos testes que dependem dele (snapshots e VNC), com motivo registrado ao ignorar, em `internal/lima/integration_test.go` e nos demais `internal/lima/*_integration_test.go`; criar o `LIMA_HOME` dos testes em caminho curto no macOS (limite de 104 caracteres do socket Unix) e testar `video.display: vz` com o `limactl` real (research R11)
+- [X] T030 [US4] Executar `make test-integration` no macOS com Lima `2.0.0` e `2.3.0` e corrigir as diferenças encontradas
+- [X] T031 [US4] Adicionar o job `validate-macos` em runner macOS Apple Silicon a `.github/workflows/release.yml`, com permissões mínimas, e tornar `publish-release` dependente dele sem publicar artefatos macOS ([contracts/macos.md](contracts/macos.md) Pipeline)
+- [X] T032 [US4] Documentar no `CONTRIBUTING.md` os pré-requisitos do macOS e a criação do projeto e do token no SonarQube local, sem versionar tokens (research R12)
 
 **Checkpoint**: Gates do Princípio VI aprovados nas duas plataformas.
 
@@ -138,9 +138,9 @@ description: "Task list for macOS Support (036)"
 
 **Independent Test**: [quickstart.md](quickstart.md) cenário 2.
 
-- [ ] T040 [P] [US5] Escrever o rótulo do modificador de atalhos por plataforma em um único ponto de `internal/ui/`, com teste, e usá-lo em **Help → Keyboard shortcuts** (FR-013; research R9)
-- [ ] T041 [US5] Criar `scripts/package-macos-app.sh` (estrutura, `Info.plist`, `.icns` com ferramentas nativas, assinatura *ad-hoc*) e `scripts/validate-macos-app.sh`, com os alvos `package-macos-app` e `validate-macos-app` no `Makefile`; se o `sips` não converter SVG, versionar o PNG de origem gerado a partir de `internal/ui/assets/icon.svg` ([contracts/macos.md](contracts/macos.md) Application Bundle; research R10)
-- [ ] T042 [US5] Fazer `make install-icon` e `make uninstall-icon` informarem no macOS que o ícone vem do `.app` em `Makefile` ([contracts/macos.md](contracts/macos.md) Make Targets)
+- [X] T040 [P] [US5] Escrever o rótulo do modificador de atalhos por plataforma em um único ponto de `internal/ui/`, com teste, e usá-lo em **Help → Keyboard shortcuts** (FR-013; research R9)
+- [X] T041 [US5] Criar `scripts/package-macos-app.sh` (estrutura, `Info.plist`, `.icns` com ferramentas nativas, assinatura *ad-hoc*) e `scripts/validate-macos-app.sh`, com os alvos `package-macos-app` e `validate-macos-app` no `Makefile`; se o `sips` não converter SVG, versionar o PNG de origem gerado a partir de `internal/ui/assets/icon.svg` ([contracts/macos.md](contracts/macos.md) Application Bundle; research R10)
+- [X] T042 [US5] Fazer `make install-icon` e `make uninstall-icon` informarem no macOS que o ícone vem do `.app` em `Makefile` ([contracts/macos.md](contracts/macos.md) Make Targets)
 
 **Checkpoint**: Cenários 2, 3 e 7 do [quickstart.md](quickstart.md) passam.
 

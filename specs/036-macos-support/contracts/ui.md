@@ -32,7 +32,7 @@ Exibidos em **Instance information** e na dica do botão correspondente.
 | Platform | Refresh list | Help text |
 |---|---|---|
 | Linux | `Ctrl+R` | `Ctrl+R` |
-| macOS | `Command+R` | `⌘R` |
+| macOS | `Command+R` | `Command+R` |
 
 `Ctrl+]` (sair do console serial) é igual nas duas plataformas.
 

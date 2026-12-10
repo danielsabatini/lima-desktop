@@ -203,6 +203,13 @@ do driver `vz` do Lima (`pkg/driver/vz/vz_driver_darwin.go`, `pkg/driver/vz/vm_d
   registrado quando o QEMU não existe. O `release.yml` ganha um job em runner macOS Apple Silicon
   que executa `make check` e o empacotamento local, sem publicar; a release só prossegue se ele for
   aprovado.
+- **Verified on the Mac** (2026-12-10): `make test-integration` passa com Lima `2.0.0` e `2.3.0`
+  (Darwin arm64) com e sem QEMU no `PATH`. Três causas, todas de suposição de Linux nos testes,
+  apareceram e foram tratadas: o caminho do socket Unix (`/var/folders/…/T` já gasta metade dos 104
+  caracteres, então o `LIMA_HOME` dos testes fica em `/tmp`); `/tmp` e `/var` são links, e o Lima
+  informa o caminho resolvido; e um teste de criação com arquitetura `x86_64`, cujo guest agent não
+  vem no pacote do macOS (o teste usa a arquitetura do computador). Os modelos oferecidos incluem
+  `macos` no Mac, porque o Lima executa convidados macOS ali.
 - **Limit**: Runners macOS Apple Silicon hospedados pelo GitHub não oferecem virtualização
   aninhada; por isso os testes que ligariam VMs continuam fora do pipeline, como no Linux.
 

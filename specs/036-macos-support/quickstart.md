@@ -64,4 +64,4 @@ zero quando não é medida.
 
 ## 7. Shortcuts (FR-013)
 
-`⌘R` atualiza a lista; **Help → Keyboard shortcuts** mostra `⌘R`.
+`Command+R` atualiza a lista; **Help → Keyboard shortcuts** mostra `Command+R`.
