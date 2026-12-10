@@ -45,8 +45,8 @@ rascunho ou release existente, e assets faltantes, extras ou com upload incomple
 
 ## 4. Pipeline Dry Run (US2, FR-015, SC-004, SC-007)
 
-Usar o fork de teste com o gatilho manual na branch padrão antes da integração. Depois da promoção,
-repetir no repositório oficial antes da tag.
+Executar na branch da `037` no repositório oficial antes da integração. Depois da promoção,
+repetir na `main` antes da tag.
 
 ```sh
 gh workflow run release.yml --repo <owner/repo> --ref <branch>
@@ -59,7 +59,7 @@ interno tem os instaladores e os SBOMs `dev` e um `SHA256SUMS.txt` válido para 
 `publish-release` é ignorado e nenhum job gera assinatura Cosign ou atestação. Comparar tags e
 releases no mesmo repositório antes e depois, inclusive rascunhos visíveis ao mantenedor.
 
-No fork, repetir com uma falha forçada no empacotamento do macOS em uma branch de teste: o job
+Em uma branch de teste, repetir com uma falha forçada no empacotamento do macOS: o job
 de montagem do candidato não roda e nenhuma release é criada. Conferir também que o fluxo por
 tag exige sucesso do job do macOS; o modo manual por si só sempre pula `publish-release`.
 

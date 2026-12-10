@@ -17,6 +17,7 @@
 - Q: Quais arquivos de verificação acompanham o `.dmg`? → A: Checksum no manifesto SHA-256 compartilhado, assinatura Cosign própria, SBOM do binário do macOS e atestação de proveniência no GitHub. O conjunto previsto totaliza 8 assets de produto.
 - Q: Como testar o pipeline do macOS sem criar uma release pública imutável? → A: Com uma execução manual (*dry-run*) que valida, empacota e verifica as duas plataformas sem assinatura Cosign, atestação ou publicação. A assinatura *ad-hoc* continua no `.app` de teste.
 - Q: O que acontece se o `.dmg` não puder ser gerado ou validado? → A: A release não é publicada: a publicação é atômica e depende de todas as plataformas (princípio da `034`).
+- Q: A proteção nativa de releases do GitHub é pré-requisito? → A: Não. As duas plataformas seguem a mesma política aplicada ao AppImage: não alterar a tag ou os assets de uma release publicada.
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -41,7 +42,7 @@ Quem usa um Mac com Apple Silicon baixa o `.dmg` da página da release, abre o v
 
 Quem mantém o projeto cria a tag `vX.Y.Z` e o pipeline valida, empacota e publica o AppImage e o `.dmg` na mesma release, ou não publica nada.
 
-**Why this priority**: Uma release com só uma plataforma quebraria a regra de versão única e a imutabilidade das releases.
+**Why this priority**: Uma release com só uma plataforma ficaria incompleta e exigiria uma nova versão para corrigir a distribuição.
 
 **Independent Test**: Exercitar o fluxo de publicação com respostas simuladas do GitHub e conferir que só promove um rascunho com o conjunto completo de arquivos. Validar o empacotamento também no modo manual, com e sem uma falha no macOS, sem criar uma tag.
 
@@ -112,7 +113,7 @@ Quem lê o `README.md`, o `docs/release.md`, o `docs/user-guide.md` e o `SECURIT
 - **FR-011**: O macOS MUST ser declarado **suportado** na documentação somente depois que a primeira release com o `.dmg` passar por todas as validações do pipeline.
 - **FR-012**: O empacotamento e a validação do `.dmg` MUST ter testes automatizados que executem no macOS, com cobertura dos casos recusados.
 - **FR-013**: O comportamento da release do Linux (nome, conteúdo e verificação do AppImage) MUST permanecer inalterado.
-- **FR-014**: Releases e tags publicadas MUST permanecer imutáveis; a correção de uma release com defeito MUST gerar nova versão.
+- **FR-014**: O processo de publicação MUST preservar tags e assets já publicados, conforme o padrão da `034`. A correção de uma release com defeito MUST gerar nova versão.
 - **FR-015**: O pipeline MUST poder ser executado manualmente em modo de teste, que valida, empacota e verifica as duas plataformas, inclusive os checksums dos instaladores e dos SBOMs. Esse modo MUST rodar somente com permissões de leitura no repositório e MUST NOT criar tag, release, assinaturas Cosign ou atestações.
 
 ### Key Entities

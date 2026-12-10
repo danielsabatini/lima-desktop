@@ -106,10 +106,11 @@ marcado como tal.
   concluído e só então promover o rascunho. Um upload interrompido pode deixar um rascunho privado;
   uma nova execução recusa uma release ou rascunho existente para a tag e indica a pendência.
 - **Repository setting**: Em 2026-12-10, `GET /repos/danielsabatini/lima-desktop/immutable-releases`
-  retornou `enabled: false`. Hoje a imutabilidade é uma política do projeto, sem bloqueio nativo
-  nessa configuração. O [GitHub](https://docs.github.com/en/code-security/how-tos/secure-your-supply-chain/establish-provenance-and-integrity/prevent-release-changes)
-  aplica a opção somente a releases futuras. A ativação deve ser confirmada com o responsável e
-  verificada antes da primeira release com `.dmg`; o workflow não altera essa configuração.
+  retornou `enabled: false`. A configuração nativa do
+  [GitHub](https://docs.github.com/en/code-security/how-tos/secure-your-supply-chain/establish-provenance-and-integrity/prevent-release-changes)
+  bloquearia alterações de tags e assets em releases futuras. O responsável decidiu manter o
+  mesmo padrão já usado no Linux: preservar releases existentes pela política do projeto e pelo
+  fluxo de publicação, sem exigir nem alterar essa configuração.
 
 ## R8. Dry Run Without Publishing
 
@@ -126,10 +127,11 @@ marcado como tal.
   Os dois casos devem ser exercitados no runner; a compatibilidade do fluxo completo ainda não foi executada.
 - **Risk**: um gatilho manual novo é superfície nova. Mitigação: sem permissão de escrita e sem segredos
   neste modo; só quem tem permissão de escrita no repositório pode disparar o `workflow_dispatch`.
-- **Constraint**: O [GitHub](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#workflow_dispatch)
-  exige o workflow na branch padrão para disparo manual. Para validar antes da integração, usar
-  um fork de teste cujo workflow da branch padrão já declare o gatilho manual, com autorização do
-  responsável. Repetir no repositório oficial após a promoção, antes de criar a primeira tag com `.dmg`.
+- **Verified**: O [GitHub](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#workflow_dispatch)
+  exige que o arquivo do workflow exista na branch padrão. O disparo via `gh workflow run --ref`
+  foi aceito no próprio repositório oficial com a branch `037-macos-dmg-release`, mesmo quando
+  a `main` ainda não declarava `workflow_dispatch`. O responsável optou por usar somente esse
+  repositório. Repetir após a promoção, antes de criar a primeira tag com `.dmg`.
 
 ## R9. Local Tools and Tests
 
@@ -152,5 +154,5 @@ marcado como tal.
 
 - **Security × Simplicity** (R6): um job Linux extra só para o SBOM do macOS é mais um job, mas mantém a
   ferramenta de terceiros fora do job com permissão de escrita; prevalece a segurança.
-- **Security × Simplicity** (R8): o gatilho manual acrescenta uma superfície, mas a alternativa é testar
-  com tags reais e imutáveis; prevalece a segurança, com permissão somente de leitura.
+- **Security × Simplicity** (R8): o gatilho manual permite testar com permissão somente de leitura,
+  sem criar uma tag nem tornar pública uma release de teste.

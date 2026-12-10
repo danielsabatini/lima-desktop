@@ -150,8 +150,8 @@ Execute exatamente nesta ordem:
    ```
    Nunca pule etapas nem faça commits diretos em `stg` ou `main`.
 4. **Criar e enviar a tag oficial na `main`:**
-   Antes da primeira tag com `.dmg`, confirme a proteção de releases, o teste do Gatekeeper com
-   download pelo navegador e um teste manual aprovado do workflow, conforme a [037](../specs/037-macos-dmg-release/quickstart.md).
+   Antes da primeira tag com `.dmg`, confirme o teste do Gatekeeper com download pelo navegador
+   e um teste manual aprovado do workflow, conforme a [037](../specs/037-macos-dmg-release/quickstart.md).
    ```sh
    git tag -a vX.Y.Z -m "Release vX.Y.Z"
    git push origin vX.Y.Z

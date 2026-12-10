@@ -36,7 +36,7 @@ mudança de comportamento.
 localmente; o `.dmg` acrescenta segundos).
 
 **Constraints**: sem segredos novos, sem credenciais da Apple, sem permissão de escrita fora do
-`publish-release`, release atômica e imutável.
+`publish-release`, publicação atômica e preservação de tags e assets já publicados.
 
 **Scale/Scope**: 15 requisitos funcionais; 2 scripts de empacotamento e validação, 1 workflow, 1
 `Makefile` e documentação de release.
@@ -105,9 +105,9 @@ muda fora dos testes.
 2. Baixar e testar um `.dmg` candidato no macOS antes de escrever as instruções finais de instalação.
    Registrar a versão do sistema, o fluxo observado e a confirmação de abertura sem alterar a
    proteção global.
-3. Executar `make verify` e o *dry-run* em ambiente de teste antes da integração. Após a promoção,
-   repetir o *dry-run* no repositório oficial e conferir a proteção de releases no GitHub antes da
-   primeira tag com `.dmg` ([research.md](research.md), R7). Registrar cada fase em `validation.md`.
+3. Executar `make verify` e o *dry-run* na branch da `037` no GitHub antes da integração. Após a promoção,
+   repetir o *dry-run* na `main` antes da primeira tag com `.dmg`. Registrar cada fase em
+   `validation.md`.
 4. Na primeira release, verificar os assets e a instalação pública. Os textos que declaram a
    disponibilidade e o suporte oficial do macOS entram após a aprovação do pipeline da primeira
    release; as instruções e as notas de instalação são preparadas antes dela.

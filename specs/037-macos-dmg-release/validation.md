@@ -40,12 +40,17 @@ depreciação para criar, montar e desmontar, sem impedir o fluxo.
 - `actionlint` 1.7.12 aprovou o workflow. Fixtures locais executaram as etapas Bash do modo
   `dev`, da montagem do candidato e da verificação do manifesto. Manifestos com entradas
   faltantes, duplicadas, extras ou divergentes e arquivos ausentes foram recusados.
+- O GitHub aceitou o [disparo manual](https://github.com/danielsabatini/lima-desktop/actions/runs/48601443594)
+  no repositório oficial, a partir da branch `037-macos-dmg-release` (`9257fff`), antes da
+  integração.
+- O responsável confirmou o mesmo padrão da `v0.2.0` do Linux: preservar as releases existentes
+  e manter a configuração do GitHub de imutabilidade nativa como está.
 
 ## Pending
 
 - Download pelo navegador em ambiente limpo e validação gráfica do Gatekeeper (T007). A
   documentação referencia o procedimento oficial da Apple sem afirmar que ele foi exercitado.
-- Execução real do modo manual no GitHub em ambiente de teste (T019), e no repositório oficial
-  após promoção (T020). Os testes locais não usaram os runners nem publicaram um rascunho real.
-- Confirmação da proteção de releases antes da primeira tag com `.dmg` e verificação dos dois
-  instaladores publicados (T020 e T021).
+- Resultado do *dry-run* na branch da `037` e teste de falha (T019); repetir na `main` após
+  a promoção (T020).
+- Verificação dos dois instaladores e dos arquivos de verificação da primeira release publicada
+  (T021).

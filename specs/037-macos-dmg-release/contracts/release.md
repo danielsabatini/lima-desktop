@@ -62,8 +62,9 @@ validate-and-package (Linux, contents: read) → release-bundle
 
 ## Atomic Publication
 
-A primeira release com `.dmg` requer a proteção de releases habilitada no repositório. O responsável
-confirma a configuração antes da tag, conforme a evidência em [research.md](../research.md) R7.
+AppImage e `.dmg` seguem a mesma [política de versionamento](../../../docs/release.md#versioning-policy):
+tags e assets publicados são preservados, e correções usam outra versão. O workflow não depende
+da configuração de imutabilidade nativa do GitHub.
 
 1. Serializar as execuções oficiais por tag e recusar antecipadamente se já existir uma release ou
    rascunho para aquela tag.
