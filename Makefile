@@ -5,7 +5,16 @@ GOLANGCI_LINT ?= golangci-lint
 GOVULNCHECK ?= govulncheck
 DOCKER ?= docker
 
+# The scanner runs in a container. On Linux it shares the host network, so localhost is the
+# computer; Docker Desktop on macOS runs containers in a VM, where the computer is
+# host.docker.internal (specs/036-macos-support/research.md, R12).
+ifeq ($(shell uname -s),Darwin)
+SONAR_HOST_URL ?= http://host.docker.internal:9000
+SONAR_DOCKER_NETWORK :=
+else
 SONAR_HOST_URL ?= http://localhost:9000
+SONAR_DOCKER_NETWORK := --network host
+endif
 # Pinned by digest so every analysis runs the same scanner (tag 12.5.0.4351_8.5.0).
 SONAR_SCANNER_IMAGE ?= sonarsource/sonar-scanner-cli:12.5.0.4351_8.5.0@sha256:8bb84373f00346f9a579adb7ccb2999f8cd050ab7167fa9ae08a16069de03c84
 
@@ -78,7 +87,7 @@ sonar-reports: test
 # The token is passed through the environment so it never shows up in the command line.
 sonar: sonar-reports
 	@test -n "$$SONAR_TOKEN" || { echo "SONAR_TOKEN is not set"; exit 1; }
-	$(DOCKER) run --rm --network host \
+	$(DOCKER) run --rm $(SONAR_DOCKER_NETWORK) \
 		-e SONAR_HOST_URL="$(SONAR_HOST_URL)" \
 		-e SONAR_TOKEN \
 		-v "$(CURDIR):/usr/src" \
