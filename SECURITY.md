@@ -39,6 +39,8 @@ divulgada juntamente com uma nova versão corrigida.
   e a executa, uma única vez, repassando só `LIMA_HOME`. O **Display** de uma instância QEMU guarda a
   senha da sessão em um arquivo `.vncloc` privado por cerca de 30 segundos, nunca em argumentos de
   processo ou logs.
-- Artefatos oficiais publicados no GitHub Releases incluem checksums SHA-256, SBOM (SPDX),
-  assinatura digital Cosign (*keyless* OIDC) e atestação de proveniência SLSA. Instruções de
+- Artefatos oficiais publicados no GitHub Releases (`AppImage` para Linux AMD64 e `.dmg` para
+  macOS Apple Silicon) incluem checksums SHA-256, SBOM (SPDX) por plataforma, assinatura digital
+  Cosign (*keyless* OIDC) e atestação de proveniência SLSA. O `.app` dentro do `.dmg` possui apenas
+  assinatura *ad-hoc* e **não** é assinado com Apple Developer ID nem notarizado. Instruções de
   verificação estão em [`docs/release.md`](docs/release.md).

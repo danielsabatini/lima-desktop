@@ -65,14 +65,14 @@ verificar checksum, Cosign e proveniência do `.dmg` original e de uma cópia mo
 disponibilidade oficial é conferida contra a primeira release aprovada.
 
 - [x] T016 [US4] Preparar as notas em `.github/workflows/release.yml` e as instruções em `docs/release.md` para instalação, Gatekeeper e verificação do `.dmg`, referenciando a Apple. Registrar a mudança no `CHANGELOG.md` e atualizar `CONTRIBUTING.md` e `docs/diagrams/release-pipeline.mmd` para o fluxo de empacotamento e validação (FR-009, FR-010; SC-006).
-- [ ] T017 [US4] Depois do sucesso da primeira release com `.dmg`, atualizar `README.md`, `SECURITY.md`, `docs/release.md` e `docs/user-guide.md` para registrar disponibilidade, suporte e cobertura da cadeia de suprimentos efetivamente publicada (FR-010, FR-011; SC-002, SC-006).
+- [x] T017 [US4] Depois do sucesso da primeira release com `.dmg`, atualizar `README.md`, `SECURITY.md`, `docs/release.md` e `docs/user-guide.md` para registrar disponibilidade, suporte e cobertura da cadeia de suprimentos efetivamente publicada (FR-010, FR-011; SC-002, SC-006).
 
 ## Phase 6: Cross-Cutting Validation
 
 - [x] T018 [P] Registrar a prática de validar artefatos e manifestos em `docs/learning/037-macos-dmg-release.md`, com referências oficiais (Princípio IX).
 - [x] T019 Validar `.github/workflows/release.yml`, executar `make verify` no macOS e `make check` no Linux AMD64, e executar o cenário 4 de `specs/037-macos-dmg-release/quickstart.md` no GitHub antes da integração. Registrar aprovação do SonarQube, resultado do *dry-run* e da simulação de falha em `specs/037-macos-dmg-release/validation.md` (SC-004, SC-005, SC-007).
-- [ ] T020 Depois da promoção e antes da primeira tag, repetir o cenário 4 na `main` e registrar o candidato verificado e a ausência de tag ou release criada pelo teste em `specs/037-macos-dmg-release/validation.md` (FR-014; SC-007).
-- [ ] T021 Após publicação autorizada da primeira release com `.dmg`, executar o cenário 5 e registrar em `specs/037-macos-dmg-release/validation.md` o link, a lista exata dos assets, instalação e verificações positivas e negativas (SC-001 a SC-003, SC-006).
+- [x] T020 Depois da promoção e antes da primeira tag, repetir o cenário 4 na `main` e registrar o candidato verificado e a ausência de tag ou release criada pelo teste em `specs/037-macos-dmg-release/validation.md` (FR-014; SC-007).
+- [x] T021 Após publicação autorizada da primeira release com `.dmg`, executar o cenário 5 e registrar em `specs/037-macos-dmg-release/validation.md` o link, a lista exata dos assets, instalação e verificações positivas e negativas (SC-001 a SC-003, SC-006).
 
 ## Dependencies & Execution Order
 
