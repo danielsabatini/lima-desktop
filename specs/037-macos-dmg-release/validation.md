@@ -17,6 +17,7 @@ Em macOS 27.2.1 no Apple Silicon, com Go 1.27.5, foram geradas e validadas duas 
 |---|---|
 | `make package-macos-dmg validate-macos-dmg VERSION=dev` | `dist/lima-desktop_dev_darwin_arm64.dmg` |
 | `make package-macos-dmg validate-macos-dmg VERSION=0.0.0` | `dist/lima-desktop_0.0.0_darwin_arm64.dmg` |
+| `make package-macos-dmg validate-macos-dmg VERSION=0.3.0` | `dist/lima-desktop_0.3.0_darwin_arm64.dmg` (candidato local) |
 | `go test -race -count=1 -run 'Test(PackageAndValidateMacOS\|PackageMacOS\|ValidateMacOS)' ./internal/platform` | Aprovado: versões numérica e `dev`, casos inválidos e desmontagem |
 
 Os validadores confirmaram o volume somente leitura, a assinatura *ad-hoc*, o atalho
@@ -48,11 +49,17 @@ depreciação para criar, montar e desmontar, sem impedir o fluxo.
 - O responsável confirmou `v0.3.0` como versão única para os dois instaladores.
 - Em macOS 27.2.1, `spctl --assess --type execute` rejeitou o `.app` local com assinatura
   *ad-hoc*. O DMG foi servido em loopback e o SHA-256 da resposta coincidiu com o arquivo em
-  `dist/`. Isso não comprova a quarentena nem a abertura pelo Finder.
+  `dist/`. O responsável abriu o candidato no Mac e confirmou por captura de tela que
+  **Help → About & Docs** mostra `Version: dev` e `darwin/arm64`. A imagem montada e a cópia em
+  `/Applications` não tinham o atributo `com.apple.quarantine`, então a abertura não comprova o
+  procedimento de autorização individual do Gatekeeper.
+- O responsável optou por usar `go run` no desenvolvimento e validar graficamente a instalação
+  com o `.dmg` oficial. A checagem do Gatekeeper foi movida para depois da publicação, mantendo
+  os testes automatizados e o *dry-run* antes da tag.
 
 ## Pending
 
-- Download pelo navegador em ambiente limpo e validação gráfica do Gatekeeper (T007). A
+- Download do `.dmg` oficial pelo navegador em ambiente limpo e validação do Gatekeeper (T007). A
   documentação referencia o procedimento oficial da Apple sem afirmar que ele foi exercitado.
 - Resultado do *dry-run* na branch da `037` e teste de falha (T019); repetir na `main` após
   a promoção (T020).

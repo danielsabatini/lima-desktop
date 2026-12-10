@@ -96,5 +96,5 @@ da configuração de imutabilidade nativa do GitHub.
 
 As notas ganham: a linha do macOS na tabela de plataformas, a instalação (abrir o `.dmg` e arrastar para
 **Applications**), o aviso do Gatekeeper **com o motivo** (aplicativo sem notarização) e os comandos de
-verificação do `.dmg`. O texto do passo do usuário em **Ajustes do Sistema** deve ser verificado
-antes da primeira publicação, com um download por navegador ([research.md](../research.md), R4).
+verificação do `.dmg`. As notas apontam para as instruções oficiais da Apple. O fluxo gráfico é
+verificado com o `.dmg` oficial baixado pelo navegador ([research.md](../research.md), R4).

@@ -41,6 +41,6 @@
   sem notarização nesta entrega.
 - O plano usa o conjunto de 8 assets de **Clarifications**: preserva os 5 arquivos atuais e
   acrescenta o `.dmg`, sua assinatura Cosign e seu SBOM.
-- O passo exato do usuário no Gatekeeper do macOS 27 **não foi verificado** e a spec não o afirma: ele
-  deve ser confirmado antes da primeira publicação com `.dmg`, com um download pelo navegador.
+- O passo exato do usuário no Gatekeeper do macOS 27 **não foi verificado**. O responsável
+  confirmou que a checagem será feita com o primeiro `.dmg` oficial baixado pelo navegador.
 - Especificação aprovada pelo responsável em 2026-12-10 (`Status: Approved`), ao pedir que o plano seguisse.

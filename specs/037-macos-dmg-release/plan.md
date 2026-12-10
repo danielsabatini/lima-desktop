@@ -24,8 +24,8 @@ fixadas por hash (`upload-artifact`, `download-artifact`, `sbom-action`, `cosign
 **Storage**: Nenhum; artefatos temporários do pipeline.
 
 **Testing**: testes de scripts em `internal/platform`, testes da lógica de publicação com respostas
-simuladas do GitHub, análise do workflow, *dry-run* e verificação pré-release do Gatekeeper com download
-por navegador.
+simuladas do GitHub, análise do workflow, *dry-run* e verificação do Gatekeeper na primeira instalação
+com o `.dmg` oficial baixado pelo navegador.
 
 **Target Platform**: macOS 13.5+ em Apple Silicon (empacotamento no runner `macos-15`); Linux AMD64 sem
 mudança de comportamento.
@@ -102,15 +102,12 @@ muda fora dos testes.
 
 1. Validar os scripts no macOS, a recusa fora dele e a regressão Linux. Exercitar a montagem do
    manifesto e a publicação com fixtures locais, incluindo falhas e assets ausentes ou extras.
-2. Baixar e testar um `.dmg` candidato no macOS antes de escrever as instruções finais de instalação.
-   Registrar a versão do sistema, o fluxo observado e a confirmação de abertura sem alterar a
-   proteção global.
-3. Executar `make verify` e o *dry-run* na branch da `037` no GitHub antes da integração. Após a promoção,
+2. Executar `make verify` e o *dry-run* na branch da `037` no GitHub antes da integração. Após a promoção,
    repetir o *dry-run* na `main` antes da primeira tag com `.dmg`. Registrar cada fase em
    `validation.md`.
-4. Na primeira release, verificar os assets e a instalação pública. Os textos que declaram a
-   disponibilidade e o suporte oficial do macOS entram após a aprovação do pipeline da primeira
-   release; as instruções e as notas de instalação são preparadas antes dela.
+3. Na primeira release, verificar os assets e a instalação pública. Registrar o fluxo observado no
+   Gatekeeper sem alterar a proteção global. As notas iniciais usam as instruções da Apple; a
+   documentação do produto registra a disponibilidade e o fluxo observado após as verificações.
 
 ## Complexity Tracking
 

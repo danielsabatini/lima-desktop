@@ -27,21 +27,11 @@ quebrada são recusados sem deixar a imagem montada. No Linux AMD64, `make test`
 plataforma, a regressão de empacotamento AppImage em `dev` e a publicação simulada: falha de upload,
 rascunho ou release existente, e assets faltantes, extras ou com upload incompleto impedem a promoção.
 
-## 3. Verify Gatekeeper Before the First Release (US1, FR-009, SC-001)
+## 3. Prepare the Installation Notes (FR-009)
 
-1. Servir o `.dmg` de teste diretamente de uma origem controlada, por exemplo um servidor HTTP
-   temporário em loopback que sirva apenas o diretório do candidato. Baixar pelo navegador, conferir
-   seu SHA-256 contra o do candidato e verificar se o navegador adicionou `com.apple.quarantine`.
-   Se o download nessa origem não ficar em quarentena, repetir com uma origem de teste que o
-   navegador marque; esse caso não valida o fluxo.
-2. No Finder, abrir o `.dmg`, instalar em **Applications** e confirmar o comportamento de
-   quarentena na cópia. Na primeira abertura, registrar o alerta e a autorização individual
-   prevista pela [Apple](https://support.apple.com/pt-br/102445), se disponível. Depois de abrir a
-   janela principal, conferir a versão e repetir seguindo somente as instruções preparadas, em um
-   ambiente sem aprovação anterior. Não alterar a política global do Gatekeeper.
-3. Registrar em `validation.md` a versão do macOS, o fluxo e o tempo até a janela principal. Usar
-   a evidência para preparar a documentação e as notas antes da primeira tag. Se o aplicativo não
-   abrir pelo procedimento suportado, a release fica pendente.
+Antes da tag, conferir se as notas explicam a falta de notarização, indicam a
+[orientação da Apple](https://support.apple.com/pt-br/102445) e incluem a verificação do `.dmg`.
+A abertura no macOS é testada com o arquivo oficial no cenário 5.
 
 ## 4. Pipeline Dry Run (US2, FR-015, SC-004, SC-007)
 
@@ -68,13 +58,17 @@ tag exige sucesso do job do macOS; o modo manual por si só sempre pula `publish
 1. Comparar os nomes dos assets da release com a tabela do [contrato](contracts/release.md). Conferir
    que AppImage e `.dmg` têm a versão da tag, que são os únicos instaladores e que a release não é
    rascunho. Os links automáticos de código-fonte ficam fora da lista.
-2. Baixar o `.dmg` pelo navegador e seguir a documentação até a janela principal em até 5 minutos.
-   Conferir `--version` e, em ambiente de teste com dados do Lima, verificar que substituir o `.app`
-   preserva VMs, discos e redes.
-3. Verificar o manifesto com seu bundle Cosign; depois, conferir os hashes baixados com
+2. Baixar o `.dmg` oficial pelo navegador e verificar o manifesto com seu bundle Cosign. Conferir
+   os hashes baixados com
    `sha256sum --check --ignore-missing SHA256SUMS.txt` (GNU) ou
    `shasum -a 256 -c --ignore-missing SHA256SUMS.txt` (macOS). O resultado deve listar o `.dmg` como
    `OK`. Conferir também `cosign verify-blob` e `gh attestation verify` para o `.dmg`. Em uma cópia
    de teste modificada, com o mesmo nome, as três verificações da imagem devem falhar.
+3. Em um Mac sem aprovação anterior para o aplicativo, conferir a quarentena do `.dmg` e do `.app`
+   copiado pelo Finder. Seguir as notas e a orientação da [Apple](https://support.apple.com/pt-br/102445)
+   até a janela principal, sem mudar a política global. Registrar o alerta exibido, a autorização
+   individual, a versão do macOS e o tempo de abertura em `validation.md` (alvo: até 5 minutos).
+   Conferir `--version` e, em ambiente de teste com dados do Lima, verificar que substituir o
+   `.app` preserva VMs, discos e redes.
 4. Depois de aprovadas as validações da primeira release, conferir que as páginas do produto
    apontam para o `.dmg` publicado e descrevem corretamente a ausência de Developer ID e notarização.

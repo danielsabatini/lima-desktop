@@ -19,8 +19,8 @@ dependência entre elas dentro da fase.
 
 ## Phase 2: User Story 1 - Install on a Mac from the Release (P1)
 
-**Independent Test**: Gerar o `.dmg` e instalar pelo Finder em um Mac Apple Silicon, conforme os
-cenários 1 a 3 do [quickstart](quickstart.md).
+**Independent Test**: Gerar e conferir o `.dmg` e instalar a release oficial pelo Finder em um Mac
+Apple Silicon, conforme os cenários 1, 2 e 5 do [quickstart](quickstart.md).
 
 ### Tests
 
@@ -32,7 +32,7 @@ cenários 1 a 3 do [quickstart](quickstart.md).
 - [x] T004 [US1] Criar `scripts/package-macos-dmg.sh` com `Lima Desktop.app`, atalho para `/Applications`, volume `Lima Desktop` e saída temporária promovida ao nome final após criar a imagem `UDZO`/`HFS+` (FR-001, FR-002).
 - [x] T005 [US1] Criar `scripts/validate-macos-dmg.sh`: montagem somente leitura, conteúdo e desmontagem confirmada também após erro. Em `scripts/validate-macos-app.sh`, aceitar explicitamente o nome `Lima Desktop.app` quando consultado pelo validador do `.dmg`, preservando o contrato da `036` e conferindo assinatura *ad-hoc* e versão exata (FR-002, FR-003; SC-005).
 - [x] T006 [US1] Acrescentar `package-macos-dmg` e `validate-macos-dmg` ao `Makefile`, com a mesma `VERSION` do `.app`, e executar os cenários 1 e 2 de `specs/037-macos-dmg-release/quickstart.md` (FR-001 a FR-003, FR-012).
-- [ ] T007 [US1] Executar o cenário 3 de `specs/037-macos-dmg-release/quickstart.md` e registrar em `specs/037-macos-dmg-release/validation.md` a quarentena, o fluxo gráfico observado, a versão do macOS e o tempo até a abertura. Usar a evidência para preparar as instruções antes da primeira tag (FR-009; SC-001).
+- [ ] T007 [US1] Na primeira instalação da release oficial, executar a checagem do Gatekeeper do cenário 5 de `specs/037-macos-dmg-release/quickstart.md` e registrar quarentena, fluxo gráfico, versão do macOS e tempo até a abertura em `specs/037-macos-dmg-release/validation.md` (FR-009; SC-001).
 
 ## Phase 3: User Story 2 - Publish Both Platforms Atomically (P1)
 
@@ -64,7 +64,7 @@ verificar checksum, Cosign e proveniência do `.dmg` original e de uma cópia mo
 **Independent Test**: As instruções seguem o teste do Gatekeeper e a lista de assets; a
 disponibilidade oficial é conferida contra a primeira release aprovada.
 
-- [ ] T016 [US4] Com a evidência da T007, preparar as notas geradas em `.github/workflows/release.yml` e as instruções em `docs/release.md` e `docs/user-guide.md` para instalação, Gatekeeper e verificação do `.dmg`. Registrar a mudança no `CHANGELOG.md` e atualizar `CONTRIBUTING.md` e `docs/diagrams/release-pipeline.mmd` para o fluxo de empacotamento e validação (FR-009, FR-010; SC-006).
+- [x] T016 [US4] Preparar as notas em `.github/workflows/release.yml` e as instruções em `docs/release.md` para instalação, Gatekeeper e verificação do `.dmg`, referenciando a Apple. Registrar a mudança no `CHANGELOG.md` e atualizar `CONTRIBUTING.md` e `docs/diagrams/release-pipeline.mmd` para o fluxo de empacotamento e validação (FR-009, FR-010; SC-006).
 - [ ] T017 [US4] Depois do sucesso da primeira release com `.dmg`, atualizar `README.md`, `SECURITY.md`, `docs/release.md` e `docs/user-guide.md` para registrar disponibilidade, suporte e cobertura da cadeia de suprimentos efetivamente publicada (FR-010, FR-011; SC-002, SC-006).
 
 ## Phase 6: Cross-Cutting Validation
@@ -76,11 +76,11 @@ disponibilidade oficial é conferida contra a primeira release aprovada.
 
 ## Dependencies & Execution Order
 
-- T001 estabelece a referência. T002 e T003 precedem T004 a T006. T007 depende dos scripts
-  concluídos, mas pode rodar em paralelo com a preparação do pipeline.
+- T001 estabelece a referência. T002 e T003 precedem T004 a T006. T007 ocorre na primeira
+  instalação da release oficial.
 - T008 precede T010; T009 precede T012. T013 precede T014, que usa os artefatos de T010 e T011.
   T015 integra T012 e T014.
-- T016 depende do Gatekeeper validado na T007 e do fluxo da T015. T019 valida a entrega antes da
+- T016 usa a documentação da Apple e depende do fluxo da T015. T019 valida a entrega antes da
   integração; T020 é o teste oficial anterior à primeira tag. A T017 depende da aprovação do
   pipeline da release e antecede a conferência final de documentação da T021.
 

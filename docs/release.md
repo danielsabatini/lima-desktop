@@ -150,8 +150,8 @@ Execute exatamente nesta ordem:
    ```
    Nunca pule etapas nem faça commits diretos em `stg` ou `main`.
 4. **Criar e enviar a tag oficial na `main`:**
-   Antes da primeira tag com `.dmg`, confirme o teste do Gatekeeper com download pelo navegador
-   e um teste manual aprovado do workflow, conforme a [037](../specs/037-macos-dmg-release/quickstart.md).
+   Antes da primeira tag com `.dmg`, confirme um teste manual aprovado do workflow, conforme a
+   [037](../specs/037-macos-dmg-release/quickstart.md).
    ```sh
    git tag -a vX.Y.Z -m "Release vX.Y.Z"
    git push origin vX.Y.Z
@@ -171,7 +171,8 @@ Execute exatamente nesta ordem:
       com Cosign, atestar ou publicar.
 6. **Validar a release publicada:**
    Baixar os arquivos da GitHub Release e executar a verificação descrita na próxima seção, além de
-    abrir os instaladores em sessões gráficas nas plataformas correspondentes.
+   abrir os instaladores em sessões gráficas. No macOS, verificar o Gatekeeper com o arquivo
+   oficial baixado pelo navegador.
 
 ## Verifying Published Artifacts
 

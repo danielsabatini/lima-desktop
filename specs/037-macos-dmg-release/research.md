@@ -58,11 +58,11 @@ marcado como tal.
   `.app` *ad-hoc* e o `.dmg` (`source=no usable signature`). Isso não comprova o fluxo gráfico nem a
   propagação da quarentena. A [Apple](https://support.apple.com/pt-br/102445) descreve a exceção
   individual em **Privacidade e Segurança** depois de tentar abrir o aplicativo.
-- **Decision**: Testar com o `.dmg` do próprio empacotamento, baixado diretamente por navegador de origem
-  controlada, sem release pública. Confirmar a quarentena no `.dmg` e no `.app` copiado, o alerta real e
-  o fluxo individual da Apple em um perfil sem aprovação prévia. Registrar a evidência antes de
-  preparar as notas e a documentação. Se a exceção individual não estiver disponível no cenário
-  testado, resolver a limitação antes da primeira tag com `.dmg`.
+- **Decision**: O responsável confirmou que a abertura gráfica será testada com o `.dmg` oficial
+  baixado pelo navegador. O *dry-run* e os testes automatizados continuam antes da publicação.
+  Confirmar a quarentena no `.dmg` e no `.app` copiado, o alerta real e o fluxo individual da Apple
+  em um perfil sem aprovação prévia. Até lá, as notas referenciam a orientação oficial da Apple.
+  Se a abertura falhar pelo procedimento suportado, registrar a limitação e corrigi-la em nova versão.
 - **Alternatives considered**: download por CLI, gravação manual ou remoção do atributo de quarentena
   não reproduzem o fluxo do usuário; não servem de evidência nem de instrução de instalação.
 

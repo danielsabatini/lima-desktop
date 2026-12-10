@@ -18,6 +18,7 @@
 - Q: Como testar o pipeline do macOS sem criar uma release pública imutável? → A: Com uma execução manual (*dry-run*) que valida, empacota e verifica as duas plataformas sem assinatura Cosign, atestação ou publicação. A assinatura *ad-hoc* continua no `.app` de teste.
 - Q: O que acontece se o `.dmg` não puder ser gerado ou validado? → A: A release não é publicada: a publicação é atômica e depende de todas as plataformas (princípio da `034`).
 - Q: A proteção nativa de releases do GitHub é pré-requisito? → A: Não. As duas plataformas seguem a mesma política aplicada ao AppImage: não alterar a tag ou os assets de uma release publicada.
+- Q: Quando testar a abertura pelo Gatekeeper? → A: Na primeira instalação do `.dmg` oficial baixado do GitHub. Os testes automatizados e o *dry-run* continuam sendo pré-requisitos da publicação.
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -137,7 +138,7 @@ Quem lê o `README.md`, o `docs/release.md`, o `docs/user-guide.md` e o `SECURIT
 
 - Somente Apple Silicon (`darwin/arm64`), como na `036`; macOS 13.5 ou posterior, validado no macOS 27.
 - Os assets publicados na `v0.2.0` seguem o contrato da [034](../034-release-management/contracts/release.md); a lista ampliada vale a partir da primeira release que inclui esta entrega.
-- O teste de instalação no macOS 27 deve identificar o passo exato em **Ajustes do Sistema** com um `.dmg` baixado pelo navegador, antes da primeira publicação. A documentação só descreve o que foi verificado.
+- O teste de instalação no macOS 27 deve identificar o passo exato em **Ajustes do Sistema** com o `.dmg` oficial baixado pelo navegador. Até essa confirmação, a documentação referencia a orientação oficial da Apple.
 - O runner do GitHub de Apple Silicon (`macos-15`) fornece `hdiutil`, `codesign` e `swift`, como o Mac usado na `036`.
 - Atualização automática, Homebrew cask e instalador `.pkg` ficam fora do escopo.
 
