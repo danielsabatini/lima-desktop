@@ -76,6 +76,12 @@ do driver `vz` do Lima (`pkg/driver/vz/vz_driver_darwin.go`, `pkg/driver/vz/vm_d
   aplicação e com aspas seguras. O Lima Desktop, nesse modo, lê a requisição, apaga os dois
   arquivos, valida de novo o vetor e o executa com `syscall.Exec`, sem shell. O arquivo é aberto
   com `open -a Terminal`.
+- **Environment**: O Terminal inicia a sessão pelo `launchd`, então não herda o ambiente da aplicação
+  (verificado no Mac em 2026-12-10). A requisição leva somente `LIMA_HOME`, quando absoluto, porque o
+  Lima precisa dele para achar as instâncias; nenhuma outra variável é repassada.
+- **Verified end to end** (2026-12-10, macOS 27.2.1): uma requisição real com o argumento
+  ``web; touch pwned $(id) `id` 'q' "d"`` chegou ao programa como um único argumento literal, o
+  arquivo `pwned` não foi criado, `LIMA_HOME` chegou à sessão e os arquivos foram apagados.
 - **Rationale**: Nenhuma entrada do usuário (nome da instância, diretório) entra em linha de shell:
   a linha do `.command` só contém caminhos gerados pela aplicação (Princípio I, NON-NEGOTIABLE).
   Mesmo padrão do console serial atual, que já executa o próprio binário com flag interna.

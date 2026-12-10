@@ -43,11 +43,12 @@ sem passar por shell (research R5).
 
 | Field | Rule |
 |---|---|
-| Directory | Privado do usuário, `0700`, criado sob o diretório de sockets da aplicação |
-| `request-<random>.json` | `0600`; `{"argv": [...]}` com o executável absoluto e argumentos já validados |
-| `request-<random>.command` | `0700`; só a chamada do executável do Lima Desktop com a flag interna e o caminho do JSON |
-| Lifetime | Os dois arquivos são apagados pelo modo interno antes de executar o vetor; sobras com mais de 1 hora são apagadas na abertura seguinte |
-| Validation | O modo interno recusa arquivo de outro dono, com permissão aberta, fora do diretório privado ou com `argv[0]` diferente do `limactl` localizado ou do próprio executável |
+| Directory | Privado do usuário, `0700`, `terminal/` dentro do diretório de sockets da aplicação |
+| `request-<random>.json` | `0600`; `{"argv": [...], "env": {"LIMA_HOME": "..."}}`, com o executável absoluto e os argumentos já validados (sem NUL) |
+| `request-<random>.command` | `0700`; só a chamada do executável do Lima Desktop com a flag interna e o caminho do JSON, ambos gerados pela aplicação e entre aspas simples |
+| `env` | Somente `LIMA_HOME`, e só com caminho absoluto: o Terminal inicia a sessão pelo `launchd` e não herda o ambiente da aplicação. Nenhuma outra variável (`PATH`, `LD_PRELOAD`, `DYLD_*`) é repassada |
+| Lifetime | Os dois arquivos são apagados pelo modo interno antes de executar o comando, mesmo quando a requisição é recusada; requisições com mais de 1 hora são apagadas na abertura seguinte; falha ao abrir o Terminal apaga os dois |
+| Validation | O modo interno recusa: arquivo fora do diretório privado, com nome diferente de `request-<id>.json`, link simbólico, que não seja arquivo regular, de outro dono, com permissão para grupo ou outros, com mais de 64 KiB, com campo desconhecido ou `argv[0]` relativo; e programa que não seja o próprio executável, um executável chamado `limactl` ou o `limactl` localizado (que pode ter outro nome com `LIMACTL`), sempre em caminho absoluto e limpo |
 
 ## VNC Connection File
 

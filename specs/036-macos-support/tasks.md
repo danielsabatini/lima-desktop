@@ -73,20 +73,20 @@ description: "Task list for macOS Support (036)"
 
 ### Tests for User Story 2
 
-- [ ] T016 [P] [US2] Escrever testes das regras puras de **Console** e **Display** por driver, tela e estado, com os textos de [contracts/ui.md](contracts/ui.md), em `internal/inventory/availability_test.go` (data-model.md Instance Access Rules)
-- [ ] T017 [P] [US2] Escrever testes da requisição do Terminal: permissões do diretório e dos arquivos, conteúdo do `.command` só com caminhos da aplicação e aspas seguras, recusa de dono diferente, permissão aberta, caminho fora do diretório privado e `argv[0]` não permitido, e remoção dos arquivos antes da execução, em `internal/platform/terminal_request_test.go` (data-model.md Terminal Request.Directory, Terminal Request.`request-<random>.json`, Terminal Request.`request-<random>.command`, Terminal Request.Lifetime, Terminal Request.Validation)
-- [ ] T018 [P] [US2] Escrever testes do comando de abertura do Terminal no macOS (`/usr/bin/open -a Terminal <arquivo>`) em `internal/platform/terminal_test.go`, mantendo os casos do Linux
+- [X] T016 [P] [US2] Escrever testes das regras puras de **Console** e **Display** por driver, tela e estado, com os textos de [contracts/ui.md](contracts/ui.md), em `internal/inventory/availability_test.go` (data-model.md Instance Access Rules)
+- [X] T017 [P] [US2] Escrever testes da requisição do Terminal: permissões do diretório e dos arquivos, conteúdo do `.command` só com caminhos da aplicação e aspas seguras, recusa de dono diferente, permissão aberta, caminho fora do diretório privado e `argv[0]` não permitido, e remoção dos arquivos antes da execução, em `internal/platform/terminal_request_test.go` (data-model.md Terminal Request.Directory, Terminal Request.`request-<random>.json`, Terminal Request.`request-<random>.command`, Terminal Request.Lifetime, Terminal Request.Validation)
+- [X] T018 [P] [US2] Escrever testes do comando de abertura do Terminal no macOS (`/usr/bin/open -a Terminal <arquivo>`) em `internal/platform/terminal_request_test.go` (o Linux mantém os casos de `internal/platform/terminal_test.go`)
 - [ ] T019 [P] [US2] Escrever testes do arquivo `.vncloc` (permissões, URL, senha imprimível, remoção) em `internal/platform/viewer_darwin_test.go` (data-model.md VNC Connection File.File, VNC Connection File.Content, VNC Connection File.Lifetime)
-- [ ] T020 [P] [US2] Escrever testes de `limactl edit` com `video.display` `vz` e `none` e recusa de valores inválidos em `internal/lima/edit_test.go`
-- [ ] T021 [P] [US2] Escrever testes de UI da opção de tela por driver (rótulo e valores) e dos motivos de indisponibilidade em `internal/ui/edit_test.go` e `internal/ui/display_test.go` ([contracts/ui.md](contracts/ui.md))
+- [X] T020 [P] [US2] Escrever testes de `limactl edit` com `video.display` `vz` e `none` e recusa de valores inválidos em `internal/lima/edit_test.go`
+- [X] T021 [P] [US2] Escrever testes de UI da opção de tela por driver (rótulo e valores) e dos motivos de indisponibilidade em `internal/ui/edit_test.go` e `internal/ui/display_test.go` ([contracts/ui.md](contracts/ui.md))
 
 ### Implementation for User Story 2
 
-- [ ] T022 [US2] Implementar as regras de **Console** e **Display** por driver em `internal/inventory/availability.go`, mantendo os textos do Linux (FR-007, FR-008, FR-018)
-- [ ] T023 [US2] Implementar a criação, leitura, validação e execução da requisição do Terminal em `internal/platform/terminal_request.go` e a abertura pelo Terminal em `internal/platform/terminal_darwin.go`, restringindo `terminalCommand` de `internal/platform/terminal.go` por plataforma (FR-005; research R5)
-- [ ] T024 [US2] Tratar a flag interna `--terminal-request` antes do lock de instância única em `cmd/lima-desktop/main.go` ([contracts/macos.md](contracts/macos.md))
-- [ ] T025 [US2] Aceitar `video.display` `vz` em `internal/lima/edit.go` (FR-007; research R7)
-- [ ] T026 [US2] Mostrar a opção de tela conforme o driver e os novos motivos em `internal/ui/edit_dialog.go` e `internal/ui/actions.go` ([contracts/ui.md](contracts/ui.md))
+- [X] T022 [US2] Implementar as regras de **Console** e **Display** por driver em `internal/inventory/availability.go`, mantendo os textos do Linux (FR-007, FR-008, FR-018)
+- [X] T023 [US2] Implementar a criação, leitura, validação e execução da requisição do Terminal em `internal/platform/terminal_request.go` e a abertura pelo Terminal em `internal/platform/terminal_darwin.go`, restringindo `terminalCommand` de `internal/platform/terminal.go` por plataforma (FR-005; research R5)
+- [X] T024 [US2] Tratar a flag interna `--terminal-request` antes do lock de instância única em `cmd/lima-desktop/main.go` ([contracts/macos.md](contracts/macos.md))
+- [X] T025 [US2] Aceitar `video.display` `vz` em `internal/lima/edit.go` (FR-007; research R7)
+- [X] T026 [US2] Mostrar a opção de tela conforme o driver e os novos motivos em `internal/ui/edit_dialog.go` e `internal/ui/actions.go` ([contracts/ui.md](contracts/ui.md))
 - [ ] T027 [US2] Implementar a abertura do VNC pelo Compartilhamento de Tela em `internal/platform/viewer_darwin.go` e validar no Mac se a conexão com o VNC do QEMU funciona sem pedir senha; se não funcionar, desativar o visualizador no macOS e usar o motivo de [contracts/ui.md](contracts/ui.md), registrando o resultado em `specs/036-macos-support/research.md` R8 (FR-009)
 - [ ] T028 [US2] Validar o efeito de fechar a janela nativa do `vz` em um `LIMA_HOME` dedicado e registrá-lo em `specs/036-macos-support/research.md` R7 (Edge Cases)
 
