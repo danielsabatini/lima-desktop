@@ -100,10 +100,34 @@ cobertura total **89,3 %**; **0** bugs, **0** vulnerabilidades, **0** *security 
 *code smells*; duplicação **0,4 %**; classificações de confiabilidade, segurança e manutenibilidade
 **A**; 18 880 linhas de código.
 
-**Limite:** o *quality gate* devolveu `"conditions": []`, isto é, **nenhuma condição foi avaliada**.
-Esta é a primeira análise do projeto nesta instância, que ainda não tem período de código novo; portanto
-a regra de cobertura de no mínimo 80 % no **código novo** (Princípio VI) não foi medida. O status
-`PASSED` é real, mas não prova essa regra. A próxima análise, depois de um commit novo, a avaliará.
+**Segunda análise** (2026-12-10, `HEAD` `4411c44`): o *quality gate* passou a avaliar condições:
+cobertura do código novo **100 %** (mínimo 80 %), duplicação do código novo **0 %** (máximo 3 %) e **0**
+violações novas; cobertura total **89,4 %**. **Limite:** na primeira análise o gate não avaliou nenhuma
+condição (`"conditions": []`, sem período de código novo), e na segunda o "código novo" é só a diferença
+desde a primeira análise (a correção do **Display**), e não a feature inteira. A regra de 80 % para todo o
+código desta entrega foi atendida por outro caminho: a cobertura de cada pacote em `make test` (tabela
+acima), com `internal/platform` em 77,9 % pelas razões ali explicadas.
+
+## Automated on Linux AMD64
+
+Contêiner `ubuntu:22.04` em `linux/amd64` (emulado no Mac pelo Docker Desktop), com as mesmas
+dependências do `release.yml` (Go 1.27.5 e `golangci-lint` 2.15.0, ambos verificados por SHA-256),
+sobre o `HEAD` `c1de2af` (as mudanças posteriores são só de documentação):
+
+| Check | Result |
+|---|---|
+| `make fmt-check`, `make vet`, `make vet-portable` | Aprovado |
+| `make lint` | `0 issues` (o apontamento do `revive` da T006 não ocorre mais) |
+| `make test` (`-race`) | Aprovado; `internal/platform` 80,4 %, `internal/ui` 96,3 % |
+| `make vuln` | Aprovado |
+| `make test-integration` (Lima `2.0.0` e `2.3.0`) | Aprovado, em uma rodada anterior sobre `56069f9` |
+
+- **`make test-integration` exige usuário comum:** o Lima se recusa a rodar como root
+  (`panic: must not run as the root user`), então o contêiner usa o usuário `dev`, com `openssh-client`
+  e fuso horário, que o runner do GitHub já tem. Duas rodadas anteriores falharam por esses artefatos do
+  ambiente de teste, não pelo código.
+- **Limite:** o ambiente é emulado e é um contêiner, não um Linux físico nem o runner do GitHub; o
+  pipeline real só roda numa tag.
 
 ## Success Criteria
 
@@ -113,20 +137,16 @@ a regra de cobertura de no mínimo 80 % no **código novo** (Princípio VI) não
 | SC-002 (mesmos passos do Linux) | Atendido, por relato | Idem |
 | SC-003 (CPU e memória a até 10 pontos do Monitor de Atividade) | Parcial | CPU a 4,4 pontos do `top`; memória pela definição da Apple, ver T039; o Monitor de Atividade não foi lido diretamente |
 | SC-004 (nenhum valor falso) | Atendido | Testes de UI e das leituras; leitura que falha vira `Not available`, nunca zero |
-| SC-005 (gates em macOS e Linux, local e pipeline, 80 % no código novo) | **Parcial** | macOS local: aprovado. **Não executados:** `make check` no Linux AMD64, o job `validate-macos` no GitHub e a medição de código novo |
-| SC-006 (fechar o app mantém as VMs) | **Pendente** | O comportamento do Linux foi preservado, mas não foi verificado com uma VM ligada no Mac |
+| SC-005 (gates em macOS e Linux, local e pipeline, 80 % no código novo) | **Parcial** | macOS local e Linux (contêiner): aprovados; SonarQube avaliou 100 % no código novo da segunda análise. **Não executado:** o job `validate-macos` no GitHub, que só roda numa tag |
+| SC-006 (fechar o app mantém as VMs) | **Pendente** | O comportamento do Linux foi preservado, mas não foi verificado com uma VM ligada no Mac. Observação não relacionada: fechar a **janela** do `vz` encerra a VM (T028) |
 
 ## Pending
 
-1. **T028 (observado, com limite):** fechar a janela nativa de uma instância `vz` **encerra a VM**.
-   Em 2026-12-10, em uma VM real (`t028`, `vz`, Alpine), o responsável fechou a VM sem querer; o
-   hostagent registrou `"exiting":true` às 12:04:00 e a VM passou a `Stopped`, sem **Stop** da
-   aplicação no log. Isso é coerente com o código do Lima, que roda a janela na thread principal do
-   hostagent (research R7). Limite: foi um acidente, e não um teste planejado, então não se verificou
-   se o desligamento é limpo para o convidado. A VM reiniciou normalmente com `limactl start`.
-2. **T046:** `make check` no Linux AMD64 (FR-018), execução completa do `quickstart.md` pelo
-   responsável e o primeiro run do job `validate-macos` em uma tag.
-3. **Causa do lint na `v0.1.0`** (T006), a conferir na máquina Linux.
-4. **Declarar o macOS suportado** (FR-017): a documentação diz "em validação" de propósito, e só deve
-   mudar depois dos itens acima.
-
+1. **Job `validate-macos` no GitHub:** só roda em uma tag; o primeiro run será o da release.
+2. **Causa do lint na `v0.1.0`** (T006): o apontamento não se reproduz mais (código corrigido; Linux
+   limpo com a mesma versão do linter). A causa de ele ter passado no pipeline antes não foi
+   identificada, porque o `gh` não está autenticado para ler o histórico.
+3. **SC-006:** fechar a aplicação com uma VM ligada no Mac não foi verificado de forma isolada.
+4. **Declarar o macOS "suportado"** (FR-017): a documentação diz que o macOS roda a partir do código-fonte
+   e de um `.app` local; só deve passar a "suportado" depois do primeiro run do pipeline e da publicação
+   do `.app`, que exige especificação própria (assinatura e notarização).
