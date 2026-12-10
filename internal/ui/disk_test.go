@@ -354,6 +354,9 @@ func TestDeletingADiskNeedsItsName(t *testing.T) {
 	if window.diskConfirm != nil || window.disking != d || len(fake.diskRequests) != 0 {
 		t.Fatal("cancel changed something")
 	}
+	if window.window.Canvas().Focused() != d.remove {
+		t.Error("cancelling Delete did not return focus to the disk's Delete button")
+	}
 
 	test.Tap(&d.remove.Button)
 	c = window.diskConfirm
@@ -380,6 +383,13 @@ func TestUnlockingAnOrphanLock(t *testing.T) {
 	if window.window.Canvas().Focused() != c.cancel {
 		t.Error("Cancel should have the focus")
 	}
+	test.Tap(c.cancel)
+	if window.window.Canvas().Focused() != d.unlock {
+		t.Error("cancelling Unlock did not return focus to the disk's Unlock button")
+	}
+
+	test.Tap(d.unlock)
+	c = window.diskConfirm
 	test.Tap(&c.confirm.Button)
 
 	if !slices.Equal(ranDisks(fake), []string{"Unlock old"}) || dialogIsOpen(window) {
@@ -422,6 +432,10 @@ func TestDiskCommandsAreListed(t *testing.T) {
 	test.Tap(&d.cli.Button)
 	assertShows(t, window, "CLI commands for disk data", "limactl disk delete data", "limactl disk resize data --size 3GiB")
 	assertHides(t, window, "--force")
+	pressKey(window, fyne.KeyEscape)
+	if window.window.Canvas().Focused() != d.cli {
+		t.Error("closing CLI commands did not return focus to the disk's CLI button")
+	}
 }
 
 func TestDisksDialogClosesWhenTheEnvironmentChanges(t *testing.T) {

@@ -301,10 +301,10 @@ func (d *networkDialog) newDetails() fyne.CanvasObject {
 	d.info.SizeName = theme.SizeNameCaptionText
 
 	d.remove = newKeyButton(string(lima.ActionDelete), nil, nil, d.close)
-	d.remove.OnTapped = func() { d.confirmDelete(&d.remove.Button) }
+	d.remove.OnTapped = func() { d.confirmDelete(d.remove) }
 	d.remove.Importance = widget.DangerImportance
 	d.cli = newKeyButton(commandsLabel, nil, nil, d.close)
-	d.cli.OnTapped = func() { d.showCommands(&d.cli.Button) }
+	d.cli.OnTapped = func() { d.showCommands(d.cli) }
 
 	field := func(title string, value *widget.Label) fyne.CanvasObject {
 		return tightBox(captionLabel(title), value)

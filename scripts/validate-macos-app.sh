@@ -3,31 +3,36 @@
 # property list, architecture, icon, ad-hoc signature and --version output.
 #
 # Usage: scripts/validate-macos-app.sh <app-path> [expected-version]
+#        scripts/validate-macos-app.sh --inside-dmg <app-path> <expected-version>
 # Contract: specs/036-macos-support/contracts/macos.md
 set -euo pipefail
-
-if [ "$#" -lt 1 ] || [ "$#" -gt 2 ]; then
-  echo "usage: validate-macos-app.sh <app-path> [expected-version]" >&2
-  exit 1
-fi
 
 fail() {
   echo "validate-macos-app: $*" >&2
   exit 1
 }
 
+inside_dmg=false
+if [ "${1:-}" = "--inside-dmg" ]; then
+  [ "$#" -eq 3 ] || fail "usage: validate-macos-app.sh --inside-dmg <app-path> <expected-version>"
+  inside_dmg=true
+  shift
+fi
+[ "$#" -ge 1 ] && [ "$#" -le 2 ] || fail "usage: validate-macos-app.sh <app-path> [expected-version]"
+
 app=$(cd "$1" 2>/dev/null && pwd) || fail "missing bundle: $1"
 name=$(basename "$app")
 expected_version=${2:-}
 
-if [[ ! "$name" =~ ^lima-desktop_(dev|(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*))_darwin_arm64\.app$ ]]; then
-  fail "invalid bundle name '$name'"
-fi
-parsed_version=${BASH_REMATCH[1]}
-if [ -z "$expected_version" ]; then
-  expected_version=$parsed_version
-elif [ "$expected_version" != "$parsed_version" ]; then
-  fail "filename version '$parsed_version' != expected '$expected_version'"
+semver='(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)'
+if $inside_dmg; then
+  [ "$name" = "Lima Desktop.app" ] || fail "invalid bundle name '$name'"
+  [[ "$expected_version" =~ ^(dev|$semver)$ ]] || fail "expected version must be 'dev' or X.Y.Z"
+else
+  [[ "$name" =~ ^lima-desktop_(dev|$semver)_darwin_arm64\.app$ ]] || fail "invalid bundle name '$name'"
+  parsed_version=${BASH_REMATCH[1]}
+  expected_version=${expected_version:-"$parsed_version"}
+  [ "$expected_version" = "$parsed_version" ] || fail "filename version '$parsed_version' != expected '$expected_version'"
 fi
 
 executable="$app/Contents/MacOS/lima-desktop"
@@ -70,7 +75,10 @@ if [[ "$signature" != *"Signature=adhoc"* ]]; then
 fi
 
 version_out=$("$executable" --version)
-for needle in "Lima Desktop ${expected_version}" "Commit:" "Built:" "Platform: darwin/arm64"; do
+if [ "${version_out%%$'\n'*}" != "Lima Desktop $expected_version" ]; then
+  fail "--version output does not report version '$expected_version':"$'\n'"$version_out"
+fi
+for needle in "Commit:" "Built:" "Platform: darwin/arm64"; do
   if [[ "$version_out" != *"$needle"* ]]; then
     fail "--version output missing '$needle':"$'\n'"$version_out"
   fi

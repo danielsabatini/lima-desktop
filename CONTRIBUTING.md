@@ -63,8 +63,9 @@ brew install --cask docker         # somente para o SonarQube (make sonar e make
   Nos testes de integração, só os que dependem dele (snapshots, VNC e console serial) são ignorados,
   com o motivo registrado, quando ele não está instalado; os demais usam o driver padrão do
   computador.
-- Um `.app` local, sem assinatura e sem notarização, é gerado com `make package-macos-app` e
-  conferido com `make validate-macos-app` (por exemplo, `VERSION=0.2.0 make package-macos-app`).
+- O `.app` com assinatura *ad-hoc* e sem notarização pode ser empacotado em `.dmg`.
+  `make package-macos-dmg validate-macos-dmg` gera e monta a imagem para validar o conteúdo em
+  modo somente leitura. Para gerar só o `.app`, use `make package-macos-app validate-macos-app`.
 
 **SonarQube local no macOS:** o scanner roda em um contêiner Docker que alcança o computador por
 `host.docker.internal` (o padrão de `SONAR_HOST_URL` no macOS, que não usa `--network host`).
@@ -227,6 +228,7 @@ Toda alteração deve passar integralmente antes de ser integrada:
 | `make vuln` | `govulncheck ./...` |
 | `make verify` | Executa `make check` seguido de `make sonar` (`SONAR_TOKEN` no ambiente; SonarQube `PASSED`) |
 | `make package-macos-app` e `make validate-macos-app` | Somente macOS arm64: geram e conferem o `.app` local (estrutura, `Info.plist`, ícone, assinatura *ad-hoc* e `--version`) |
+| `make package-macos-dmg` e `make validate-macos-dmg` | Somente macOS arm64: geram o `.dmg` e conferem montagem somente leitura, conteúdo, versão, assinatura do `.app` e desmontagem |
 
 Se o SonarQube local não estiver configurado no seu ambiente, informe explicitamente no pull
 request o que foi executado (`make check`) e o que ficou pendente (`make sonar`).
