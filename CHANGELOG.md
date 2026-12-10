@@ -7,12 +7,14 @@ O formato segue [Keep a Changelog 1.1](https://keepachangelog.com/en/1.1.0/), e 
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-10
+
 ### Added
 
 - Suporte ao **macOS em Apple Silicon**, usando somente recursos nativos do macOS e do Lima (sem
   emulação e sem exigir QEMU): o aplicativo roda a partir do código-fonte e de um `.app` gerado
-  localmente (`make package-macos-app`), com nome, ícone e versão. Ainda não há release publicada para
-  o macOS.
+  localmente (`make package-macos-app`), com nome, ícone e a mesma versão do Linux. Esta release
+  publica somente o AppImage do Linux; o `.app` do macOS não é publicado nem notarizado.
 - No macOS, o aplicativo aberto pelo Finder encontra o `limactl` nos diretórios dos métodos oficiais de
   instalação (Homebrew, MacPorts e Nix), e a orientação de instalação do Lima mostra os comandos do
   macOS.
@@ -23,6 +25,8 @@ O formato segue [Keep a Changelog 1.1](https://keepachangelog.com/en/1.1.0/), e 
 - Monitoramento nativo no macOS: CPU, memória (como o Monitor de Atividade), armazenamento, taxas de
   disco e de rede, e consumo de CPU e memória por instância.
 - Atalho `Command+R` na ajuda do macOS (a janela já o usava).
+- Em instâncias `vz`, o campo **Display** do **Overview** mostra `Lima window` e o painel **Instance
+  information** avisa que fechar essa janela encerra a instância.
 
 ### Changed
 

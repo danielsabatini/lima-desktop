@@ -5,13 +5,13 @@ Aplicação desktop open source para administração de máquinas virtuais geren
 
 ## Status
 
-Versão inicial `v0.1.0` disponível para **Linux AMD64 (AppImage)** no **GitHub Releases**.
+Versão `v0.2.0` disponível para **Linux AMD64 (AppImage)** no **GitHub Releases**.
 
-**macOS em Apple Silicon** roda a partir do código-fonte e de um `.app` gerado localmente
-(`make package-macos-app`), com o mesmo conjunto de funcionalidades do Linux, usando somente recursos
-nativos do macOS e do Lima. Ainda não há release publicada para o macOS; o estado da validação está
-em [`specs/036-macos-support`](specs/036-macos-support/). Windows será habilitado após validação em
-especificação própria.
+**macOS em Apple Silicon** tem a mesma versão e roda a partir do código-fonte e de um `.app` gerado
+localmente (`make package-macos-app`), com o mesmo conjunto de funcionalidades do Linux, usando somente
+recursos nativos do macOS e do Lima. O `.app` ainda não é publicado nem notarizado; o estado da
+validação está em [`specs/036-macos-support`](specs/036-macos-support/). Windows será habilitado após
+validação em especificação própria.
 
 ## Highlights
 
@@ -47,7 +47,7 @@ considerado na arquitetura e será habilitado após validação própria.
 ### AppImage (Linux AMD64)
 
 Baixe o arquivo `lima-desktop_<X.Y.Z>_linux_amd64.AppImage` na página de **Releases** do GitHub
-(substituindo `<X.Y.Z>` pela versão publicada, por exemplo `0.1.0`), torne-o executável e execute
+(substituindo `<X.Y.Z>` pela versão publicada, por exemplo `0.2.0`), torne-o executável e execute
 sem privilégios de administrador:
 
 ```sh
@@ -92,8 +92,8 @@ go run ./cmd/lima-desktop
 Para gerar o aplicativo local, com nome, ícone e versão (assinatura *ad-hoc*, sem notarização):
 
 ```sh
-VERSION=0.1.0 make package-macos-app validate-macos-app
-open dist/lima-desktop_0.1.0_darwin_arm64.app
+VERSION=0.2.0 make package-macos-app validate-macos-app
+open dist/lima-desktop_0.2.0_darwin_arm64.app
 ```
 
 O aplicativo aberto pelo Finder encontra o `limactl` nos diretórios dos métodos oficiais de

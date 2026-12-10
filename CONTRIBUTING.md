@@ -64,7 +64,7 @@ brew install --cask docker         # somente para o SonarQube (make sonar e make
   com o motivo registrado, quando ele não está instalado; os demais usam o driver padrão do
   computador.
 - Um `.app` local, sem assinatura e sem notarização, é gerado com `make package-macos-app` e
-  conferido com `make validate-macos-app` (por exemplo, `VERSION=0.1.0 make package-macos-app`).
+  conferido com `make validate-macos-app` (por exemplo, `VERSION=0.2.0 make package-macos-app`).
 
 **SonarQube local no macOS:** o scanner roda em um contêiner Docker que alcança o computador por
 `host.docker.internal` (o padrão de `SONAR_HOST_URL` no macOS, que não usa `--network host`).

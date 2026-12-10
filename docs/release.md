@@ -11,6 +11,9 @@ segurança da cadeia de distribuição e publicação de releases oficiais do **
 - **MINOR**: novas funcionalidades compatíveis com versões anteriores.
 - **PATCH**: correções de defeitos e melhorias compatíveis sem novas funcionalidades públicas.
 - A versão do Lima Desktop é independente da versão do Lima instalado no computador.
+- A versão é **única para todas as plataformas**: o AppImage do Linux e o `.app` do macOS usam o mesmo
+  `X.Y.Z` da tag, passado como `VERSION` aos scripts de empacotamento. Uma plataforma pode ser
+  publicada depois das outras, mas nunca com outro número.
 - A tag Git `vX.Y.Z` na branch `main` é a única fonte autoritativa da versão de uma release
   oficial. Não existe arquivo `VERSION` paralelo no repositório.
 - O incremento de versão é sempre uma decisão explícita do mantenedor, registrada previamente em
@@ -71,7 +74,7 @@ No macOS em Apple Silicon, o `.app` é gerado e conferido somente com ferramenta
 credenciais:
 
 ```sh
-VERSION=0.1.0 make package-macos-app validate-macos-app
+VERSION=0.2.0 make package-macos-app validate-macos-app
 ```
 
 - `scripts/package-macos-app.sh` monta `dist/lima-desktop_X.Y.Z_darwin_arm64.app` (`Info.plist`,
@@ -95,10 +98,10 @@ make build
 ./dist/lima-desktop --version
 
 # 2. Simular versão de release e gerar AppImage + SHA256SUMS.txt
-VERSION=0.1.0 make package-appimage
+VERSION=0.2.0 make package-appimage
 
 # 3. Validar integridade, arquitetura, AppDir e --version sem FUSE
-VERSION=0.1.0 make validate-appimage
+VERSION=0.2.0 make validate-appimage
 ```
 
 Todos os artefatos locais são gravados em `dist/` (ignorado pelo Git) sem alterar arquivos
