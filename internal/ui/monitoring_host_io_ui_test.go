@@ -95,3 +95,33 @@ func TestHostIOLayoutFit(t *testing.T) {
 		}
 	}
 }
+
+// A call to the system can fail on any platform, and macOS reads these counters
+// from IOKit and the routing table. An unread counter is shown as not available,
+// never as a rate of zero, however many samples pass.
+func TestResourcesNeverShowsZeroForCountersThatCannotBeRead(t *testing.T) {
+	fake := hostIOServices()
+	fake.hostSample.DiskIO, fake.hostSample.DiskIOKnown = nil, false
+	fake.hostSample.NetIO, fake.hostSample.NetIOKnown = nil, false
+	window := openWindow(t, fake)
+	openResourcesDialog(t, window)
+	toggleHostMonitoring(window)
+
+	for range 3 {
+		fake.clock = fake.clock.Add(5 * time.Second)
+		poll := fake.monitorPolls[len(fake.monitorPolls)-1]
+		poll.cycle(poll.ctx)
+	}
+
+	d := window.resourcing
+	if !d.ioGrid.Visible() {
+		t.Fatal("the grid is hidden although the platform reads the counters")
+	}
+	for name, got := range map[string]string{
+		"disk read": d.diskRead.Text, "disk write": d.diskWrite.Text, "network RX": d.netRX.Text, "network TX": d.netTX.Text,
+	} {
+		if got != notAvailable {
+			t.Errorf("%s = %q, want %q", name, got, notAvailable)
+		}
+	}
+}
