@@ -53,6 +53,25 @@ func TestDetailsDisplayValue(t *testing.T) {
 	}
 }
 
+// An instance with the vz driver shows its display in a window that Lima opens,
+// and "vz" or "default" alone say nothing to the user.
+func TestDetailsDisplayValueOfVZ(t *testing.T) {
+	for _, test := range []struct{ vmType, display, want string }{
+		{"vz", "vz", "Lima window"},
+		{"vz", "default", "Lima window"},
+		{"vz", "none", "None"},
+		{"vz", "", "None"},
+		{"vz", "vnc", "VNC"},
+		{"qemu", "vnc", "VNC"},
+		{"qemu", "vz", "vz"},
+	} {
+		got := formatDisplay(lima.Instance{VMType: test.vmType, Display: test.display})
+		if got != test.want {
+			t.Errorf("formatDisplay(%s, %q) = %q, want %q", test.vmType, test.display, got, test.want)
+		}
+	}
+}
+
 func TestStorageTabShowsDisksFoldersAndSnapshots(t *testing.T) {
 	window := openWindow(t, tabServices())
 	selectInstance(t, window, "db")

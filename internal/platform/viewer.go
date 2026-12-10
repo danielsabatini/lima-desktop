@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strconv"
 	"strings"
 	"unicode"
@@ -21,9 +22,27 @@ const (
 )
 
 // FindViewer returns the path of the program that shows a VNC display, and
-// whether it is installed.
+// whether it is installed: remote-viewer on Linux, and Screen Sharing, which
+// comes with the system, on macOS.
 func FindViewer() (string, bool) {
+	if runtime.GOOS == "darwin" {
+		return findScreenSharing(os.Stat)
+	}
 	return findViewer(exec.LookPath)
+}
+
+// ViewerCommandLine is the command that opens a VNC address with the viewer of
+// this system, for the user to copy. It never holds the password.
+func ViewerCommandLine(address string) string {
+	return viewerCommandLine(runtime.GOOS, address)
+}
+
+func viewerCommandLine(goos, address string) string {
+	if goos == "darwin" {
+		// "open" hands the address to Screen Sharing, which asks for the password.
+		return "open " + address
+	}
+	return viewerProgram + " " + address
 }
 
 func findViewer(lookup func(string) (string, error)) (string, bool) {
@@ -38,6 +57,9 @@ func findViewer(lookup func(string) (string, error)) (string, bool) {
 // authenticated: the password travels in a private file, never in the arguments
 // of the process. A successful return only means that the viewer started.
 func OpenViewer(ctx context.Context, name, host string, port int, password string) error {
+	if runtime.GOOS == "darwin" {
+		return openMacViewer(ctx, name, host, port, password)
+	}
 	return openViewer(ctx, exec.LookPath, runtimeDir(), name, host, port, password)
 }
 
@@ -83,13 +105,8 @@ func openViewer(
 // writeConnectionFile writes the connection file of the viewer in a new private
 // directory and returns both. Only the local address is accepted.
 func writeConnectionFile(parent, name, host string, port int, password string) (dir, file string, err error) {
-	switch {
-	case host != localAddress:
-		return "", "", errors.New("only the local display can be opened")
-	case port < vncPortFirst || port > vncPortLast:
-		return "", "", errors.New("the display port is not valid")
-	case !printable(name) || !printable(password) || password == "":
-		return "", "", errors.New("the connection data is not valid")
+	if err := checkConnection(name, host, port, password); err != nil {
+		return "", "", err
 	}
 	dir, err = os.MkdirTemp(parent, "lima-desktop-display-") // Mode 0700.
 	if err != nil {

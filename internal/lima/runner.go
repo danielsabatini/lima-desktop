@@ -7,6 +7,9 @@ import (
 	"io"
 	"os"
 	"os/exec"
+	"path/filepath"
+	"slices"
+	"strings"
 	"time"
 
 	"lima-desktop/internal/platform"
@@ -156,7 +159,39 @@ func (r ExecRunner) command(ctx context.Context, args []string) *exec.Cmd {
 	//nolint:gosec // G204: the path comes from Locate, arguments are separate and no shell is used.
 	cmd := exec.CommandContext(ctx, r.Path, args...)
 	cmd.WaitDelay = pipeWaitDelay
+	// Lima runs tools installed next to it, such as qemu-img. When limactl was
+	// found in a fallback directory, that directory may not be in PATH.
+	cmd.Env = environWithToolDir(os.Environ(), filepath.Dir(r.Path), platform.LimaInstallDirs())
 	return cmd
+}
+
+// environWithToolDir appends dir to PATH when limactl was found in one of the
+// fallback directories and PATH lacks it. It returns nil, which leaves the
+// default environment, in every other case, so nothing changes where the PATH
+// of the session already reaches Lima.
+func environWithToolDir(environ []string, dir string, fallbackDirs []string) []string {
+	if !slices.Contains(fallbackDirs, dir) {
+		return nil
+	}
+	list := ""
+	pathIndex := -1
+	for index, entry := range environ {
+		if value, ok := strings.CutPrefix(entry, "PATH="); ok {
+			list, pathIndex = value, index
+		}
+	}
+	if slices.Contains(filepath.SplitList(list), dir) {
+		return nil
+	}
+	if list != "" {
+		list += string(os.PathListSeparator)
+	}
+	updated := slices.Clone(environ)
+	if pathIndex < 0 {
+		return append(updated, "PATH="+list+dir)
+	}
+	updated[pathIndex] = "PATH=" + list + dir
+	return updated
 }
 
 // exitCode returns -1 if the process did not start or was killed.

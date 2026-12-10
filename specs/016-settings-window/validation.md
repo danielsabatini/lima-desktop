@@ -21,6 +21,12 @@
 - `make vuln` (`govulncheck`): aprovado (sem vulnerabilidades).
 - `make sonar`: não executado neste ambiente porque `SONAR_TOKEN` não está definido.
 
+Por isso, a tarefa `T009` permanece aberta em [tasks.md](tasks.md). O quality gate do SonarQube não
+foi executado nesta entrega; ele foi aprovado na entrega seguinte, sobre o código que já incluía
+esta funcionalidade ([017-disk-management](../017-disk-management/validation.md), SonarQube
+**PASSED**). Registro adicionado em 2026-12-10 pela
+[035-docs-consistency](../035-docs-consistency/spec.md).
+
 ## Captures
 
 Capturas da implementação final geradas via `go test -overlay` em `.workspace/settings-real/`

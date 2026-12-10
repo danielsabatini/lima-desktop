@@ -24,8 +24,8 @@ const (
 	unknownShareNote     = "Shared folders are unknown for this instance."
 	replaceMountsNote    = "Changing this replaces the custom folders currently shared with this instance."
 	diskOnlyGrowsLabel   = "The disk can only grow."
-	displayLabel         = "Graphical display (VNC)"
 	displayNote          = "Open it with Display while the instance runs. The guest needs a desktop and a graphics driver."
+	displayNoteVZ        = "Lima opens the window of the display when the instance starts. The guest needs a desktop and a graphics driver."
 	additionalDisksLabel = "Additional disks"
 	diskFormatNote       = "A new empty disk is formatted as ext4 and mounted at /mnt/lima-<name> by default."
 	diskReadFailure      = "The disks could not be read. The disks of the instance stay as they are."
@@ -66,9 +66,11 @@ type editDialog struct {
 	resourceProblem, diskWarning *widget.Label
 	share                        *keyCheck
 	shareReason, replaceWarning  *widget.Label
-	// display turns the VNC display of Lima on or off.
-	display     *keyCheck
-	displayNote *widget.Label
+	// display turns the graphical display of Lima on or off: VNC for QEMU and its
+	// own window for vz. displayOffered is false for a driver without one.
+	display        *keyCheck
+	displayNote    *widget.Label
+	displayOffered bool
 	// diskChecks are the additional disks, in the order shown. disks are those of
 	// Lima, and disksListed tells that they were read: without it nothing is known
 	// to attach or detach.
@@ -160,7 +162,11 @@ func (d *editDialog) newForm() *fyne.Container {
 	d.share = newKeyCheck("", func(bool) { d.update() }, d.close)
 	d.display = newKeyCheck("", func(bool) { d.update() }, d.close)
 	d.displayNote = problemLabel(widget.MediumImportance)
-	setProblem(d.displayNote, displayNote)
+	if d.instance.VMType == "vz" {
+		setProblem(d.displayNote, displayNoteVZ)
+	} else {
+		setProblem(d.displayNote, displayNote)
+	}
 	d.disksBox = container.NewVBox()
 	d.diskProblem = problemLabel(widget.WarningImportance)
 	d.networksBox = container.NewVBox(captionLabel(readingEditNetworks))
@@ -182,13 +188,16 @@ func (d *editDialog) newForm() *fyne.Container {
 		titled(d.cpusTitle, d.cpus),
 		titled(d.memoryTitle, d.memory),
 		titled(d.diskTitle, d.disk))
-	displayRow := container.NewBorder(nil, nil, nil, container.NewCenter(d.display),
-		compactBox(sectionTitle(displayLabel), d.displayNote))
+	general := []fyne.CanvasObject{titled(captionLabel("Name"), d.name), d.nameProblem, d.nameNote,
+		resources, captionLabel(diskOnlyGrowsLabel), d.resourceProblem, d.diskWarning}
+	if label, offered := inventory.DisplayOption(d.instance); offered {
+		d.displayOffered = true
+		general = append(general, widget.NewSeparator(), container.NewBorder(nil, nil, nil,
+			container.NewCenter(d.display), compactBox(sectionTitle(label), d.displayNote)))
+	}
 	shareRow := settingRow(shareLabel, "By default the instance cannot access files from this computer", d.share)
 	return container.NewStack(
-		modalFormPage(titled(captionLabel("Name"), d.name), d.nameProblem, d.nameNote,
-			resources, captionLabel(diskOnlyGrowsLabel), d.resourceProblem, d.diskWarning,
-			widget.NewSeparator(), displayRow),
+		modalFormPage(general...),
 		modalFormPage(shareRow, d.shareReason, d.replaceWarning, widget.NewSeparator(),
 			sectionTitle(disksSectionLabel), d.rootDisk, captionLabel(rootDiskNote),
 			captionLabel(additionalDisksLabel), d.disksBox, d.diskProblem),
@@ -465,9 +474,13 @@ func (d *editDialog) fill(host inventory.HostResources) {
 	d.initialShare, d.customMounts = inventory.ShareState(d.instance)
 	d.share.SetChecked(d.initialShare)
 	d.display.SetChecked(inventory.DisplayChecked(d.instance))
-	if inventory.DisplayIsOther(d.instance) {
+	if inventory.DisplayIsOther(d.instance) && d.displayOffered {
+		instead := "VNC"
+		if d.instance.VMType == "vz" {
+			instead = "the window of Lima"
+		}
 		setProblem(d.displayNote, "This instance uses another display ("+d.instance.Display+
-			"). Check the box to use VNC instead.")
+			"). Check the box to use "+instead+" instead.")
 	}
 	switch {
 	case !d.instance.MountsKnown:

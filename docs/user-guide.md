@@ -80,7 +80,9 @@ stateDiagram-v2
   **CLI command**, altera nome, CPUs, memória, disco (somente aumento), tela gráfica VNC,
   compartilhamento da pasta pessoal, discos adicionais e redes de instâncias desligadas,
   preservando pastas customizadas configuradas fora da aplicação quando o compartilhamento não é
-  alterado. Renomear uma instância protegida exige desprotegê-la antes.
+  alterado. Renomear uma instância protegida exige desprotegê-la antes. A opção **Graphical display**
+  é **VNC** em instâncias QEMU e a **janela nativa do Lima** em instâncias `vz` (macOS); instâncias
+  `krunkit` não a oferecem.
 - **Clonar (Clone):** copia instâncias desligadas escolhendo o nome da cópia e opcionalmente
   iniciando-a em seguida, levando o disco inteiro e snapshots (e discos adicionais no Lima 2.3.0+).
   Em convidados Linux, **Reset guest identity on first start** gera novo identificador de máquina e
@@ -107,10 +109,12 @@ stateDiagram-v2
 - **Activity:** painel no rodapé com operações em andamento e as 50 mais recentes da sessão, etapas
   em tempo real e duração. A partir do Lima 2.1.0, acompanha também operações iniciadas fora da
   aplicação.
-- **Shell, Console, Display e CLI:** **Shell** abre sessão interativa em terminal externo;
-  **Console** abre o console serial (`serial.sock`) de instâncias QEMU Linux (`Ctrl+]` desconecta
-  sem desligar a VM); **Display** abre o `remote-viewer` quando VNC está ativo; **CLI** exibe os
-  comandos equivalentes prontos para copiar.
+- **Shell, Console, Display e CLI:** **Shell** abre sessão interativa em terminal externo (no macOS,
+  o Terminal); **Console** abre o console serial (`serial.sock`) de instâncias QEMU Linux (`Ctrl+]`
+  desconecta sem desligar a VM); **Display** abre o `remote-viewer` no Linux e o Compartilhamento de
+  Tela no macOS quando o VNC está ativo; **CLI** exibe os comandos equivalentes prontos para copiar.
+  Em instâncias `vz` do macOS, **Display** indica que a tela está na janela aberta pelo Lima (ver
+  **Edit**) e **Console** fica indisponível, porque o Lima só oferece console serial no QEMU.
 
 ### Application Lifecycle, Settings and Help
 
@@ -146,7 +150,7 @@ novamente.
 | `Up` / `Down` | Muda a instância selecionada na lista |
 | `Space` | Aciona o botão com o foco |
 | `Enter` / `Esc` | Confirma ou cancela um diálogo |
-| `Ctrl+R` | Atualiza a lista |
+| `Ctrl+R` (`Command+R` no macOS) | Atualiza a lista |
 | `Ctrl+]` | Desconecta do **Console** serial sem desligar a VM |
 
 Na exclusão e na edição, `Enter` dentro dos campos de texto não confirma: leve o foco ao botão
@@ -168,11 +172,33 @@ Na exclusão e na edição, `Enter` dentro dos campos de texto não confirma: le
   por `LIMA_HOME`).
 - Com o pacote oficial do Lima 2.0.0, que vem incompleto, não é possível criar instâncias; atualize
   para o 2.0.1 ou posterior.
-- Os modelos de FreeBSD e Windows são oferecidos, mas não são validados neste projeto.
+- Os modelos de FreeBSD, Windows e macOS são oferecidos, mas não são validados neste projeto.
 - A abertura automática de **Shell** no Linux depende de `xdg-terminal-exec` com terminal
-  configurado, GNOME Terminal ou Konsole. Sem um deles, copie o comando em **CLI**.
-- O **Console** serial está disponível apenas para instâncias QEMU no Linux enquanto `serial.sock`
-  existir; login pelo console exige senha configurada ou modo de recuperação.
+  configurado, GNOME Terminal ou Konsole. Sem um deles, copie o comando em **CLI**. No macOS ela usa
+  o Terminal do sistema.
+- O **Console** serial está disponível apenas para instâncias QEMU enquanto `serial.sock` existir
+  (Linux e macOS); login pelo console exige senha configurada ou modo de recuperação.
 - O sistema operacional detalhado do convidado aparece somente enquanto a instância está ligada.
 - Encerrar o processo por um sinal (`Ctrl+C` no terminal) não pede confirmação; operações em
   andamento continuam no Lima.
+
+### macOS
+
+- Somente Apple Silicon, macOS 13.5 ou posterior (validado no macOS 27). O QEMU não é necessário; uma
+  instância `qemu` precisa dele instalado por você, e a aplicação mostra o problema reportado pelo
+  Lima.
+- **Console** só existe em instâncias QEMU: o Lima não cria `serial.sock` nos drivers `vz` e
+  `krunkit`. **Display** de instâncias `krunkit` não está disponível para a aplicação.
+- A tela de instâncias `vz` é a janela que o próprio Lima abre quando a instância inicia, com a opção
+  **Graphical display** em **Edit**; a aplicação não a abre nem a controla. **Fechar essa janela
+  encerra a VM** (observado com o Lima 2.3.1: o processo do Lima que mantém a VM termina junto com a
+  janela), sem passar pelo desligamento do convidado que o **Stop** faz. Para desligar com segurança,
+  use **Stop**; para não correr o risco, deixe a tela gráfica desligada e acesse por **Shell**.
+- **Display** de instâncias QEMU abre o Compartilhamento de Tela com um arquivo `.vncloc` privado, que
+  guarda a senha da sessão por cerca de 30 segundos e depois é apagado.
+- **Shell** e **Console** abrem o Terminal do sistema por um arquivo de requisição privado, sem
+  passar o comando por shell; da variável de ambiente da aplicação, só `LIMA_HOME` chega à sessão.
+- Monitoramento do computador: a memória em uso é a do Monitor de Atividade (App Memory + Wired +
+  Compressed); o consumo de memória de uma instância é o *footprint* do processo (no Linux, o PSS);
+  as taxas de rede somam apenas as placas `en*`, e as de disco, apenas dispositivos físicos. Uma
+  leitura que falha aparece como **Not available**, nunca como zero.

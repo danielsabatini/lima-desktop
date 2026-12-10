@@ -8,9 +8,16 @@ import (
 	"time"
 )
 
+// TerminalRequestFlag selects the internal mode that runs a terminal request on
+// macOS (see terminal_request.go).
+const TerminalRequestFlag = "--terminal-request"
+
 // OpenTerminal starts a terminal for a command and its separate arguments.
 // A successful return only means the launcher started.
 func OpenTerminal(ctx context.Context, command []string) error {
+	if runtime.GOOS == "darwin" {
+		return openMacTerminal(ctx, command)
+	}
 	path, args, err := terminalCommand(ctx, runtime.GOOS, command, exec.LookPath, xdgTerminalConfigured)
 	if err != nil {
 		return err

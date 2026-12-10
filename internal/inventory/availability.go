@@ -124,16 +124,39 @@ const (
 	DisplayRestartReason = "Restart the instance to start its graphical display"
 	// ViewerMissingReason is decided by the interface, which knows the computer.
 	ViewerMissingReason = "Install remote-viewer (package virt-viewer) to open the display"
+	// ViewerMissingMacOSReason is the same for macOS, where the viewer is Screen
+	// Sharing, part of the system.
+	ViewerMissingMacOSReason = "Screen Sharing is not available on this Mac, so the display cannot be opened"
+	// The window of the vz driver is opened and managed by Lima, so there is
+	// nothing for the application to open: it only says where the display is.
+	DisplayInLimaWindowReason = "Shown in the Lima window of this instance. Closing that window stops the instance: use Stop"
+	DisplayVZOffReason        = "Turn on Graphical display in Edit while the instance is stopped"
+	DisplayKrunkitReason      = "This instance's driver does not offer a display to Lima Desktop"
 )
+
+// ViewerMissingReasonFor is the reason for a computer without the viewer of the
+// display, which names the program that suits its system.
+func ViewerMissingReasonFor(goos string) string {
+	if goos == "darwin" {
+		return ViewerMissingMacOSReason
+	}
+	return ViewerMissingReason
+}
 
 // displayReason explains why the display of a running instance is not offered.
 func displayReason(instance lima.Instance) string {
 	switch {
 	case instance.State != lima.StateRunning:
 		return notAvailableWhile(instance.State)
+	case instance.VMType == driverKrunkit:
+		return DisplayKrunkitReason
 	case DisplayIsOther(instance):
 		return "This instance uses another display" + displayName(instance.Display) +
 			". Change it in Edit while the instance is stopped"
+	case instance.VMType == driverVZ && DisplayChecked(instance):
+		return DisplayInLimaWindowReason
+	case instance.VMType == driverVZ:
+		return DisplayVZOffReason
 	case instance.Display != "vnc":
 		return DisplayOffReason
 	case !instance.DisplayActive:

@@ -10,12 +10,16 @@ import (
 	"strconv"
 	"strings"
 	"unicode"
+
+	"lima-desktop/internal/platform"
 )
 
 const (
-	// displayVNC and displayNone are the values of video.display that the
-	// application sets.
+	// displayVNC, displayVZ and displayNone are the values of video.display that
+	// the application sets: VNC for QEMU, the window opened by Lima for vz, and
+	// none to turn the display off.
 	displayVNC  = "vnc"
+	displayVZ   = "vz"
 	displayNone = "none"
 	// displayFile and passwordFile are where Lima keeps the VNC session of a
 	// running instance. They have no public contract: see research R3 of
@@ -118,7 +122,7 @@ func DisplayCommand(instance Instance) (command, passwordPath string, ok bool) {
 	if err != nil {
 		return "", "", false
 	}
-	return "remote-viewer " + session.URL(), filepath.Join(instance.Dir, passwordFile), true
+	return platform.ViewerCommandLine(session.URL()), filepath.Join(instance.Dir, passwordFile), true
 }
 
 // GuestGraphics asks a running Linux instance whether its kernel offers a

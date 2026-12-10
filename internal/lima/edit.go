@@ -21,7 +21,7 @@ type EditRequest struct {
 	// removes all mounts (false).
 	ShareHome *bool
 	Home      string
-	// Display, when not empty, sets video.display: "vnc" or "none".
+	// Display, when not empty, sets video.display: "vnc" (QEMU), "vz" (vz) or "none".
 	Display string
 	// AttachDisks and DetachDisks name the Lima disks to add to and remove from
 	// additionalDisks. Only those entries change: the others, and their options,
@@ -55,7 +55,7 @@ func (r EditRequest) validate() error {
 		return errors.New("the new instance name is not valid")
 	case r.NewName != "" && r.NewName == r.Name:
 		return errors.New("the new instance name must be different")
-	case r.Display != "" && r.Display != displayVNC && r.Display != displayNone:
+	case r.Display != "" && r.Display != displayVNC && r.Display != displayVZ && r.Display != displayNone:
 		return errors.New("the display is not valid")
 	case !validNames(r.AttachDisks, r.DetachDisks):
 		return errors.New("the disks to attach or detach are not valid")
@@ -114,7 +114,7 @@ func (r EditRequest) resourceFlags(quoteHome bool) []string {
 func (r EditRequest) setFlags(quote bool) []string {
 	var expressions []string
 	if r.Display != "" {
-		// The value is one of two fixed words, so it needs no escaping.
+		// The value is one of three fixed words, so it needs no escaping.
 		expressions = append(expressions, `.video.display="`+r.Display+`"`)
 	}
 	for _, name := range r.AttachDisks {

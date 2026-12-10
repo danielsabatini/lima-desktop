@@ -13,6 +13,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -27,9 +28,19 @@ const brokenTemplatesVersion = "2.0.0"
 // the tests see the application remove it. Nothing is downloaded.
 func sharingTemplate(t *testing.T, image string) string {
 	t.Helper()
+	return sharingTemplateFor(t, image, "")
+}
+
+// sharingTemplateFor is sharingTemplate for a driver, or for the default one of
+// the computer when vmType is empty.
+func sharingTemplateFor(t *testing.T, image, vmType string) string {
+	t.Helper()
 	dir := t.TempDir()
-	content := fmt.Sprintf(`vmType: qemu
-cpus: 1
+	driver := ""
+	if vmType != "" {
+		driver = "vmType: " + vmType + "\n"
+	}
+	content := fmt.Sprintf(driver+`cpus: 1
 memory: 512MiB
 disk: 1GiB
 images:
@@ -172,9 +183,13 @@ func TestIntegrationTemplates(t *testing.T) {
 	if err != nil || !slices.Contains(names, "default") || !slices.Contains(names, "alpine") {
 		t.Fatalf("Templates() = (%v, %v)", templates, err)
 	}
-	// macOS guests need a driver that only macOS has. Most Linux templates leave
-	// the driver to Lima.
-	if slices.Contains(names, "macos") || !slices.Contains(names, "ubuntu") || len(templates) < 40 {
+	// macOS guests need a driver that only macOS has, so a Linux computer is not
+	// offered the template. A Mac is, because Lima can run it there. Most Linux
+	// templates leave the driver to Lima.
+	if offered := slices.Contains(names, "macos"); offered != (runtime.GOOS == "darwin") {
+		t.Errorf("template macos offered = %t on %s", offered, runtime.GOOS)
+	}
+	if !slices.Contains(names, "ubuntu") || len(templates) < 40 {
 		t.Errorf("templates = %v", templates)
 	}
 	t.Logf("%d templates", len(templates))
@@ -190,26 +205,32 @@ func TestIntegrationCreateWithLocalImage(t *testing.T) {
 		t.Fatal(err)
 	}
 	template := filepath.Join(dir, "template.yaml")
-	const fixture = `vmType: qemu
-arch: x86_64
+	// The test is about choosing the image of an architecture, and any works. The
+	// architecture of the computer is used because Lima needs a guest agent for
+	// the architecture of the instance, and its macOS archive only brings its own.
+	arch, otherArch := "x86_64", "aarch64"
+	if runtime.GOARCH == "arm64" {
+		arch, otherArch = otherArch, arch
+	}
+	const fixture = `arch: %[1]s
 images:
-- location: %q
-- arch: x86_64
-  location: %q
-- arch: aarch64
-  location: %q
+- location: %[2]q
+- arch: %[1]s
+  location: %[3]q
+- arch: %[4]s
+  location: %[5]q
 containerd:
   system: false
   user: false
 `
-	otherImage := filepath.Join(dir, "missing-arm.raw")
-	config := fmt.Sprintf(fixture, filepath.Join(dir, "missing.raw"), filepath.Join(dir, "fallback.raw"), otherImage)
+	otherImage := filepath.Join(dir, "missing-other-arch.raw")
+	config := fmt.Sprintf(fixture, arch, filepath.Join(dir, "missing.raw"), filepath.Join(dir, "fallback.raw"), otherArch, otherImage)
 	if err := os.WriteFile(template, []byte(config), 0o600); err != nil {
 		t.Fatal(err)
 	}
 
 	request := CreateRequest{Name: "local-image", Template: "default", CPUs: 1, MemoryGiB: 1, DiskGiB: 5,
-		Image: image, ImageArch: "x86_64"}
+		Image: image, ImageArch: arch}
 	ctx := context.Background()
 	if diagnostic, err := client.create(ctx, request, template, nil); err != nil {
 		t.Fatalf("create: %v (%+v)", err, diagnostic)

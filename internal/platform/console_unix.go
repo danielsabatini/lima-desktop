@@ -1,4 +1,4 @@
-//go:build linux
+//go:build linux || darwin
 
 package platform
 
@@ -27,13 +27,13 @@ func errorsUnsupportedOwner() error {
 	return fmt.Errorf("%w: cannot read the owner of serial.sock", ErrUnsafeDir)
 }
 
-// IsTerminal reports whether r is backed by a Linux terminal device.
+// IsTerminal reports whether r is backed by a terminal device.
 func IsTerminal(r io.Reader) bool {
 	file, ok := r.(*os.File)
 	if !ok {
 		return false
 	}
-	_, err := unix.IoctlGetTermios(int(file.Fd()), unix.TCGETS)
+	_, err := unix.IoctlGetTermios(int(file.Fd()), getTermiosRequest)
 	return err == nil
 }
 
@@ -48,7 +48,7 @@ func enterRawTerminal(r io.Reader) func() {
 		return noop
 	}
 	fd := int(file.Fd())
-	original, err := unix.IoctlGetTermios(fd, unix.TCGETS)
+	original, err := unix.IoctlGetTermios(fd, getTermiosRequest)
 	if err != nil {
 		return noop
 	}
@@ -60,10 +60,10 @@ func enterRawTerminal(r io.Reader) func() {
 	raw.Cflag |= unix.CS8
 	raw.Cc[unix.VMIN] = 1
 	raw.Cc[unix.VTIME] = 0
-	if err := unix.IoctlSetTermios(fd, unix.TCSETS, &raw); err != nil {
+	if err := unix.IoctlSetTermios(fd, setTermiosRequest, &raw); err != nil {
 		return noop
 	}
 	return func() {
-		_ = unix.IoctlSetTermios(fd, unix.TCSETS, original)
+		_ = unix.IoctlSetTermios(fd, setTermiosRequest, original)
 	}
 }

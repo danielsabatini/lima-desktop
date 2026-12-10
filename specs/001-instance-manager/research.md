@@ -78,7 +78,7 @@ Fyne (<https://github.com/fyne-io/fyne/releases>), página oficial de download d
 - **Alternatives considered**: Decodificar em `map[string]any` e filtrar depois (permite vazamento
   por engano); formato `--format` com template Go (mais frágil e menos testável).
 
-## R6. Detection of external changes (SC-006: até 5 segundos)
+## R6. Detection of external changes (SC-006: up to 5 seconds)
 
 - **Decision**: Polling de `limactl list --json` a cada **2 segundos** enquanto a janela estiver
   aberta, com no máximo uma execução em andamento por vez (um ciclo é pulado se o anterior ainda

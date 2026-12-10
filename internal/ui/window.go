@@ -5,6 +5,7 @@ import (
 	"image/color"
 	"log/slog"
 	"net/url"
+	"runtime"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -733,7 +734,7 @@ func (w *Window) check(instance lima.Instance, action lima.Action) inventory.Ava
 	availability := inventory.CheckAction(w.env, instance, w.tracker.ActiveAction(instance.Name), action)
 	// Only the computer knows whether the viewer is installed.
 	if action == lima.ActionDisplay && availability.Allowed && !w.viewerInstalled() {
-		return inventory.Availability{Reason: inventory.ViewerMissingReason}
+		return inventory.Availability{Reason: inventory.ViewerMissingReasonFor(runtime.GOOS)}
 	}
 	return availability
 }

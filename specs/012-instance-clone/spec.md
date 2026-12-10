@@ -20,7 +20,7 @@
 - Q: Permitir clonar uma instância protegida contra exclusão? → A: Sim, com aviso de que a cópia
   nasce desprotegida; a origem não é alterada.
 
-### Session 2026-12-01 (revisão: identidade do convidado)
+### Session 2026-12-01 (Revision: Guest Identity)
 
 - Q: A cópia pode nascer com identidade própria, evitando conflitos entre as instâncias? → A: Sim,
   como revisão desta spec, por uma caixa no diálogo **Clone instance**, desmarcada por padrão.
