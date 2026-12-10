@@ -289,12 +289,12 @@ func (d *diskDialog) newDetails() *fyne.Container {
 
 	d.resize = newKeyButton("Resize", nil, d.showResize, d.close)
 	d.unlock = newKeyButton("Unlock", nil, nil, d.close)
-	d.unlock.OnTapped = func() { d.confirmUnlock(&d.unlock.Button) }
+	d.unlock.OnTapped = func() { d.confirmUnlock(d.unlock) }
 	d.remove = newKeyButton("Delete", nil, nil, d.close)
-	d.remove.OnTapped = func() { d.confirmDelete(&d.remove.Button) }
+	d.remove.OnTapped = func() { d.confirmDelete(d.remove) }
 	d.remove.Importance = widget.DangerImportance
 	d.cli = newKeyButton(commandsLabel, nil, nil, d.close)
-	d.cli.OnTapped = func() { d.showCommands(&d.cli.Button) }
+	d.cli.OnTapped = func() { d.showCommands(d.cli) }
 
 	field := func(title string, value *widget.Label) fyne.CanvasObject {
 		return tightBox(captionLabel(title), value)

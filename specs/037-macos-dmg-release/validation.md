@@ -43,7 +43,14 @@ depreciação para criar, montar e desmontar, sem impedir o fluxo.
   faltantes, duplicadas, extras ou divergentes e arquivos ausentes foram recusados.
 - O GitHub aceitou o [disparo manual](https://github.com/danielsabatini/lima-desktop/actions/runs/48601443594)
   no repositório oficial, a partir da branch `037-macos-dmg-release` (`9257fff`), antes da
-  integração.
+  integração. O job do Linux passou (`8m52s`), incluindo empacotamento e SBOM em `dev`; o job
+  `Validate and Package (macos/arm64)` falhou na fila após `15m1s` sem conseguir um runner
+  `macos-15` disponível (`The job was not acquired by Runner of type hosted even after multiple attempts`).
+- Correção adicional fora do escopo funcional da `037` (necessária à corretude da UI):
+  `disk_dialog.go` e `network_dialog.go` passavam `&d.*.Button` em vez do `*keyButton` como
+  `opener`, causando `Failed to focus object which is not part of the canvas’ content, menu or overlays.`
+  ao fechar os sub-diálogos. Corrigido com testes de regressão em `disk_test.go` e
+  `network_test.go`.
 - O responsável confirmou o mesmo padrão da `v0.2.0` do Linux: preservar as releases existentes
   e manter a configuração do GitHub de imutabilidade nativa como está.
 - O responsável confirmou `v0.3.0` como versão única para os dois instaladores.
