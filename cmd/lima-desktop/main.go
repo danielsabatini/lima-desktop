@@ -38,6 +38,11 @@ func main() {
 	if len(os.Args) == 4 && os.Args[1] == lima.SerialConsoleFlag {
 		os.Exit(runSerialConsole(os.Args[2], os.Args[3]))
 	}
+	// Before the lock of the single instance: Terminal runs this mode in its own
+	// process, while the window of the application stays open.
+	if len(os.Args) == 3 && os.Args[1] == platform.TerminalRequestFlag {
+		os.Exit(runTerminalRequest(os.Args[2]))
+	}
 
 	// Without a home directory the redaction of home paths is skipped and the
 	// log directory may be unavailable; both are reported below.
@@ -219,6 +224,32 @@ func runSerialConsole(name, dir string) int {
 		return 1
 	}
 	return 0
+}
+
+// runTerminalRequest runs a request that the application wrote for Terminal on
+// macOS. It only returns if the request is refused or cannot be run.
+func runTerminalRequest(path string) int {
+	home, _ := os.UserHomeDir()
+	redactor := lima.NewRedactor(home, os.Getenv("LIMA_HOME"))
+	self, _ := os.Executable()
+	located, _ := lima.Locate()
+	err := platform.RunTerminalRequest(path, terminalProgramAllowed(self, located))
+	fmt.Fprintln(os.Stderr, "lima-desktop:", redactor.Redact(err.Error()))
+	waitForClose()
+	return 1
+}
+
+// terminalProgramAllowed tells which programs a terminal request may run: this
+// executable (the serial console), Lima by its usual name, and the Lima that
+// was located here, which may have another name when LIMACTL is set. The path
+// must be absolute and clean, so that it cannot point elsewhere.
+func terminalProgramAllowed(self, located string) func(string) bool {
+	return func(program string) bool {
+		if !filepath.IsAbs(program) || filepath.Clean(program) != program {
+			return false
+		}
+		return program == self || program == located || filepath.Base(program) == "limactl"
+	}
 }
 
 func waitForClose() {
