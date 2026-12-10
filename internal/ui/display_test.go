@@ -157,7 +157,7 @@ func TestEditTurnsTheDisplayOnAndOff(t *testing.T) {
 	if d.display.Checked || d.display.Disabled() {
 		t.Fatalf("checked = %t, disabled = %t", d.display.Checked, d.display.Disabled())
 	}
-	assertShows(t, window, displayLabel, displayNote)
+	assertShows(t, window, "Graphical display (VNC)", displayNote)
 	if !d.confirm.Disabled() {
 		t.Error("Save is enabled without a change")
 	}
@@ -312,4 +312,98 @@ func TestDisplayControlsFitWindowSizes(t *testing.T) {
 		}
 		window.Close()
 	}
+}
+
+// The graphical display depends on the driver: VNC for QEMU, the window opened
+// by Lima for vz, and nothing for krunkit.
+func TestDisplayReasonsByDriver(t *testing.T) {
+	for name, scenario := range map[string]struct {
+		vmType, display string
+		want            string
+	}{
+		"vz window on":  {"vz", "vz", inventory.DisplayInLimaWindowReason},
+		"vz window off": {"vz", "none", inventory.DisplayVZOffReason},
+		"krunkit":       {"krunkit", "none", inventory.DisplayKrunkitReason},
+	} {
+		t.Run(name, func(t *testing.T) {
+			fake := displayServices()
+			fake.instances[1].VMType, fake.instances[1].Display = scenario.vmType, scenario.display
+			window := openWindow(t, fake)
+			selectInstance(t, window, "web")
+
+			if !displayButton(window).Disabled() {
+				t.Error("Display is enabled")
+			}
+			assertShows(t, window, "Display: "+scenario.want)
+			test.Tap(window.actions.button(lima.ActionDisplay))
+			if len(fake.openedDisplays) != 0 {
+				t.Errorf("opened a viewer for the display of Lima: %+v", fake.openedDisplays)
+			}
+		})
+	}
+}
+
+func TestEditTurnsTheVZDisplayOnAndOff(t *testing.T) {
+	fake := editableServices()
+	fake.instances[0].VMType, fake.instances[0].Display = "vz", "none"
+	window := openWindow(t, fake)
+	d := openEdit(t, window, "db")
+
+	assertShows(t, window, "Graphical display", displayNoteVZ)
+	assertHides(t, window, "Graphical display (VNC)", displayNote)
+	if d.display.Checked || d.display.Disabled() {
+		t.Fatalf("checked = %t, disabled = %t", d.display.Checked, d.display.Disabled())
+	}
+
+	d.display.SetChecked(true)
+	d.sections.Select(3)
+	assertShows(t, window, `limactl edit --set '.video.display="vz"' db`)
+	test.Tap(d.confirm)
+	if len(fake.edited) != 1 || fake.edited[0].Display != "vz" || fake.instances[0].Display != "vz" {
+		t.Fatalf("edited = %+v, display = %q", fake.edited, fake.instances[0].Display)
+	}
+
+	d = openEdit(t, window, "db")
+	if !d.display.Checked {
+		t.Fatal("the box does not show the display of Lima")
+	}
+	d.display.SetChecked(false)
+	d.sections.Select(3)
+	assertShows(t, window, `limactl edit --set '.video.display="none"' db`)
+}
+
+// Lima accepts "default" for vz as the native window.
+func TestEditShowsTheDefaultVZDisplayAsOn(t *testing.T) {
+	fake := editableServices()
+	fake.instances[0].VMType, fake.instances[0].Display = "vz", "default"
+	d := openEdit(t, openWindow(t, fake), "db")
+
+	if !d.display.Checked {
+		t.Error("the box is not checked for the default display of vz")
+	}
+	assertHides(t, d.window, "uses another display")
+}
+
+func TestEditKeepsAnotherDisplayOfVZUntilTheWindowIsChosen(t *testing.T) {
+	fake := editableServices()
+	fake.instances[0].VMType, fake.instances[0].Display = "vz", "vnc"
+	window := openWindow(t, fake)
+	d := openEdit(t, window, "db")
+
+	if d.display.Checked {
+		t.Fatal("the box is checked for another display")
+	}
+	assertShows(t, window, "This instance uses another display (vnc). Check the box to use the window of Lima instead.")
+}
+
+func TestEditOffersNoDisplayForKrunkit(t *testing.T) {
+	fake := editableServices()
+	fake.instances[0].VMType, fake.instances[0].Display = "krunkit", "none"
+	window := openWindow(t, fake)
+	d := openEdit(t, window, "db")
+
+	assertHides(t, window, "Graphical display")
+	d.cpus.SetText("3")
+	d.sections.Select(3)
+	assertHides(t, window, ".video.display")
 }
