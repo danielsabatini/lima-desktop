@@ -18,7 +18,7 @@
 - Q: Bloquear **Apply** e **Delete** de snapshot em instâncias protegidas contra exclusão? → A: Sim.
   **Create** continua permitido.
 
-### Session 2026-12-01 (revisão: indicador de snapshots)
+### Session 2026-12-01 (Revision: Snapshot Indicator)
 
 - Q: Como indicar que a instância tem snapshots sem abrir o diálogo? → A: Um campo **Snapshots** na
   grade de detalhes (opção A) e o botão **Snapshots** com outra cor quando houver snapshots; a lista
