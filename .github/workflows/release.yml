@@ -166,9 +166,52 @@ jobs:
             dist/SHA256SUMS.txt
             dist/RELEASE_NOTES.md
 
+  validate-macos:
+    name: Validate and Package (macos/arm64, not published)
+    # The Mac is a main platform: the quality gates of the project must pass on
+    # it before a release is published. Its bundle is checked but not published
+    # (specs/036-macos-support, FR-016).
+    needs: validate-and-package
+    runs-on: macos-15
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+
+      - name: Install QEMU for the integration tests
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: '1'
+        run: brew install qemu
+
+      - name: Install golangci-lint
+        uses: golangci/golangci-lint-action@ba0d7d2ec06a0ea1cb5fa41b2e4a3ab91d21278a # v9.3.0
+        with:
+          version: v2.15.0
+          install-only: true
+
+      - name: Install govulncheck
+        run: go install golang.org/x/vuln/cmd/govulncheck@v1.10.0
+
+      - name: Run quality and security checks
+        run: make check
+
+      - name: Build and package the macOS application bundle
+        env:
+          VERSION: ${{ needs.validate-and-package.outputs.version }}
+          COMMIT: ${{ github.sha }}
+        run: |
+          make package-macos-app
+          make validate-macos-app
+
   publish-release:
     name: Sign, Attest and Publish GitHub Release
-    needs: validate-and-package
+    needs: [validate-and-package, validate-macos]
     runs-on: ubuntu-22.04
     permissions:
       contents: write

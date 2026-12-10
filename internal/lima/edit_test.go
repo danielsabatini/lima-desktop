@@ -37,6 +37,11 @@ func TestClientEditArguments(t *testing.T) {
 			[]string{"edit", "--set", `.video.display="vnc"`, "--", "dev"},
 			`limactl edit --set '.video.display="vnc"' dev`,
 		},
+		"display on for vz": {
+			EditRequest{Name: "dev", Display: "vz"},
+			[]string{"edit", "--set", `.video.display="vz"`, "--", "dev"},
+			`limactl edit --set '.video.display="vz"' dev`,
+		},
 		"display off with resources": {
 			EditRequest{Name: "dev", CPUs: intPtr(2), Display: "none"},
 			[]string{"edit", "--cpus=2", "--set", `.video.display="none"`, "--", "dev"},

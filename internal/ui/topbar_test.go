@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"runtime"
 	"testing"
 
 	"fyne.io/fyne/v2"
@@ -106,7 +107,13 @@ func TestHelpDialogContentAndFocus(t *testing.T) {
 			t.Fatalf("%v: Help has no section list", size)
 		}
 		sections.Select(1)
-		assertShows(t, window, "Keyboard shortcuts", "Ctrl+R", "Ctrl+]")
+		// The key that refreshes the list is Command+R on macOS and Ctrl+R elsewhere.
+		refresh, other := "Ctrl+R", "Command+R"
+		if runtime.GOOS == "darwin" {
+			refresh, other = other, refresh
+		}
+		assertShows(t, window, "Keyboard shortcuts", refresh, "Ctrl+]")
+		assertHides(t, window, other)
 		sections.Select(2)
 		assertShows(t, window, "Closing Lima Desktop never stops virtual machines", "Lima documentation")
 

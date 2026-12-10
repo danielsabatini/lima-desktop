@@ -14,11 +14,13 @@ import (
 // stopped instance: creating, listing, applying and deleting them, and that a
 // missing one is reported as a failure (013 SC-001, SC-003).
 func TestIntegrationSnapshot(t *testing.T) {
+	// Snapshots are a feature of QEMU and of its QCOW2 disks.
+	requireQEMU(t)
 	runner, _ := integrationRunner(t)
 	t.Chdir(t.TempDir())
 	client := Client{Runner: runner}
 	// An empty QCOW2 image: Lima 2.3.0 refuses snapshots of raw disks.
-	template := sharingTemplate(t, qcowImage(t))
+	template := sharingTemplateFor(t, qcowImage(t), "qemu")
 
 	const name = "snapshotted"
 	mustRun(t, runner, "create", "--name="+name, "--cpus=1", "--memory=1", "--disk=5", "--", template)

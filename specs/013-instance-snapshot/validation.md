@@ -32,7 +32,7 @@ vulnerabilidades) e quality gate do SonarQube (`PASSED`). A primeira execução 
 complexidade cognitiva da descoberta do ambiente; a montagem do que o ambiente oferece foi extraída
 para `Services.creator`, sem mudar o comportamento.
 
-### Revisão: indicador de snapshots
+### Revision: Snapshot Indicator
 
 `make verify` aprovado depois da revisão (campo **Snapshots**, botão destacado e leitura do número):
 mesmas etapas, quality gate `PASSED`. Testes: `internal/ui/snapshot_status_test.go`.

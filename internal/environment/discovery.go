@@ -48,8 +48,9 @@ func (d Discoverer) Discover(ctx context.Context) Environment {
 
 	limaItem := d.checkLima(ctx, &env)
 	env.Prerequisites = []Prerequisite{limaItem}
-	// QEMU is the default driver on Linux. The default drivers of macOS and
-	// Windows are checked once those platforms are validated.
+	// QEMU is the default driver on Linux. On macOS the default driver (vz) is
+	// part of the operating system, and instances that use QEMU report their own
+	// problems. Windows is checked once it is validated.
 	if d.GOOS == "linux" {
 		env.Prerequisites = append(env.Prerequisites, d.checkQEMU(ctx))
 	}

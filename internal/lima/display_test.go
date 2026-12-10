@@ -5,6 +5,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -148,7 +149,12 @@ func TestDisplayCommand(t *testing.T) {
 	instance := displayInstance(t, "127.0.0.1:2", "s3cret-Pass9")
 	instance.DisplayActive = true
 	command, file, ok := DisplayCommand(instance)
-	if !ok || command != "remote-viewer vnc://127.0.0.1:5902" ||
+	// Each system opens the display with its own viewer.
+	wantCommand := "remote-viewer vnc://127.0.0.1:5902"
+	if runtime.GOOS == "darwin" {
+		wantCommand = "open vnc://127.0.0.1:5902"
+	}
+	if !ok || command != wantCommand ||
 		file != filepath.Join(instance.Dir, "vncpassword") || strings.Contains(command, "s3cret") {
 		t.Errorf("DisplayCommand() = (%q, %q, %t)", command, file, ok)
 	}
