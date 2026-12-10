@@ -45,12 +45,22 @@ depreciação para criar, montar e desmontar, sem impedir o fluxo.
   no repositório oficial, a partir da branch `037-macos-dmg-release` (`9257fff`), antes da
   integração. O job do Linux passou (`8m52s`), incluindo empacotamento e SBOM em `dev`; o job
   `Validate and Package (macos/arm64)` falhou na fila após `15m1s` sem conseguir um runner
-  `macos-15` disponível (`The job was not acquired by Runner of type hosted even after multiple attempts`).
+  `macos-15` disponível (`The job was not acquired by Runner of type hosted even after multiple attempts`),
+  impedindo `sbom-macos` e `publish-release` (ambos ignorados, zero arquivos publicados).
 - Correção adicional fora do escopo funcional da `037` (necessária à corretude da UI):
   `disk_dialog.go` e `network_dialog.go` passavam `&d.*.Button` em vez do `*keyButton` como
   `opener`, causando `Failed to focus object which is not part of the canvas’ content, menu or overlays.`
   ao fechar os sub-diálogos. Corrigido com testes de regressão em `disk_test.go` e
   `network_test.go`.
+- Após a correção (`bc00b0b`), `make verify` (macOS + SonarQube `PASSED`) e `make check` completo
+  em Linux AMD64 (contêiner emulado, com integração Lima `2.0.0` e `2.3.0`) foram aprovados.
+- Segundo [dry-run `48607745440`](https://github.com/danielsabatini/lima-desktop/actions/runs/48607745440)
+  na branch `037-macos-dmg-release` (`bc00b0b`): `Validate, Build and Package (linux/amd64)` (`3m20s`),
+  `Validate and Package (macos/arm64)` (`6m32s`) e `Generate macOS SBOM and Verify Release Candidate`
+  (`31s`) foram aprovados; `Sign, Attest and Publish GitHub Release` foi ignorado, sem criar tag nem
+  release. O artefato `release-candidate` baixado trouxe `AppImage`, `.dmg`, os dois SBOMs (`SPDX-2.3`,
+  66 pacotes no macOS) e `SHA256SUMS.txt` aprovado em `shasum -a 256 -c --strict`; o `.dmg` gerado no
+  `macos-15` passou em `scripts/validate-macos-dmg.sh`.
 - O responsável confirmou o mesmo padrão da `v0.2.0` do Linux: preservar as releases existentes
   e manter a configuração do GitHub de imutabilidade nativa como está.
 - O responsável confirmou `v0.3.0` como versão única para os dois instaladores.
@@ -68,7 +78,6 @@ depreciação para criar, montar e desmontar, sem impedir o fluxo.
 
 - Download do `.dmg` oficial pelo navegador em ambiente limpo e validação do Gatekeeper (T007). A
   documentação referencia o procedimento oficial da Apple sem afirmar que ele foi exercitado.
-- Resultado do *dry-run* na branch da `037` e teste de falha (T019); repetir na `main` após
-  a promoção (T020).
+- Repetir o *dry-run* na `main` após a promoção (T020).
 - Verificação dos dois instaladores e dos arquivos de verificação da primeira release publicada
   (T021).
