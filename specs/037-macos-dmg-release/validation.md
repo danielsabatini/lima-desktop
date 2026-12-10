@@ -73,11 +73,40 @@ depreciação para criar, montar e desmontar, sem impedir o fluxo.
 - O responsável optou por usar `go run` no desenvolvimento e validar graficamente a instalação
   com o `.dmg` oficial. A checagem do Gatekeeper foi movida para depois da publicação, mantendo
   os testes automatizados e o *dry-run* antes da tag.
+- **Dry-run na `main` (T020)**: [run `48612561485`](https://github.com/danielsabatini/lima-desktop/actions/runs/48612561485)
+  aprovado no commit `62d2aa4` (`linux/amd64` em `13m13s`, `macos/arm64` em `12m41s`, `sbom-macos`
+  em `16s`), com `publish-release` ignorado e sem criar tag nem release.
+- **Release oficial `v0.3.0` (T021)**: publicada em
+  [`https://github.com/danielsabatini/lima-desktop/releases/tag/v0.3.0`](https://github.com/danielsabatini/lima-desktop/releases/tag/v0.3.0)
+  pelo [run `48617974300`](https://github.com/danielsabatini/lima-desktop/actions/runs/48617974300)
+  (`linux/amd64` `3m15s`, `macos/arm64` `10m49s`, `sbom-macos` `15s`, `publish-release` `23s`).
+  - Assets publicados (8, todos `uploaded`, `isDraft: false`):
+    `lima-desktop_0.3.0_linux_amd64.AppImage`,
+    `lima-desktop_0.3.0_linux_amd64.AppImage.sigstore.json`,
+    `lima-desktop_0.3.0_linux_amd64.spdx.json`,
+    `lima-desktop_0.3.0_darwin_arm64.dmg`,
+    `lima-desktop_0.3.0_darwin_arm64.dmg.sigstore.json`,
+    `lima-desktop_0.3.0_darwin_arm64.spdx.json`,
+    `SHA256SUMS.txt`,
+    `SHA256SUMS.txt.sigstore.json`.
+  - Verificações locais sobre os arquivos baixados: `shasum -a 256 -c --strict SHA256SUMS.txt` (`OK`
+    nos 4 arquivos), `cosign verify-blob` (`Verified OK` no AppImage, `.dmg` e `SHA256SUMS.txt`),
+    `gh attestation verify` (`1` atestação verificada para os 4 sujeitos em `refs/tags/v0.3.0`),
+    `scripts/validate-macos-dmg.sh` aprovado no `.dmg` `0.3.0` e rejeição de cópia adulterada do `.dmg`
+    nos três comandos (`shasum`, `cosign verify-blob` e `gh attestation verify`).
+- **Abertura gráfica da `v0.3.0` (parcial de T007)**: o responsável instalou e abriu o
+  `lima-desktop_0.3.0_darwin_arm64.dmg` no macOS 27.2.1 e enviou captura confirmando
+  **Help → About & Docs** (`Version: 0.3.0`, `Commit: 62d2aa4862e6555a1c140e228db8746aff769fb8`,
+  `Built (UTC): 2026-12-10T18:49:05Z`, `Platform: darwin/arm64`) e a instância existente
+  `smarkee-dev-1` preservada em `~/.lima`. `xattr -p com.apple.quarantine` retornou ausente tanto em
+  `~/Downloads/lima-desktop_0.3.0_darwin_arm64.dmg` quanto em `/Applications/Lima Desktop.app`,
+  portanto o alerta gráfico de quarentena do Gatekeeper ainda não foi observado em um download
+  quarentenado.
+- Documentação pós-release atualizada em `README.md`, `SECURITY.md`, `docs/release.md` e
+  `docs/user-guide.md` sem afirmar assinatura Developer ID ou notarização (T017).
 
 ## Pending
 
-- Download do `.dmg` oficial pelo navegador em ambiente limpo e validação do Gatekeeper (T007). A
-  documentação referencia o procedimento oficial da Apple sem afirmar que ele foi exercitado.
-- Repetir o *dry-run* na `main` após a promoção (T020).
-- Verificação dos dois instaladores e dos arquivos de verificação da primeira release publicada
-  (T021).
+- Download do `.dmg` oficial com atributo `com.apple.quarantine` em ambiente sem autorização
+  prévia para confirmar o texto exato da liberação no Gatekeeper (restante de T007 / SC-001). A
+  documentação continua referenciando apenas as orientações oficiais da Apple.

@@ -45,8 +45,8 @@ Convenção oficial de nomes: `lima-desktop_X.Y.Z_OS_ARCH.EXT`.
 |---|---|---|---|---|
 | Linux | AMD64 (`linux/amd64`) | AppImage | `lima-desktop_X.Y.Z_linux_amd64.AppImage` | Publicado (`034`) |
 | Linux | ARM64 (`linux/arm64`) | AppImage | `lima-desktop_X.Y.Z_linux_arm64.AppImage` | Reservado (aguarda validação própria) |
-| macOS | ARM64 (`darwin/arm64`) | Aplicativo (`.app`) | `lima-desktop_X.Y.Z_darwin_arm64.app` | Gerado e validado localmente (`036`); **não publicado** |
-| macOS | ARM64 (`darwin/arm64`) | DMG | `lima-desktop_X.Y.Z_darwin_arm64.dmg` | Geração local; publicação pendente da validação da `037` |
+| macOS | ARM64 (`darwin/arm64`) | Aplicativo (`.app`) | `lima-desktop_X.Y.Z_darwin_arm64.app` | Base empacotada no `.dmg` (`036`); uso local |
+| macOS | ARM64 (`darwin/arm64`) | DMG | `lima-desktop_X.Y.Z_darwin_arm64.dmg` | Publicado a partir da `v0.3.0` (`037`) |
 | macOS | AMD64 | — | — | Fora do escopo (o macOS 27 só roda em Apple Silicon) |
 | Windows | AMD64 / ARM64 | MSIX (ou alternativa assinada) | `lima-desktop_X.Y.Z_windows_<arch>.msix` | Reservado (aguarda validação própria) |
 
@@ -102,10 +102,10 @@ make build
 ./dist/lima-desktop --version
 
 # 2. Simular versão de release e gerar AppImage + SHA256SUMS.txt
-VERSION=0.2.0 make package-appimage
+VERSION=0.3.0 make package-appimage
 
 # 3. Validar integridade, arquitetura, AppDir e --version sem FUSE
-VERSION=0.2.0 make validate-appimage
+VERSION=0.3.0 make validate-appimage
 ```
 
 Todos os artefatos locais são gravados em `dist/` (ignorado pelo Git) sem alterar arquivos
