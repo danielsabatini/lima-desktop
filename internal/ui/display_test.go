@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -90,7 +91,7 @@ func TestDisplayReasons(t *testing.T) {
 		"off":     {func(f *fakeServices) { f.instances[1].Display, f.instances[1].DisplayActive = "none", false }, inventory.DisplayOffReason},
 		"unset":   {func(f *fakeServices) { f.instances[1].Display, f.instances[1].DisplayActive = "", false }, inventory.DisplayOffReason},
 		"restart": {func(f *fakeServices) { f.instances[1].DisplayActive = false }, inventory.DisplayRestartReason},
-		"viewer":  {func(f *fakeServices) { f.viewer = false }, inventory.ViewerMissingReason},
+		"viewer":  {func(f *fakeServices) { f.viewer = false }, inventory.ViewerMissingReasonFor(runtime.GOOS)},
 		"other": {func(f *fakeServices) { f.instances[1].Display, f.instances[1].DisplayActive = "default", false },
 			"This instance uses another display (default)."},
 	} {
@@ -142,7 +143,11 @@ func TestDisplayCommandNeverShowsThePassword(t *testing.T) {
 
 	test.Tap(window.actions.commands)
 
-	assertShows(t, window, "remote-viewer vnc://127.0.0.1:5901", filepath.Join(dir, "vncpassword"))
+	wantCommand := "remote-viewer vnc://127.0.0.1:5901"
+	if runtime.GOOS == "darwin" {
+		wantCommand = "open vnc://127.0.0.1:5901"
+	}
+	assertShows(t, window, wantCommand, filepath.Join(dir, "vncpassword"))
 	if strings.Contains(visibleText(window), "Zx9-secret") {
 		t.Error("the password is shown")
 	}

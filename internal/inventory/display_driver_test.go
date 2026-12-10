@@ -1,6 +1,7 @@
 package inventory
 
 import (
+	"strings"
 	"testing"
 
 	"lima-desktop/internal/lima"
@@ -134,5 +135,19 @@ func TestMatchesDisplayForVZ(t *testing.T) {
 		matchesDisplay("vz", lima.Instance{VMType: "vz", Display: "none"}) ||
 		!matchesDisplay("none", lima.Instance{VMType: "vz", Display: ""}) {
 		t.Error("matchesDisplay() does not follow the vz display")
+	}
+}
+
+// The reason names the program the user can act on, so it differs by system.
+func TestViewerMissingReasonFor(t *testing.T) {
+	linux, darwin := ViewerMissingReasonFor("linux"), ViewerMissingReasonFor("darwin")
+	if linux != ViewerMissingReason || !strings.Contains(linux, "remote-viewer") {
+		t.Errorf("Linux reason = %q", linux)
+	}
+	if strings.Contains(darwin, "remote-viewer") || !strings.Contains(darwin, "Screen Sharing") {
+		t.Errorf("macOS reason = %q", darwin)
+	}
+	if other := ViewerMissingReasonFor("windows"); other != ViewerMissingReason {
+		t.Errorf("other systems keep the Linux text, got %q", other)
 	}
 }

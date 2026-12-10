@@ -10,6 +10,8 @@ import (
 	"strconv"
 	"strings"
 	"unicode"
+
+	"lima-desktop/internal/platform"
 )
 
 const (
@@ -120,7 +122,7 @@ func DisplayCommand(instance Instance) (command, passwordPath string, ok bool) {
 	if err != nil {
 		return "", "", false
 	}
-	return "remote-viewer " + session.URL(), filepath.Join(instance.Dir, passwordFile), true
+	return platform.ViewerCommandLine(session.URL()), filepath.Join(instance.Dir, passwordFile), true
 }
 
 // GuestGraphics asks a running Linux instance whether its kernel offers a
