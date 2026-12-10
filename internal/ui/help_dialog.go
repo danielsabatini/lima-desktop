@@ -2,6 +2,7 @@ package ui
 
 import (
 	"image/color"
+	"runtime"
 
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/canvas"
@@ -12,6 +13,16 @@ import (
 )
 
 const limaDocsURL = "https://lima-vm.io/docs/"
+
+// refreshShortcutLabel names the key that refreshes the list. The shortcut of
+// the window uses the default modifier of the system, which is Command on macOS
+// and Control elsewhere (see window.go).
+func refreshShortcutLabel(goos string) string {
+	if goos == "darwin" {
+		return "Command+R"
+	}
+	return "Ctrl+R"
+}
 
 // showHelp opens a concise reference of the icon controls, keyboard shortcuts
 // and official Lima documentation, organized in sidebar sections.
@@ -51,7 +62,7 @@ func (w *Window) showHelp(opener fyne.Focusable) {
 		widget.NewSeparator(),
 		shortcutRow("Enter / Esc", "Confirm or close dialog"),
 		widget.NewSeparator(),
-		shortcutRow("Ctrl+R", "Refresh instances"),
+		shortcutRow(refreshShortcutLabel(runtime.GOOS), "Refresh instances"),
 		widget.NewSeparator(),
 		shortcutRow("Ctrl+]", "Detach from serial Console without stopping the VM"),
 	)))

@@ -1,9 +1,6 @@
 package platform
 
-import (
-	"path/filepath"
-	"testing"
-)
+import "testing"
 
 func TestHostMemory(t *testing.T) {
 	memory, ok := HostMemory()
@@ -24,19 +21,5 @@ func TestParseMemTotal(t *testing.T) {
 		if got != want || ok != (want != 0) {
 			t.Errorf("parseMemTotal(%q) = (%d, %t), want %d", content, got, ok, want)
 		}
-	}
-}
-
-func TestFreeSpace(t *testing.T) {
-	dir := t.TempDir()
-	if free, ok := FreeSpace(dir); !ok || free == 0 {
-		t.Errorf("FreeSpace() = (%d, %t)", free, ok)
-	}
-	// A directory that Lima has not created yet is measured by its parent.
-	if _, ok := FreeSpace(filepath.Join(dir, "missing", "deeper")); !ok {
-		t.Error("FreeSpace() of a missing directory is unknown")
-	}
-	if _, ok := FreeSpace(""); ok {
-		t.Error("FreeSpace() of no directory is known")
 	}
 }

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"os"
 	"os/exec"
+	"runtime"
 	"slices"
 	"testing"
 )
@@ -75,6 +76,12 @@ func TestStartTerminalProcess(t *testing.T) {
 }
 
 func TestOpenTerminalWithoutLauncher(t *testing.T) {
+	// Only Linux looks for a terminal in PATH. macOS asks /usr/bin/open for
+	// Terminal, which would open a real window: that path is tested with an
+	// injected launcher in terminal_request_test.go.
+	if runtime.GOOS == "darwin" {
+		t.Skip("macOS does not look for a terminal in PATH")
+	}
 	t.Setenv("PATH", t.TempDir())
 	if err := OpenTerminal(context.Background(), []string{"/usr/bin/limactl"}); err == nil {
 		t.Error("opening a terminal with an empty search path succeeded")

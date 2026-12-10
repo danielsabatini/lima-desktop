@@ -20,7 +20,7 @@ verdade, consultada pela CLI oficial `limactl`.
 | `CONTRIBUTING.md` | Guia de contribuição, pré-requisitos, branches e quality gates |
 | `SECURITY.md` | Política de segurança e canal privado de relato de vulnerabilidades |
 | `specs/` | Especificações, planos e tarefas por funcionalidade |
-| `scripts/` | Scripts versionados: download do Lima para testes, build/empacotamento/validação de release e integração do ícone |
+| `scripts/` | Scripts versionados: download do Lima para testes, build/empacotamento/validação de release (AppImage e `.app` local do macOS) e integração do ícone |
 | `bin/` | Binários e ferramentas baixadas para testes/empacotamento; fora do controle de versão |
 | `dist/` | Artefatos locais de build e empacotamento; fora do controle de versão |
 | `.github/workflows/` | Pipelines automatizados de release (GitHub Actions) |
@@ -36,7 +36,7 @@ verdade, consultada pela CLI oficial `limactl`.
 | `internal/lima` | Único ponto de contato com o `limactl`: execução sem shell, informações, listagem, discos (`limactl disk`) e discos adicionais das instâncias, redes (`limactl network`) e redes das instâncias, modelos e requisitos de imagem local, criação, edição, ações, etapas das operações, observação de eventos (`watch`), sistema, métricas e contadores de I/O somente leitura do convidado, validação de nomes, versões, diagnóstico e redação |
 | `internal/environment` | Descoberta do ambiente, pré-requisitos e orientação de instalação; somente leitura |
 | `internal/inventory` | Estado observado em memória, atualização automática, operações, limites de criação, edição e clonagem, regras de snapshots, de discos, de redes e da tela gráfica, operações sobre instâncias, discos e redes separadas por tipo de alvo, disponibilidade das ações, fases observadas, portas encaminhadas, estado de monitoramento, taxas de atividade, uso de CPU/memória/disco por instância no host, reconhecimento de operações e redescoberta |
-| `internal/platform` | Diferenças entre sistemas operacionais: diretórios, permissões, grupo de processos, terminal externo, console serial (`serial.sock` e TTY), binário do driver, memória, CPU, espaço livre e uso do sistema de arquivos do host, tamanho de diretórios e espaço real em blocos, leitura validada de arquivos PID do Lima e métricas de árvore de processos no host (PSS/RSS), inspeção de arquivos locais e visualizador da tela gráfica |
+| `internal/platform` | Diferenças entre sistemas operacionais: diretórios, permissões, grupo de processos, terminal externo, console serial (`serial.sock` e TTY), binário do driver, memória, CPU, espaço livre e uso do sistema de arquivos do host, tamanho de diretórios e espaço real em blocos, leitura validada de arquivos PID do Lima e métricas de árvore de processos no host (PSS/RSS), inspeção de arquivos locais e visualizador da tela gráfica. No macOS: busca do `limactl` nos diretórios dos métodos oficiais de instalação (o Finder não herda o `PATH`), abertura do Terminal por requisição privada sem shell, Compartilhamento de Tela por arquivo `.vncloc` privado e métricas do computador e dos processos com Mach, IOKit, a tabela de rotas e `libproc` (cgo, só frameworks do sistema) |
 | `internal/applog` | Log local com rotação e redação |
 | `internal/singleinstance` | Canal local que mantém uma única cópia da aplicação por usuário |
 | `internal/buildinfo` | Metadados de versão, commit, data UTC do build e plataforma de destino |
@@ -90,8 +90,12 @@ flowchart TB
 - `ui` usa de `lima` apenas tipos e funções sem entrada ou saída; os comandos chegam a ela como
   funções montadas em `cmd/lima-desktop`.
 - Somente `lima` executa o `limactl`. `environment` também executa o QEMU, apenas para ler a versão.
-- `platform` importa `golang.org/x/sys/unix` somente no Linux; nos demais sistemas operacionais usa
-  apenas a biblioteca padrão. `buildinfo` usa apenas a biblioteca padrão.
+  `platform` abre o terminal e o visualizador da tela gráfica (no macOS, por `/usr/bin/open`), sempre com
+  argumentos separados e sem shell.
+- `platform` importa `golang.org/x/sys/unix` somente no Linux e no macOS; nos demais sistemas
+  operacionais usa apenas a biblioteca padrão. No macOS, as métricas usam cgo com frameworks do sistema
+  (sem módulo novo); um build sem cgo deixa essas métricas desconhecidas. `buildinfo` usa apenas a
+  biblioteca padrão.
 
 ## External Dependencies
 
@@ -99,7 +103,7 @@ flowchart TB
 |---|---|---|
 | `fyne.io/fyne/v2` | `ui`, `cmd/lima-desktop` | Interface gráfica |
 | `golang.org/x/mod` | `lima` | Comparação de versões (`semver`) |
-| `golang.org/x/sys` | `platform` | Configuração de TTY em modo raw (`termios`) no Linux para o console serial |
+| `golang.org/x/sys` | `platform` | Configuração de TTY em modo raw (`termios`) no Linux e no macOS para o console serial, e `sysctl` no macOS (tabela de processos e identificador do boot) |
 
 ## Data Flow
 

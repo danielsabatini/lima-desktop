@@ -205,3 +205,57 @@ func TestExecRunnerStreamsStdoutLinesAndCancels(t *testing.T) {
 		t.Errorf("got = %q, stdout = %q", got, result.Stdout)
 	}
 }
+
+func TestEnvironWithToolDir(t *testing.T) {
+	const dir = "/opt/homebrew/bin"
+	fallback := []string{"/usr/local/bin", dir}
+	sep := string(os.PathListSeparator)
+
+	tests := []struct {
+		name     string
+		environ  []string
+		dir      string
+		fallback []string
+		want     []string // nil means the environment is left to the default
+	}{
+		{
+			name:     "adds a fallback directory missing from PATH",
+			environ:  []string{"HOME=/h", "PATH=/usr/bin" + sep + "/bin"},
+			dir:      dir,
+			fallback: fallback,
+			want:     []string{"HOME=/h", "PATH=/usr/bin" + sep + "/bin" + sep + dir},
+		},
+		{
+			name:     "keeps a PATH that already has the directory",
+			environ:  []string{"PATH=" + dir + sep + "/usr/bin"},
+			dir:      dir,
+			fallback: fallback,
+		},
+		{
+			name:     "adds PATH when the environment has none",
+			environ:  []string{"HOME=/h"},
+			dir:      dir,
+			fallback: fallback,
+			want:     []string{"HOME=/h", "PATH=" + dir},
+		},
+		{
+			name:     "leaves a directory outside the fallback list alone",
+			environ:  []string{"PATH=/usr/bin"},
+			dir:      "/somewhere/else",
+			fallback: fallback,
+		},
+		{
+			name:    "does nothing without fallback directories",
+			environ: []string{"PATH=/usr/bin"},
+			dir:     dir,
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got := environWithToolDir(tt.environ, tt.dir, tt.fallback)
+			if !slices.Equal(got, tt.want) {
+				t.Errorf("environWithToolDir() = %v, want %v", got, tt.want)
+			}
+		})
+	}
+}

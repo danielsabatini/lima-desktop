@@ -50,10 +50,10 @@ type hostProcBaseline struct {
 	starts         map[int]uint64
 }
 
-// ComputeInstanceHostConsumption derives the equivalent CPUs and the memory
+// computeInstanceHostConsumption derives the equivalent CPUs and the memory
 // used by an instance from two process snapshots. CPUs stay unknown without a
 // valid previous snapshot of the same processes within maxGap.
-func ComputeInstanceHostConsumption(
+func computeInstanceHostConsumption(
 	prev hostProcBaseline,
 	curr HostProcessSample,
 	currHostTicks uint64,

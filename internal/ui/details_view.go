@@ -12,6 +12,7 @@ import (
 	"fyne.io/fyne/v2/theme"
 	"fyne.io/fyne/v2/widget"
 
+	"lima-desktop/internal/inventory"
 	"lima-desktop/internal/lima"
 )
 
@@ -54,6 +55,10 @@ var detailFields = []struct {
 
 // formatDisplay writes the graphical display of the configuration.
 func formatDisplay(instance lima.Instance) string {
+	// The window of a vz instance is opened by Lima itself.
+	if inventory.DisplayChecked(instance) && instance.VMType == "vz" {
+		return "Lima window"
+	}
 	switch instance.Display {
 	case "", "none":
 		return "None"

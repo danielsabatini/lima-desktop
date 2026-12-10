@@ -5,7 +5,16 @@ GOLANGCI_LINT ?= golangci-lint
 GOVULNCHECK ?= govulncheck
 DOCKER ?= docker
 
+# The scanner runs in a container. On Linux it shares the host network, so localhost is the
+# computer; Docker Desktop on macOS runs containers in a VM, where the computer is
+# host.docker.internal (specs/036-macos-support/research.md, R12).
+ifeq ($(shell uname -s),Darwin)
+SONAR_HOST_URL ?= http://host.docker.internal:9000
+SONAR_DOCKER_NETWORK :=
+else
 SONAR_HOST_URL ?= http://localhost:9000
+SONAR_DOCKER_NETWORK := --network host
+endif
 # Pinned by digest so every analysis runs the same scanner (tag 12.5.0.4351_8.5.0).
 SONAR_SCANNER_IMAGE ?= sonarsource/sonar-scanner-cli:12.5.0.4351_8.5.0@sha256:8bb84373f00346f9a579adb7ccb2999f8cd050ab7167fa9ae08a16069de03c84
 
@@ -22,7 +31,7 @@ PORTABLE_PKGS := $(addprefix ./,$(addsuffix /...,$(PORTABLE_DIRS)))
 
 VERSION ?= dev
 
-.PHONY: install-icon uninstall-icon build package-appimage validate-appimage check fmt-check vet vet-portable lint test test-integration vuln sonar sonar-reports verify
+.PHONY: install-icon uninstall-icon build package-appimage validate-appimage package-macos-app validate-macos-app check fmt-check vet vet-portable lint test test-integration vuln sonar sonar-reports verify
 
 check: fmt-check vet vet-portable lint test test-integration vuln
 
@@ -78,7 +87,7 @@ sonar-reports: test
 # The token is passed through the environment so it never shows up in the command line.
 sonar: sonar-reports
 	@test -n "$$SONAR_TOKEN" || { echo "SONAR_TOKEN is not set"; exit 1; }
-	$(DOCKER) run --rm --network host \
+	$(DOCKER) run --rm $(SONAR_DOCKER_NETWORK) \
 		-e SONAR_HOST_URL="$(SONAR_HOST_URL)" \
 		-e SONAR_TOKEN \
 		-v "$(CURDIR):/usr/src" \
@@ -105,3 +114,11 @@ package-appimage: build
 
 validate-appimage:
 	@bash scripts/validate-appimage.sh "dist/lima-desktop_$(VERSION)_linux_amd64.AppImage" "$(VERSION)"
+
+# The application bundle of macOS is made and checked on macOS only, and stays
+# local: it is not notarized and the release pipeline does not publish it.
+package-macos-app: build
+	@VERSION="$(VERSION)" bash scripts/package-macos-app.sh dist/lima-desktop dist
+
+validate-macos-app:
+	@bash scripts/validate-macos-app.sh "dist/lima-desktop_$(VERSION)_darwin_arm64.app" "$(VERSION)"

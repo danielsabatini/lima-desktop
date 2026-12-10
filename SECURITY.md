@@ -34,6 +34,11 @@ divulgada juntamente com uma nova versão corrigida.
 - Processos externos (`limactl`, terminais, `remote-viewer`) são acionados com argumentos explícitos
   e separados, sem interpolação em shell.
 - Credenciais, senhas VNC e caminhos sensíveis são isolados/redigidos e nunca gravados em logs.
+- No macOS, o **Shell** e o **Console** abrem o Terminal sem passar o comando por shell: a aplicação
+  grava uma requisição em um diretório privado (`0700`, arquivo `0600`) e o próprio executável a valida
+  e a executa, uma única vez, repassando só `LIMA_HOME`. O **Display** de uma instância QEMU guarda a
+  senha da sessão em um arquivo `.vncloc` privado por cerca de 30 segundos, nunca em argumentos de
+  processo ou logs.
 - Artefatos oficiais publicados no GitHub Releases incluem checksums SHA-256, SBOM (SPDX),
   assinatura digital Cosign (*keyless* OIDC) e atestação de proveniência SLSA. Instruções de
   verificação estão em [`docs/release.md`](docs/release.md).

@@ -645,7 +645,7 @@ func (s *MonitorState) RecordHostProcesses(
 	bases := make(map[string]hostProcBaseline, len(runningNames))
 	evaluated := make(map[string]InstanceHostConsumption, len(runningNames))
 	for _, name := range runningNames {
-		cons, next := ComputeInstanceHostConsumption(
+		cons, next := computeInstanceHostConsumption(
 			s.instanceProcBases[name], samples[name], hostCPUTicks, hostCPUKnown, logicalCPUs, now, maxGap)
 		bases[name] = next
 		evaluated[name] = cons

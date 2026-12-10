@@ -11,6 +11,9 @@ segurança da cadeia de distribuição e publicação de releases oficiais do **
 - **MINOR**: novas funcionalidades compatíveis com versões anteriores.
 - **PATCH**: correções de defeitos e melhorias compatíveis sem novas funcionalidades públicas.
 - A versão do Lima Desktop é independente da versão do Lima instalado no computador.
+- A versão é **única para todas as plataformas**: o AppImage do Linux e o `.app` do macOS usam o mesmo
+  `X.Y.Z` da tag, passado como `VERSION` aos scripts de empacotamento. Uma plataforma pode ser
+  publicada depois das outras, mas nunca com outro número.
 - A tag Git `vX.Y.Z` na branch `main` é a única fonte autoritativa da versão de uma release
   oficial. Não existe arquivo `VERSION` paralelo no repositório.
 - O incremento de versão é sempre uma decisão explícita do mantenedor, registrada previamente em
@@ -42,7 +45,8 @@ Convenção oficial de nomes: `lima-desktop_X.Y.Z_OS_ARCH.EXT`.
 |---|---|---|---|---|
 | Linux | AMD64 (`linux/amd64`) | AppImage | `lima-desktop_X.Y.Z_linux_amd64.AppImage` | Publicado (`034`) |
 | Linux | ARM64 (`linux/arm64`) | AppImage | `lima-desktop_X.Y.Z_linux_arm64.AppImage` | Reservado (aguarda validação própria) |
-| macOS | AMD64 / ARM64 (ou Universal) | DMG (`.app`) | `lima-desktop_X.Y.Z_darwin_<arch\|universal>.dmg` | Reservado (aguarda validação própria) |
+| macOS | ARM64 (`darwin/arm64`) | Aplicativo (`.app`) | `lima-desktop_X.Y.Z_darwin_arm64.app` | Gerado e validado localmente (`036`); **não publicado** |
+| macOS | AMD64 | — | — | Fora do escopo (o macOS 27 só roda em Apple Silicon) |
 | Windows | AMD64 / ARM64 | MSIX (ou alternativa assinada) | `lima-desktop_X.Y.Z_windows_<arch>.msix` | Reservado (aguarda validação própria) |
 
 Conforme o Princípio VII da constituição, artefatos só passam a ser publicados após validação
@@ -64,6 +68,26 @@ bibliotecas do sistema nem define `LD_LIBRARY_PATH`, preservando o ambiente limp
 - **Empacotador fixado:** `AppImage/appimagetool` versão `1.9.1`, verificado por SHA-256 em
   `scripts/package-appimage.sh` e armazenado em `bin/tools/`.
 
+## macOS Application Bundle (Local)
+
+No macOS em Apple Silicon, o `.app` é gerado e conferido somente com ferramentas do sistema, sem
+credenciais:
+
+```sh
+VERSION=0.2.0 make package-macos-app validate-macos-app
+```
+
+- `scripts/package-macos-app.sh` monta `dist/lima-desktop_X.Y.Z_darwin_arm64.app` (`Info.plist`,
+  `LSMinimumSystemVersion` `13.5`, ícone `.icns` renderizado de `internal/ui/assets/icon.svg` com
+  `swift`, `sips` e `iconutil`) e aplica a assinatura *ad-hoc* (`codesign --sign -`), que o Apple
+  Silicon exige para executar código.
+- `scripts/validate-macos-app.sh` confere nome, estrutura, `Info.plist`, arquitetura, ícone, assinatura
+  e a saída de `--version`.
+- **Não há notarização nem publicação:** o `.app` é para uso local. O job `validate-macos` do
+  `release.yml` roda os quality gates e gera e valida o `.app` em um runner `macos-15`, e o
+  `publish-release` só prossegue se ele passar; nenhum artefato do macOS é anexado à release. Publicar
+  para o macOS (assinatura Developer ID e notarização) exige uma especificação própria.
+
 ## Local Build and Validation
 
 Builds locais funcionam sem credenciais de assinatura ou acesso ao GitHub:
@@ -74,10 +98,10 @@ make build
 ./dist/lima-desktop --version
 
 # 2. Simular versão de release e gerar AppImage + SHA256SUMS.txt
-VERSION=0.1.0 make package-appimage
+VERSION=0.2.0 make package-appimage
 
 # 3. Validar integridade, arquitetura, AppDir e --version sem FUSE
-VERSION=0.1.0 make validate-appimage
+VERSION=0.2.0 make validate-appimage
 ```
 
 Todos os artefatos locais são gravados em `dist/` (ignorado pelo Git) sem alterar arquivos
