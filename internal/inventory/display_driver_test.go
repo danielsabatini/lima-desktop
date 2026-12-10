@@ -138,6 +138,20 @@ func TestMatchesDisplayForVZ(t *testing.T) {
 	}
 }
 
+// The reason of a vz instance tells where the display is and what closing it does:
+// it is shown among the actions that are not available, so it must not read as a
+// failure, and it must warn about the one thing a user can do wrong there.
+func TestDisplayInLimaWindowReasonWarnsAboutClosing(t *testing.T) {
+	for _, want := range []string{"Lima window", "stops the instance", "Stop"} {
+		if !strings.Contains(DisplayInLimaWindowReason, want) {
+			t.Errorf("DisplayInLimaWindowReason = %q, want it to mention %q", DisplayInLimaWindowReason, want)
+		}
+	}
+	if strings.Contains(strings.ToLower(DisplayInLimaWindowReason), "not available") {
+		t.Errorf("DisplayInLimaWindowReason = %q reads as a failure", DisplayInLimaWindowReason)
+	}
+}
+
 // The reason names the program the user can act on, so it differs by system.
 func TestViewerMissingReasonFor(t *testing.T) {
 	linux, darwin := ViewerMissingReasonFor("linux"), ViewerMissingReasonFor("darwin")

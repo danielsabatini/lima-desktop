@@ -129,7 +129,7 @@ const (
 	ViewerMissingMacOSReason = "Screen Sharing is not available on this Mac, so the display cannot be opened"
 	// The window of the vz driver is opened and managed by Lima, so there is
 	// nothing for the application to open: it only says where the display is.
-	DisplayInLimaWindowReason = "The display is shown in the window opened by Lima"
+	DisplayInLimaWindowReason = "Shown in the Lima window of this instance. Closing that window stops the instance: use Stop"
 	DisplayVZOffReason        = "Turn on Graphical display in Edit while the instance is stopped"
 	DisplayKrunkitReason      = "This instance's driver does not offer a display to Lima Desktop"
 )

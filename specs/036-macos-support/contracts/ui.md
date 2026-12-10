@@ -11,7 +11,7 @@ Exibidos em **Instance information** e na dica do botão correspondente.
 | Situation | Text |
 |---|---|
 | **Console** em `vz` ou `krunkit` | `Serial console is only available for QEMU instances` (texto atual) |
-| **Display** em `vz` com tela habilitada | `The display is shown in the window opened by Lima` |
+| **Display** em `vz` com tela habilitada | `Shown in the Lima window of this instance. Closing that window stops the instance: use Stop`; no **Overview**, o campo **Display** mostra `Lima window` |
 | **Display** em `vz` com tela desabilitada | `Turn on Graphical display in Edit while the instance is stopped` |
 | **Display** em `krunkit` | `This instance's driver does not offer a display to Lima Desktop` |
 | **Display** de `qemu` com o Compartilhamento de Tela ausente (R8) | `Screen Sharing is not available on this Mac, so the display cannot be opened` |
