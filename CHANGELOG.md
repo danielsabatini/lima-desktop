@@ -7,6 +7,21 @@ O formato segue [Keep a Changelog 1.1](https://keepachangelog.com/en/1.1.0/), e 
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-10
+
+### Added
+
+- Instalador `.dmg` para macOS em Apple Silicon, com o aplicativo e um atalho para
+  **Aplicativos**. O DMG e o AppImage do Linux usam a mesma versão. O aplicativo do macOS tem
+  assinatura *ad-hoc* e não é notarizado.
+- Checksum, assinatura Cosign, SBOM e atestação de proveniência para o DMG, seguindo o padrão do
+  AppImage. Gere e valide uma imagem local com `make package-macos-dmg validate-macos-dmg`.
+
+### Fixed
+
+- Retorno de foco ao botão de origem ao fechar diálogos de confirmação e comandos **CLI** nos
+  gerenciadores de **Disks** e **Networks**.
+
 ## [0.2.0] - 2026-12-10
 
 ### Added
