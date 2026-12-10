@@ -22,8 +22,8 @@ description: "Task list for macOS Support (036)"
 
 **Purpose**: Permitir executar os gates no macOS.
 
-- [ ] T001 Aceitar `Darwin-arm64` em `scripts/fetch-lima.sh`, com os checksums oficiais de Lima `2.0.0` e `2.3.0` para macOS fixados por versão e arquitetura (research R11)
-- [ ] T002 [P] Usar `http://host.docker.internal:9000` como `SONAR_HOST_URL` padrão do contêiner do scanner no macOS em `Makefile`, sem mudar o Linux (research R12; contracts/macos.md Make Targets)
+- [X] T001 Aceitar `Darwin-arm64` em `scripts/fetch-lima.sh`, com os checksums oficiais de Lima `2.0.0` e `2.3.0` para macOS fixados por versão e arquitetura (research R11)
+- [X] T002 [P] Usar `http://host.docker.internal:9000` como `SONAR_HOST_URL` padrão do contêiner do scanner no macOS em `Makefile`, sem mudar o Linux (research R12; contracts/macos.md Make Targets)
 
 ---
 
@@ -31,10 +31,10 @@ description: "Task list for macOS Support (036)"
 
 **Purpose**: Deixar `make lint` e `make test` aprovados no macOS; bloqueia todas as histórias.
 
-- [ ] T003 [P] Tornar `ComputeInstanceHostConsumption` não exportada em `internal/inventory/monitoring_host_processes.go` e ajustar os testes do pacote (research R2; correção fora do escopo funcional, necessária ao gate)
-- [ ] T004 [P] Escrever teste para identificador de dispositivo sem overflow em `internal/platform/allocated_size_test.go` e corrigir a conversão de `stat.Dev` (G115) em `internal/platform/allocated_size_unix.go`
-- [ ] T005 [P] Renomear `internal/platform/console_linux.go` para `internal/platform/console_unix.go` com build tag `unix`, ajustar `internal/platform/console_other.go` para `!unix` e confirmar que `TestValidateSerialSocket` e `TestRunSerialConsole*` passam no macOS (research R4)
-- [ ] T006 Investigar por que o pipeline do Linux aprovou a `v0.1.0` com o apontamento da T003 e registrar a causa em `specs/036-macos-support/validation.md` (research R2)
+- [X] T003 [P] Tornar `ComputeInstanceHostConsumption` não exportada em `internal/inventory/monitoring_host_processes.go` e ajustar os testes do pacote (research R2; correção fora do escopo funcional, necessária ao gate)
+- [X] T004 [P] Escrever teste para identificador de dispositivo sem overflow em `internal/platform/allocated_size_test.go` e corrigir a conversão de `stat.Dev` (G115) em `internal/platform/allocated_size_unix.go`
+- [X] T005 [P] Renomear `internal/platform/console_linux.go` para `internal/platform/console_unix.go` com build tag `unix`, ajustar `internal/platform/console_other.go` para `!unix` e confirmar que `TestValidateSerialSocket` e `TestRunSerialConsole*` passam no macOS (research R4)
+- [X] T006 Investigar por que o pipeline do Linux aprovou a `v0.1.0` com o apontamento da T003 e registrar a causa em `specs/036-macos-support/validation.md` (research R2)
 
 **Checkpoint**: `make fmt-check vet vet-portable lint vuln` aprovados no macOS; os testes restantes que falham são os de métricas (US3).
 
@@ -48,18 +48,18 @@ description: "Task list for macOS Support (036)"
 
 ### Tests for User Story 1
 
-- [ ] T007 [P] [US1] Escrever testes da busca do `limactl` com `LIMACTL`, `PATH` e diretórios oficiais injetados, inclusive arquivo sem permissão de execução e caminho relativo, em `internal/platform/locate_darwin_test.go` (data-model.md `limactl` Search Path)
-- [ ] T008 [P] [US1] Escrever testes de memória total e espaço livre no macOS em `internal/platform/resources_darwin_test.go`
-- [ ] T009 [P] [US1] Escrever testes de diagnóstico no macOS (Lima como único pré-requisito, drivers listados, orientação de instalação para macOS) em `internal/environment/discovery_test.go` e `internal/environment/guidance_test.go`
-- [ ] T010 [P] [US1] Escrever teste que adiciona o diretório do `limactl` ao `PATH` dos processos do Lima quando ausente, e que não altera um `PATH` que já o contém, em `internal/lima/runner_test.go` (research R3)
+- [X] T007 [P] [US1] Escrever testes da busca do `limactl` com `LIMACTL`, `PATH` e diretórios oficiais injetados, inclusive arquivo sem permissão de execução e caminho relativo, em `internal/lima/locate_test.go` (ordem de busca) e `internal/platform/lima_dirs_darwin_test.go` (lista de diretórios) (data-model.md `limactl` Search Path)
+- [X] T008 [P] [US1] Escrever testes de memória total e espaço livre no macOS em `internal/platform/resources_darwin_test.go` e `internal/platform/resources_unix_test.go`
+- [X] T009 [P] [US1] Escrever testes de diagnóstico no macOS (Lima como único pré-requisito, drivers listados, orientação de instalação para macOS) em `internal/environment/discovery_test.go` e `internal/environment/guidance_test.go`
+- [X] T010 [P] [US1] Escrever teste que adiciona o diretório do `limactl` ao `PATH` dos processos do Lima quando ausente, e que não altera um `PATH` que já o contém, em `internal/lima/runner_test.go` (research R3)
 
 ### Implementation for User Story 1
 
-- [ ] T011 [US1] Implementar a busca nos diretórios oficiais em `internal/platform/locate_darwin.go` (com equivalente vazio para os demais sistemas) e usá-la em `internal/lima/locate.go` (FR-003; data-model.md `limactl` Search Path)
-- [ ] T012 [US1] Implementar o ajuste de `PATH` dos processos do Lima em `internal/lima/runner.go` (research R3)
-- [ ] T013 [P] [US1] Implementar `HostMemory` e `FreeSpace` no macOS em `internal/platform/resources_darwin.go` com `hw.memsize` e `Statfs`, restringindo `internal/platform/resources_other.go` aos demais sistemas (FR-004)
-- [ ] T014 [P] [US1] Implementar pré-requisitos e orientação de instalação do macOS em `internal/environment/discovery.go` e `internal/environment/guidance.go`, sem exigir QEMU (FR-002, FR-006)
-- [ ] T015 [US1] Capturar saídas reais anonimizadas de `limactl list --json` e `limactl info` no macOS com instâncias `vz` e `qemu` em `internal/lima/testdata/` e escrever os testes de contrato correspondentes em `internal/lima/` (Princípio VI)
+- [X] T011 [US1] Implementar a busca nos diretórios oficiais em `internal/platform/locate_darwin.go` (com equivalente vazio para os demais sistemas) e usá-la em `internal/lima/locate.go` (FR-003; data-model.md `limactl` Search Path)
+- [X] T012 [US1] Implementar o ajuste de `PATH` dos processos do Lima em `internal/lima/runner.go` (research R3)
+- [X] T013 [P] [US1] Implementar `HostMemory` e `FreeSpace` no macOS em `internal/platform/resources_darwin.go` com `hw.memsize` e `Statfs`, restringindo `internal/platform/resources_other.go` aos demais sistemas (FR-004)
+- [X] T014 [P] [US1] Implementar pré-requisitos e orientação de instalação do macOS em `internal/environment/discovery.go` e `internal/environment/guidance.go`, sem exigir QEMU (FR-002, FR-006)
+- [X] T015 [US1] Capturar saídas reais anonimizadas de `limactl list --json` e `limactl info` no macOS com instâncias `vz` e `qemu` em `internal/lima/testdata/` e escrever os testes de contrato correspondentes em `internal/lima/` (Princípio VI)
 
 **Checkpoint**: Cenários 3 e 4 do [quickstart.md](quickstart.md) passam.
 
