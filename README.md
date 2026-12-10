@@ -29,6 +29,20 @@ após validação em especificação própria.
 Detalhes de todas as telas, atalhos e limitações conhecidas estão no
 [User Guide](docs/user-guide.md).
 
+## Screenshots
+
+Lista de instâncias, resumo de uso no computador e detalhes da VM selecionada no tema claro:
+
+![Tela principal do Lima Desktop no tema claro](docs/images/main-light.png)
+
+Mesma visão no tema escuro:
+
+![Tela principal do Lima Desktop no tema escuro](docs/images/main-dark.png)
+
+Monitoramento do computador em **Resources** (CPU, memória, armazenamento e taxas de disco e rede):
+
+![Diálogo Resources com uso do computador](docs/images/resources-dark.png)
+
 ## Requirements
 
 | Requirement | Version |

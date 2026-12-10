@@ -16,7 +16,7 @@ verdade, consultada pela CLI oficial `limactl`.
 |---|---|
 | `cmd/lima-desktop/` | Ponto de entrada: monta as dependências e inicia a aplicação |
 | `internal/` | Pacotes privados da aplicação |
-| `docs/` | Arquitetura, guia de uso, guia de release, diagramas (`docs/diagrams/`) e notas de aprendizado |
+| `docs/` | Arquitetura, guia de uso, guia de release, capturas de tela (`docs/images/`), diagramas (`docs/diagrams/`) e notas de aprendizado |
 | `CONTRIBUTING.md` | Guia de contribuição, pré-requisitos, branches e quality gates |
 | `SECURITY.md` | Política de segurança e canal privado de relato de vulnerabilidades |
 | `specs/` | Especificações, planos e tarefas por funcionalidade |
