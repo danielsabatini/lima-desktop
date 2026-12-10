@@ -21,7 +21,7 @@ Qualquer contribuição precisa respeitar os quatro pilares do projeto em ordem 
 
 ## Prerequisites
 
-Ambiente de referência validado: **Linux AMD64**.
+Ambientes validados: **Linux AMD64** (referência) e **macOS em Apple Silicon**.
 
 | Tool | Version | Purpose |
 |---|---|---|
@@ -39,6 +39,45 @@ No Debian/Ubuntu, instale as dependências de sistema do Fyne com:
 ```sh
 sudo apt-get install gcc libgl1-mesa-dev xorg-dev libwayland-dev libxkbcommon-dev file
 ```
+
+### macOS (Apple Silicon)
+
+No macOS, o compilador e os cabeçalhos do Fyne vêm do **Xcode Command Line Tools**
+(`xcode-select --install`), que também fornecem `swift`, usado só para gerar o ícone do aplicativo.
+Instale o restante com o [Homebrew](https://brew.sh/):
+
+```sh
+brew install go                    # Go 1.27
+go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.15.0
+go install golang.org/x/vuln/cmd/govulncheck@v1.10.0
+export PATH="$HOME/go/bin:$PATH"   # coloque também no ~/.zshrc
+brew install qemu                  # opcional: sem ele, os testes que dependem dele são ignorados
+brew install --cask docker         # somente para o SonarQube (make sonar e make verify)
+```
+
+- O Lima (`brew install lima`) só é necessário para **usar** o aplicativo; os testes de integração
+  baixam os binários oficiais para `bin/lima/` (macOS arm64, validados por SHA-256).
+- Os testes de integração criam o diretório do Lima em `/tmp`, porque o macOS limita o caminho de um
+  socket Unix a 104 caracteres e o diretório temporário do sistema já consome metade disso.
+- O QEMU não é necessário para usar o aplicativo, e instâncias `vz` (padrão no macOS) não o usam.
+  Nos testes de integração, só os que dependem dele (snapshots, VNC e console serial) são ignorados,
+  com o motivo registrado, quando ele não está instalado; os demais usam o driver padrão do
+  computador.
+- Um `.app` local, sem assinatura e sem notarização, é gerado com `make package-macos-app` e
+  conferido com `make validate-macos-app` (por exemplo, `VERSION=0.1.0 make package-macos-app`).
+
+**SonarQube local no macOS:** o scanner roda em um contêiner Docker que alcança o computador por
+`host.docker.internal` (o padrão de `SONAR_HOST_URL` no macOS, que não usa `--network host`).
+Suba o SonarQube Community em `http://localhost:9000`, gere um token em **My Account → Security** e
+exporte-o, sem versioná-lo:
+
+```sh
+export SONAR_TOKEN=<seu-token-local>
+make verify
+```
+
+O projeto usa a chave `lima-desktop` (`sonar-project.properties`). Se ele ainda não existir no seu
+SonarQube, crie-o com essa chave ou use um token com permissão para criar projetos.
 
 ## Getting Started
 
@@ -187,6 +226,7 @@ Toda alteração deve passar integralmente antes de ser integrada:
 | `make test-integration` | Testes de integração com Lima `2.0.0` e `2.3.0` |
 | `make vuln` | `govulncheck ./...` |
 | `make verify` | Executa `make check` seguido de `make sonar` (`SONAR_TOKEN` no ambiente; SonarQube `PASSED`) |
+| `make package-macos-app` e `make validate-macos-app` | Somente macOS arm64: geram e conferem o `.app` local (estrutura, `Info.plist`, ícone, assinatura *ad-hoc* e `--version`) |
 
 Se o SonarQube local não estiver configurado no seu ambiente, informe explicitamente no pull
 request o que foi executado (`make check`) e o que ficou pendente (`make sonar`).
