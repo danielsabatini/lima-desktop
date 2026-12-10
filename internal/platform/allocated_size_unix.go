@@ -8,9 +8,19 @@ import (
 	"syscall"
 )
 
+// fileID identifies a file on the computer. The device number is kept as it
+// comes from the system: its integer type differs between Unix systems (int32
+// on macOS, uint64 on Linux), and storing it as any avoids a lossy conversion.
+// The dynamic type is the same for every file of a system, so keys compare as
+// expected.
 type fileID struct {
-	dev uint64
+	dev any
 	ino uint64
+}
+
+// fileIdentity returns the identity used to count hardlinks only once.
+func fileIdentity(stat *syscall.Stat_t) fileID {
+	return fileID{dev: stat.Dev, ino: stat.Ino}
 }
 
 // AllocatedDirSize returns the real disk space in bytes allocated to regular
@@ -37,7 +47,7 @@ func AllocatedDirSize(dir string) (uint64, bool) {
 			}
 			return nil
 		}
-		id := fileID{dev: uint64(stat.Dev), ino: stat.Ino}
+		id := fileIdentity(stat)
 		if _, duplicate := seen[id]; duplicate {
 			return nil
 		}
