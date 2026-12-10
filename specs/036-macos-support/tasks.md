@@ -117,16 +117,16 @@ description: "Task list for macOS Support (036)"
 
 ### Tests for User Story 3
 
-- [ ] T033 [P] [US3] Escrever testes da amostra do computador no macOS (CPU, memória, armazenamento, disco e rede conhecidos; desconhecidos sem cgo) em `internal/platform/host_metrics_darwin_test.go`, ajustando `TestReadHostSample` às plataformas (data-model.md Host Sample)
-- [ ] T034 [P] [US3] Escrever testes da árvore de processos e da validação de PID pelo horário de início, inclusive PID reutilizado e arquivo de PID remanescente, em `internal/platform/process_metrics_darwin_test.go` (data-model.md Host Sample; FR-011)
-- [ ] T035 [P] [US3] Escrever teste de UI que mostra `Not available on macOS` para métrica desconhecida em `internal/ui/monitoring_ui_test.go` ([contracts/ui.md](contracts/ui.md))
+- [X] T033 [P] [US3] Escrever testes da amostra do computador no macOS (CPU, memória, armazenamento, disco e rede conhecidos; desconhecidos sem cgo) em `internal/platform/host_metrics_darwin_test.go` e `internal/platform/darwin_units_test.go`, ajustando `TestReadHostSample` às plataformas (data-model.md Host Sample)
+- [X] T034 [P] [US3] Escrever testes da árvore de processos e da validação de PID pelo horário de início, inclusive PID reutilizado e arquivo de PID remanescente, em `internal/platform/process_metrics_unix_test.go` (data-model.md Host Sample; FR-011)
+- [X] T035 [P] [US3] Escrever teste de UI que mostra `Not available on macOS` para métrica desconhecida em `internal/ui/monitoring_ui_test.go` ([contracts/ui.md](contracts/ui.md))
 
 ### Implementation for User Story 3
 
-- [ ] T036 [US3] Implementar a amostra do computador com Mach, IOKit e `getifaddrs` em `internal/platform/host_metrics_darwin.go` e o estado desconhecido em `internal/platform/host_metrics_darwin_nocgo.go`, restringindo `internal/platform/host_metrics_other.go` (FR-010; research R6)
-- [ ] T037 [US3] Implementar processos com `kern.proc.all` e `proc_pid_rusage` em `internal/platform/process_metrics_darwin.go` e o estado desconhecido em `internal/platform/process_metrics_darwin_nocgo.go`, restringindo `internal/platform/process_metrics_other.go` (FR-011; research R6)
-- [ ] T038 [US3] Exibir métricas desconhecidas como indisponíveis em `internal/ui/monitoring_card.go` e telas de monitoramento (FR-010, SC-004)
-- [ ] T039 [US3] Comparar com o Monitor de Atividade e registrar a diferença medida em `specs/036-macos-support/validation.md` (SC-003)
+- [X] T036 [US3] Implementar a amostra do computador com Mach, IOKit e `getifaddrs` em `internal/platform/host_metrics_darwin.go` e o estado desconhecido em `internal/platform/host_metrics_darwin_nocgo.go`, restringindo `internal/platform/host_metrics_other.go` (FR-010; research R6)
+- [X] T037 [US3] Implementar processos com `kern.proc.all` e `proc_pid_rusage` em `internal/platform/process_metrics_darwin.go` e o estado desconhecido em `internal/platform/process_metrics_darwin_nocgo.go`, restringindo `internal/platform/process_metrics_other.go` (FR-011; research R6)
+- [X] T038 [US3] Exibir métricas desconhecidas como indisponíveis (FR-010, SC-004): o mecanismo existente (`Not available`) já cobre o macOS, e o teste de regressão da T035 o comprova
+- [X] T039 [US3] Comparar com o Monitor de Atividade e registrar a diferença medida em `specs/036-macos-support/validation.md` (SC-003)
 
 **Checkpoint**: `make test` aprovado no macOS; cenário 6 do [quickstart.md](quickstart.md) passa.
 

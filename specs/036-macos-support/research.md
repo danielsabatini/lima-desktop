@@ -106,8 +106,15 @@ do driver `vz` do Lima (`pkg/driver/vz/vz_driver_darwin.go`, `pkg/driver/vz/vm_d
 - **PID validation**: A atribuição de processos continua validando os arquivos de PID do Lima
   (`ha.pid`, `vz.pid`, `qemu.pid`, `<driver>.drv.pid`) contra o horário de início do processo lido
   em `kern.proc` (equivalente ao `/proc/<pid>/stat` do Linux), para não atribuir PIDs reutilizados.
-- **Unavailable**: Métricas sem equivalente nativo ficam com estado desconhecido, exibido como
-  indisponível (FR-010).
+- **Implemented with** (verificado no Mac): CPU com `host_statistics(HOST_CPU_LOAD_INFO)`; memória em
+  uso com `host_statistics64` como o Monitor de Atividade (app + wired + compressed); rede com a
+  tabela de rotas `NET_RT_IFLIST2` (contadores de 64 bits, ao contrário do `getifaddrs`, que dá 32 bits
+  e volta a zero após 4 GiB), só nas interfaces `en*`; disco com `IOBlockStorageDriver`, só os de
+  interconector físico; processos com `kern.proc.uid` e `proc_pid_rusage`; o identificador do boot é o
+  `kern.bootsessionuuid`, que é o que o Lima grava em `boot-session.tmp`. CPU do computador e dos
+  processos são comparados em microssegundos.
+- **Unavailable**: Métricas sem equivalente nativo ou cuja leitura falha ficam com estado
+  desconhecido, exibido como `Not available` (FR-010).
 - **Dependencies**: Nenhum módulo novo. Frameworks do sistema não são dependências de terceiros;
   `golang.org/x/sys` passa a ser usado também no Darwin (atualizar `docs/architecture.md`).
 - **Alternatives considered**: Executar `vm_stat`, `top`, `iostat`, `netstat` e `ps` e interpretar

@@ -36,3 +36,34 @@ o código corrigido (função não exportada).
 
 **Fix**: `computeInstanceHostConsumption` agora é não exportada (T003); `golangci-lint` sem
 apontamentos em `internal/inventory`.
+
+## T039: Host Metrics Against the System Tools
+
+**Method** (2026-12-10, macOS 27.2.1, Apple Silicon, 12 CPUs, 24 GiB): o código de produção
+(`ReadHostSample`, `ReadHostProcessesSample`) foi executado em um teste temporário e os valores foram
+comparados com as ferramentas do próprio macOS, em janelas alinhadas.
+
+| Metric | Application | System tool | Difference |
+|---|---|---|---|
+| CPU ocupada (janela de 3 s) | 9,0 % | 13,4 % (`top`, mesma janela) | 4,4 pontos percentuais |
+| Memória em uso | 13,49 GiB | 13,50 GiB (contas do `vm_stat`: app + wired + compressed) | 0,01 GiB |
+| Rede `en0` recebida | 3 076 871 168 B | 3 076 873 275 B (`netstat -ibn`) | 2 KB (leitura ~1 s depois) |
+| Rede `en0` enviada | 192 166 912 B | 192 232 934 B (`netstat -ibn`) | 66 KB (leitura ~1 s depois) |
+| Disco principal, leitura | 39 892 963 328 B | 39 892 992 000 B (`ioreg`) | 28 KB (leitura depois) |
+| Disco principal, escrita | 35 424 145 408 B | 35 424 260 096 B (`ioreg`) | 115 KB (leitura depois) |
+| Armazenamento total / disponível | 494,4 GB / 108,1 GB | 494,4 GB / 108,2 GB (`df`) | 0,1 GB |
+
+- **SC-003** (CPU e memória a até 10 pontos percentuais do Monitor de Atividade): a CPU ficou a
+  4,4 pontos do `top` na mesma janela. A memória usa a definição documentada pela Apple para
+  **Memory Used** (App Memory + Wired + Compressed) com os mesmos contadores do `vm_stat`. **Limite:**
+  o valor exibido pelo Monitor de Atividade não pôde ser lido pela linha de comando e não foi
+  comparado diretamente; o "used" do `top` (21 GB) usa outra definição, que inclui o cache de
+  arquivos.
+- **Armazenamento usado**: 386,2 GB contra 361,0 GB do `df`. A aplicação calcula `total - livre` no
+  contêiner APFS (como no Linux); o `df` mostra só o volume de dados. Total e disponível coincidem.
+- **Discos**: dos três drivers de bloco do IOKit, entram só os de interconector físico; o de
+  `Virtual Interface` (imagem de disco montada) fica de fora.
+- **Processos**: a árvore a partir do PID de `ha.pid` inclui os filhos, o CPU avança com trabalho e
+  o horário de início permanece estável; um arquivo de PID de outro boot (`kern.bootsessionuuid`
+  diferente), o PID `1`, negativo ou inexistente não atribuem processo algum.
+
