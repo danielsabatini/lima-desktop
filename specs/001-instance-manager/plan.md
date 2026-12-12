@@ -154,6 +154,12 @@ go.sum
 sonar-project.properties
 ```
 
+> **Nota de supersessão** (nota de 2026-12-11, [038](../038-docs-consistency-review/spec.md)): o
+> `.github/workflows/ci.yml` foi removido sem spec pelo commit `22df13e` ("ci: remove GitHub
+> Actions workflow", 2026-11-30). Os gates vigentes são o `make verify` local (`CONTRIBUTING.md` e
+> `Makefile`) antes de cada integração e o job de validação do `.github/workflows/release.yml`
+> ([034](../034-release-management/spec.md)), que executa `make check` nas tags.
+
 **Allowed package dependencies** (uma seta significa "pode importar"):
 
 ```text

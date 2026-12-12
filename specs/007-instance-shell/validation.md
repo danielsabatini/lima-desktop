@@ -32,3 +32,15 @@ aprovado.
 
 O responsável testou a funcionalidade na janela real e considerou o resultado muito bom.
 O retorno não especificou quais cenários do [quickstart](quickstart.md) foram executados.
+
+## Success Criteria
+
+> Rastreamento acrescentado em 2026-12-11 ([038](../038-docs-consistency-review/spec.md)): cada
+> critério da [spec.md](spec.md) aponta somente para a evidência já registrada neste arquivo ou em
+> [tasks.md](tasks.md). Nenhuma verificação nova foi executada.
+
+| Criterion | Evidence |
+|---|---|
+| SC-001 | Automated Evidence: `TestIntegrationShellInteractive` (`uname`, `Ctrl+C` em `sleep`, `exit`) aprovado no Lima 2.0.0 e 2.3.0 (tarefa T009) |
+| SC-002 | Automated Evidence: `TestIntegrationShellDoesNotStart` (VM desligada) e `TestTrackerShell` (revalidação do estado); disponibilidade nos testes `TestShell…` (tarefa T010). O caso de operação ativa não aparece isolado no registro |
+| SC-003 | Automated Evidence: testes `TestShell…` e capturas em 800 × 600 e 1024 × 768, com cópia sem executar (tarefa T010); Manual Validation sem detalhe por cenário |

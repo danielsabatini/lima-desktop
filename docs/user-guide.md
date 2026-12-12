@@ -121,8 +121,8 @@ stateDiagram-v2
 - Apenas uma cópia da aplicação executa por usuário. Fechar o Lima Desktop nunca interrompe VMs ou
   terminais abertos.
 - **Settings** reúne **Troubleshoot** (local do log, última falha e verificação do ambiente) e
-  **Monitoring**. Logs ficam apenas localmente em `$XDG_STATE_HOME/lima-desktop/` ou
-  `~/.local/state/lima-desktop/`.
+  **Monitoring**. Logs ficam apenas localmente: no Linux, em `$XDG_STATE_HOME/lima-desktop/` ou
+  `~/.local/state/lima-desktop/`; no macOS, em `~/Library/Logs/lima-desktop/`.
 - **Help** exibe legenda dos ícones, atalhos de teclado, **About Lima Desktop** (versão, commit,
   data UTC do build e plataforma) e link para a documentação oficial do Lima.
 - **CLI `--version`:** imprime versão, commit, build UTC e plataforma sem abrir a interface gráfica
@@ -191,9 +191,10 @@ Na exclusão e na edição, `Enter` dentro dos campos de texto não confirma: le
   `krunkit`. **Display** de instâncias `krunkit` não está disponível para a aplicação.
 - A tela de instâncias `vz` é a janela que o próprio Lima abre quando a instância inicia, com a opção
   **Graphical display** em **Edit**; a aplicação não a abre nem a controla. **Fechar essa janela
-  encerra a VM** (observado com o Lima 2.3.1: o processo do Lima que mantém a VM termina junto com a
-  janela), sem passar pelo desligamento do convidado que o **Stop** faz. Para desligar com segurança,
-  use **Stop**; para não correr o risco, deixe a tela gráfica desligada e acesse por **Shell**.
+  encerra a VM** (observado manualmente com o Lima 2.3.1, fora da faixa validada, que vai até o
+  2.3.0: o processo do Lima que mantém a VM termina junto com a janela), sem passar pelo
+  desligamento do convidado que o **Stop** faz. Para desligar com segurança, use **Stop**; para não
+  correr o risco, deixe a tela gráfica desligada e acesse por **Shell**.
 - **Display** de instâncias QEMU abre o Compartilhamento de Tela com um arquivo `.vncloc` privado, que
   guarda a senha da sessão por cerca de 30 segundos e depois é apagado.
 - **Shell** e **Console** abrem o Terminal do sistema por um arquivo de requisição privado, sem

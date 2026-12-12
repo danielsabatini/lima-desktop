@@ -24,3 +24,15 @@ auxiliares sem alterar as verificações.
 O responsável validou a funcionalidade na janela real via `go run ./cmd/lima-desktop`,
 aprovando a **spec 011** e autorizando os commits, merge na `dev` e push. A confirmação não
 detalhou individualmente cada item do [`quickstart.md`](quickstart.md).
+
+## Success Criteria
+
+> Rastreamento acrescentado em 2026-12-11 ([038](../038-docs-consistency-review/spec.md)): cada
+> critério da [spec.md](spec.md) aponta somente para a evidência já registrada neste arquivo ou em
+> [tasks.md](tasks.md). Nenhuma verificação nova foi executada.
+
+| Criterion | Evidence |
+|---|---|
+| SC-001 | Automated Evidence: `TestIntegrationEdit` (renomeação pura e combinada) no Lima 2.0.0 e 2.3.0 e `TestRenameOperationConfirmsAndRejectsConflict` (tarefas T004, T008 e T010) |
+| SC-002 | Automated Evidence: `TestRenameAvailabilityAndNameCheck`, `TestRenameOperationConfirmsAndRejectsConflict`, `TestClientEditRefusesUnsafeOrEmptyInput` e `TestEditDialogProtectedDisablesNameOnly` (tarefas T004 e T006) |
+| SC-003 | Automated Evidence: `TestEditDialogFitsWindowSizes` e capturas; Quality Gates: `make verify` aprovado (tarefas T001 e T010). Sem evidência registrada específica dos temas claro e escuro |

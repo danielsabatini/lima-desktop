@@ -85,6 +85,11 @@ Wayland). Os testes de integração usam também o Lima 2.0.0.
 
 - A integração contínua (`.github/workflows/ci.yml`) nunca foi executada: o repositório ainda não
   tem servidor remoto.
+  - Nota de 2026-12-11, [038](../038-docs-consistency-review/spec.md): o arquivo foi removido sem
+    spec pelo commit `22df13e` ("ci: remove GitHub Actions workflow", 2026-11-30). Os gates
+    vigentes são o `make verify` local (`CONTRIBUTING.md` e `Makefile`) antes de cada integração e
+    o job de validação do `.github/workflows/release.yml`
+    ([034](../034-release-management/spec.md)), que executa `make check` nas tags.
 - No host de referência, a biblioteca da NVIDIA para Wayland não inicializa, e a janela é desenhada
   por software. É um problema dos pacotes do sistema, reproduzido fora da aplicação.
   `FYNE_PLATFORM=x11` contorna o problema. Em 2026-11-30, o responsável decidiu manter como está.

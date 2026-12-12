@@ -35,10 +35,10 @@ por `limactl clone --set`, um script de boot e remove o `ssh.known_hosts` herdad
 | I — Security by Design | Argumentos separados, `--` antes dos nomes, sem shell; medição somente leitura sem seguir links | Conforme | Conforme | R1, R4: `ValidateName` nos dois nomes; `Lstat` |
 | II — Simplicity & Additive Evolution | Reaproveitar `TargetName`, `followUps`, `CheckName` e o padrão dos diálogos; sem dependências novas | Conforme | Conforme | R2, R5, R6 |
 | III — Idiomatic Go | Go idiomático, inglês no código, baixa complexidade cognitiva | Conforme | Conforme | Funções pequenas em `lima`, `inventory`, `platform` e `ui` |
-| IV — Native Lima Integration (NON-NEGOTIABLE) | CLI oficial `limactl clone`, confirmação pela listagem e eventos de `limactl watch` coerentes | Conforme | Conforme | R1, R2, R3 |
+| IV — Native Lima Integration (NON-NEGOTIABLE) | CLI oficial `limactl clone`, confirmação pela listagem e eventos de `limactl watch` coerentes | Conforme | Conforme | R1, R2, R3; arquivo interno `ssh.known_hosts`: justificativa documentada em research.md R9 (nota de 2026-12-11, [038](../038-docs-consistency-review/spec.md)) |
 | V — Operational Robustness & Resilience | Revalidação antes de rodar, confirmação de origem + cópia, fases herdadas ignoradas | Conforme | Conforme | R2, R3 |
 | VI — Quality & Testability | Testes antes da implementação, `-race`, integração 2.0.0/2.3.0, `make verify` | Conforme | Conforme | Tarefas de teste antes de cada implementação |
-| VII — UX & Portability | Protótipo aprovado antes; cabe em 800 × 600 e 1024 × 768; medição portável | Conforme | Conforme | Protótipo em `.workspace/spec-012/` |
+| VII — UX & Portability | Protótipo aprovado antes; cabe em 800 × 600 e 1024 × 768; medição portável | Conforme | Conforme | Protótipo (capturas da janela) aprovado pelo responsável em 2026-12-01 (fora do controle de versão; aprovação registrada em [checklists/requirements.md](checklists/requirements.md)) |
 | VIII — Spec-Driven Development | Spec → clarify → plano → tarefas → análise → protótipo → implementação → validação | Conforme | Conforme | Fluxo completo |
 | IX — Language & Documentation | Títulos em inglês, conteúdo em pt-BR, docs e nota de aprendizado | Conforme | Conforme | `README.md`, `CHANGELOG.md`, `docs/learning/012-instance-clone.md` |
 
@@ -48,9 +48,14 @@ por `limactl clone --set`, um script de boot e remove o `ssh.known_hosts` herdad
 |---|---|---|
 | I — Security by Design | Conforme | Token validado (hexadecimal), expressão em um único argumento sem shell; chaves de host próprias por cópia |
 | II — Simplicity & Additive Evolution | Conforme | Estende `CloneRequest`; caixa desmarcada preserva o comportamento; sem dependências |
-| IV — Native Lima Integration | Conforme com justificativa | CLI oficial para a configuração; arquivo interno justificado em R9 |
+| IV — Native Lima Integration | Conforme | CLI oficial para a configuração; justificativa documentada em research.md R9 |
 | V — Robustness | Conforme | Script único por clonagem, isolado; falha na remoção é reportada |
 | VI — Quality | Conforme | Testes antes, integração 2.0.0/2.3.0 e validação real em três distribuições |
+
+> Nota de 2026-12-11, [038](../038-docs-consistency-review/spec.md): o Princípio IV é
+> NON-NEGOTIABLE e não admite exceção (Governance); a classificação original, que qualificava a
+> conformidade, foi substituída por "Conforme", porque o próprio princípio admite o uso de arquivo
+> interno com justificativa documentada, registrada em research.md R9.
 
 Arquivos: `internal/lima/clone.go`, `internal/lima/reset-identity.sh`,
 `internal/lima/clone_test.go`, `internal/lima/clone_integration_test.go`,
@@ -105,6 +110,8 @@ como `edit`/`editing` na spec 006. Como `ui` não pode depender de `platform`
 
 ## Complexity Tracking
 
+Nenhuma violação da constituição.
+
 | Item | Why Needed | Simpler Alternative Rejected Because |
 |---|---|---|
-| Remover `ssh.known_hosts` da cópia (arquivo interno do Lima, Princípio IV) | Sem isso a cópia redefinida não inicia no Lima 2.3.0 (R7, R9) | Redefinir só o `machine-id` mantém as chaves da origem; não há opção oficial |
+| Remover `ssh.known_hosts` da cópia (arquivo interno do Lima, Princípio IV; informativo; não é violação — nota 038) | Sem isso a cópia redefinida não inicia no Lima 2.3.0 (R7, R9) | Redefinir só o `machine-id` mantém as chaves da origem; não há opção oficial |

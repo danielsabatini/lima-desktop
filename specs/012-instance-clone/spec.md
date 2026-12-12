@@ -260,6 +260,11 @@ entre os dois inícios da cópia (no Lima 2.0.0 as chaves já mudam a cada iníc
   **2.3.0** (e Debian no **2.0.0**), a cópia inicia, tem identificador de máquina e chaves de host
   diferentes dos da origem, e a origem permanece inalterada.
 
+  > Nota de 2026-12-11, [038](../038-docs-consistency-review/spec.md): o Alpine não tem
+  > `machine-id`, e nele só as chaves de host foram comparadas; a cópia de cópia só foi validada no
+  > Debian 13 (2.3.0). O critério permanece como registrado; o limite está em
+  > [validation.md](validation.md), Success Criteria.
+
 ## Assumptions
 
 - A clonagem é feita somente com a origem `Stopped`, como exige o Lima.

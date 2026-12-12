@@ -8,12 +8,16 @@
   cria um disco copiando o arquivo. Em 2026-12-03, no Lima 2.3.0 com Debian 13, os discos importados
   de `$LIMA_HOME/_disks/<disco>/datadisk` mantiveram os dados, e alterar a cópia não mudou a original.
 - **Decision**: copiar com `disk import -- <cópia> <LIMA_HOME>/_disks/<disco>/datadisk`.
-- **Exception (Principle IV)**: o caminho `_disks/<disco>/datadisk` é interno ao Lima. Não há
+- **Justification (Principle IV)**: o caminho `_disks/<disco>/datadisk` é interno ao Lima. Não há
   alternativa oficial, e é o mesmo arquivo que `limactl disk list` aponta pelo diretório. A leitura
   dos dados é feita pelo `limactl`. A aplicação confere que a origem é um arquivo regular de um disco
   e lê apenas o cabeçalho para rejeitar QCOW2 com backing file ou arquivo de dados externo:
   `disk import` copia os bytes e preservaria essas dependências. O teste de integração detecta
   mudanças no leiaute.
+- **Note**: o rótulo "Exception (Principle IV)" foi trocado por "Justification (Principle IV)": o
+  Princípio IV admite arquivo interno do Lima com justificativa documentada, e a constituição não
+  admite exceção a princípio NON-NEGOTIABLE; o conteúdo da justificativa não mudou
+  (nota de 2026-12-11, [038](../038-docs-consistency-review/spec.md)).
 
 ## R2. Replacing the References in the Copy
 
