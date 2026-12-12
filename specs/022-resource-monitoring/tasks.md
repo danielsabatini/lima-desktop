@@ -119,6 +119,7 @@ description: "Task list for Resource Monitoring (022)"
 
 - [X] T025 [P] Atualizar `README.md`, `CHANGELOG.md`, `docs/architecture.md` (registrando as novas responsabilidades em `platform`, `lima`, `inventory`, `ui` e a extensão das preferências persistidas) e criar `docs/learning/022-resource-monitoring.md` (Princípio IX; `plan.md` Project Structure)
 - [X] T026 Executar `make check` e `make verify` (incluindo `gofmt`, `go vet` Linux/`darwin`/`windows`, `golangci-lint`, testes com `-race`, integração em Lima `2.0.0` e `2.3.0`, `govulncheck` e quality gate do SonarQube com cobertura >= 80% no código novo), executar o roteiro manual de `specs/022-resource-monitoring/quickstart.md` e registrar o resultado em `specs/022-resource-monitoring/validation.md` (spec SC-010)
+  - Nota: a parte manual desta tarefa (roteiro de `quickstart.md`) não teve o resultado registrado; [validation.md](validation.md) registra a conferência manual como pendente e a nota de encerramento separa o que tem evidência (nota de 2026-12-11, [038](../038-docs-consistency-review/spec.md)).
 
 ---
 

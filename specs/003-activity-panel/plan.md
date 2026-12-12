@@ -31,7 +31,7 @@ de detalhes.
 | VI | Testes e quality gates | Conforme | Testes por tarefa; `make verify` |
 | VII | Identidade própria; acessibilidade | Conforme | Justificada pela spec; divisória por teclado |
 | VIII | Spec-Driven Development | Conforme | Spec aprovada |
-| IX | Idioma e documentação | Conforme | |
+| IX | Idioma e documentação | Conforme | Títulos em inglês e conteúdo em pt-BR nos artefatos; a tarefa T011 de `tasks.md` atualizou `README.md`, `CHANGELOG.md` e `docs/learning/003-activity-panel.md` (evidência preenchida em 2026-12-11, [038](../038-docs-consistency-review/spec.md)) |
 
 ## Project Structure
 

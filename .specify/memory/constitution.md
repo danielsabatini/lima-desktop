@@ -214,10 +214,18 @@ com baixo custo, evitando retrabalho na interface.
 - Toda alteração MUST ser rastreável a um requisito do `spec.md` ou a uma tarefa do `tasks.md`,
   independentemente de ter sido produzida por pessoa ou por agente de IA.
 - Alterações MUST ser incrementais, rastreáveis e verificáveis.
+- Alterações de código feitas durante a validação de uma funcionalidade MUST ser registradas como
+  tarefa no `tasks.md` dessa funcionalidade, e o `plan.md` MUST permanecer coerente com elas.
+- Uma especificação que substitua requisitos de especificação anterior MUST declarar
+  explicitamente os requisitos substituídos; os requisitos substituídos MUST permanecer inalterados
+  como registro histórico, recebendo somente notas datadas de supersessão.
+- Registros de validação MUST NOT declarar como verificado o que não foi executado e registrado;
+  pendências MUST permanecer explícitas até seu encerramento com evidência.
 
 **Rationale**: Especificações aprovadas antes do código tornam o escopo explícito e auditável,
 inclusive para contribuições geradas por agentes de IA, e impedem que decisões técnicas sejam
-tomadas sem registro.
+tomadas sem registro. Supersessões declaradas e pendências explícitas impedem que requisitos
+revogados pareçam vigentes e que validações não executadas pareçam concluídas.
 
 ### IX. Language and Documentation
 
@@ -309,7 +317,13 @@ Os pilares do projeto, em ordem de prioridade, são: **1. Segurança**, **2. Sim
   review). Não conformidades MUST bloquear a integração.
 - **Applicability**: No Constitution Check, cada obrigação MUST ser classificada como conforme, não
   aplicável (`N/A`) ou não conforme, com evidência ou justificativa objetiva. A não aplicabilidade
-  MUST NOT ser usada para contornar uma obrigação pertinente.
+  MUST NOT ser usada para contornar uma obrigação pertinente. Rótulos fora dessas três categorias
+  MUST NOT ser utilizados. O uso de interface, arquivo interno ou pacote sem contrato público de
+  estabilidade com justificativa documentada no `research.md`, conforme admitido pelo Princípio IV,
+  MUST ser classificado como conforme, com a evidência apontando para a justificativa. Uma exceção
+  aprovada MUST ser classificada como não conforme, com referência ao registro no Complexity
+  Tracking. A evidência MUST apontar para artefatos versionados ou registros permanentes; locais
+  descartáveis fora do controle de versão MUST NOT ser utilizados como evidência.
 - **Analysis severity**: O `/speckit.analyze` MUST classificar violações de regras MUST como
   `CRITICAL`.
 - **Architectural exceptions**: Exceções MUST ser registradas no Complexity Tracking do `plan.md`
@@ -333,4 +347,4 @@ Os pilares do projeto, em ordem de prioridade, são: **1. Segurança**, **2. Sim
 Princípio final: construir a menor solução correta, segura e utilizável, validar seu valor e
 evoluir progressivamente, sem introduzir complexidade antes da necessidade.
 
-**Version**: 1.8.0 | **Ratified**: 2026-11-29 | **Last Amended**: 2026-12-05
+**Version**: 1.9.0 | **Ratified**: 2026-11-29 | **Last Amended**: 2026-12-11

@@ -31,3 +31,11 @@ vem da [017](../017-disk-management/spec.md), que permitiu esse compartilhamento
 especificação 020: um disco anexado a uma única instância, **Clone** bloqueado para instâncias com
 discos adicionais até a especificação 021 (cópia dos discos, Lima 2.3.0 ou posterior) e limite de
 nome de disco nas versões anteriores ao Lima 2.3.0, que formatam discos de nome longo a cada boot.
+
+## Traceability
+
+Ligação de requisitos e critérios sem rastreamento às tarefas e evidências existentes (nota de 2026-12-11, [038](../038-docs-consistency-review/spec.md)).
+
+| Item | Evidence |
+|---|---|
+| [SC-003](spec.md) (campos anteriores disponíveis em uma das abas) | [tasks.md](tasks.md) T002 (campos de **Overview** e botões fora das abas) e T004 (seções de **Storage**), com os testes aprovados em **Automated Checks** acima; aprovação das abas **Overview** e **Storage** pelo responsável em **Manual Validation** |

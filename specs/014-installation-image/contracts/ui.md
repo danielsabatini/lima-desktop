@@ -3,7 +3,8 @@
 **Feature**: [../spec.md](../spec.md)
 
 Textos da interface em inglês. Sem tooltips. Protótipo aprovado em 2026-12-01
-(`.workspace/spec-014/`).
+(fora do controle de versão; caminho local retirado,
+nota de 2026-12-11, [038](../../038-docs-consistency-review/spec.md)).
 
 ## New Instance Dialog — Installation Image Section
 

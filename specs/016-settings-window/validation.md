@@ -29,8 +29,9 @@ esta funcionalidade ([017-disk-management](../017-disk-management/validation.md)
 
 ## Captures
 
-Capturas da implementação final geradas via `go test -overlay` em `.workspace/settings-real/`
-(descartável, fora do controle de versão):
+Capturas da implementação final geradas via `go test -overlay`, mantidas fora do controle de versão
+e não preservadas como evidência (o caminho local foi retirado,
+nota de 2026-12-11, [038](../038-docs-consistency-review/spec.md)):
 
 - `settings-light-1024x768.png`
 - `settings-dark-1024x768.png`

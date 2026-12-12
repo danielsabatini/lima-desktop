@@ -24,7 +24,7 @@ sem driver de vídeo e de resolução.
 | I — Security by Design | Somente `127.0.0.1`; senha fora de argumentos, logs e interface; arquivo 0600 em diretório 0700 apagado | Conforme | Conforme | R3, R4 |
 | II — Simplicity | Um modo (VNC), um visualizador; reaproveita **Edit**, consulta ao convidado e padrão do **Console** | Conforme | Conforme | R1 |
 | III — Idiomatic Go | Funções pequenas por camada | Conforme | Conforme | — |
-| IV — Native Lima Integration | `limactl edit --set`, listagem; arquivos da sessão VNC justificados | Conforme com justificativa | Conforme | R2, R3 |
+| IV — Native Lima Integration | `limactl edit --set`, listagem; arquivos da sessão VNC justificados | Conforme | Conforme | R2, R3; justificativa documentada da leitura de `vncdisplay` e `vncpassword` em [research.md](research.md) (R3) |
 | V — Robustness | Revalidar antes, confirmar pela listagem; leitura validada dos arquivos | Conforme | Conforme | R2, R3 |
 | VI — Quality | Testes antes, integração 2.0.0/2.3.0, `make verify` | Conforme | Conforme | tasks.md |
 | VII — UX & Portability | Protótipo; 800 × 600 e 1024 × 768; código de plataforma isolado | Conforme | Conforme | — |
@@ -53,6 +53,11 @@ cmd/lima-desktop/main.go
 ```
 
 ## Complexity Tracking
+
+Nenhuma violação da constituição. O Princípio IV admite arquivos internos do Lima com justificativa
+documentada, e a da sessão VNC está em [research.md](research.md) (R3). A classificação original
+do Before Research foi substituída por "Conforme", e a linha abaixo fica apenas como registro
+informativo da justificativa (nota de 2026-12-11, [038](../038-docs-consistency-review/spec.md)).
 
 | Item | Why Needed | Simpler Alternative Rejected Because |
 |---|---|---|

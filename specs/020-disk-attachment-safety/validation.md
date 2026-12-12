@@ -22,3 +22,12 @@ formatação que ele evita foi reproduzida com um convidado real antes da especi
 
 Em 2026-12-03 o responsável usou a aplicação com o Lima 2.3.0 e informou que tudo funcionou muito
 bem.
+
+## Traceability
+
+Ligação de requisitos e critérios sem rastreamento às tarefas e evidências existentes (nota de 2026-12-11, [038](../038-docs-consistency-review/spec.md)).
+
+| Item | Evidence |
+|---|---|
+| [SC-001](spec.md) (nenhum disco de nome longo criado ou anexado antes do Lima 2.3.0) | [tasks.md](tasks.md) T001, T002 e T004, com os testes aprovados em **Automated Checks** acima, que registram o limite de nome coberto por testes automatizados; reprodução do defeito em [research.md](research.md) (R1) |
+| [SC-002](spec.md) (nenhum disco anexado a duas instâncias; nenhum clone de instância com discos adicionais) | [tasks.md](tasks.md) T002 (regra de anexo e revalidação) e T003 (**Clone** indisponível), com os testes aprovados em **Automated Checks** acima |

@@ -1,11 +1,12 @@
 flowchart LR
     Dev["dev<br/>(integration)"] --> Verify["Local Gate<br/>make verify + SonarQube PASSED"]
     Verify --> Stg["stg<br/>(staging)"]
-    Stg --> Main["main<br/>(production)"]
+    Stg --> Verify2["Local Gate<br/>make verify + SonarQube PASSED"]
+    Verify2 --> Main["main<br/>(production)"]
     Main -->|explicit tag vX.Y.Z| Gate1["Tag &amp; Branch Gate<br/>SemVer, origin/main, immutable, CHANGELOG"]
     Gate1 --> Linux["Linux AMD64<br/>make check, AppImage, SPDX SBOM"]
     Manual["workflow_dispatch<br/>VERSION=dev"] --> Linux
     Linux --> Mac["macOS arm64<br/>make check, DMG, mounted bundle validation"]
     Mac --> Candidate["Release Candidate<br/>SPDX SBOM for macOS + checksum verification"]
-    Candidate -->|push da tag com sucesso| Supply["Supply Chain<br/>Cosign keyless + SLSA Provenance"]
+    Candidate -->|on tag push| Supply["Supply Chain<br/>Cosign keyless + SLSA Provenance"]
     Supply --> Publish["GitHub Release<br/>Verify eight uploaded draft assets, then publish"]

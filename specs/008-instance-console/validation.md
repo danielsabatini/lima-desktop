@@ -25,3 +25,16 @@ aprovado (0 issues abertas, cobertura de código novo > 80%).
 O responsável testou o console serial e o novo layout das barras na janela real e aprovou a
 funcionalidade. A confirmação não detalhou individualmente cada passo do
 [`quickstart.md`](quickstart.md).
+
+## Success Criteria
+
+> Rastreamento acrescentado em 2026-12-11 ([038](../038-docs-consistency-review/spec.md)): cada
+> critério da [spec.md](spec.md) aponta somente para a evidência já registrada neste arquivo ou em
+> [tasks.md](tasks.md). Nenhuma verificação nova foi executada.
+
+| Criterion | Evidence |
+|---|---|
+| SC-001 | Automated Evidence: `TestIntegrationConsoleInteractive` recebe `login:`, desconecta com `Ctrl+]` e mantém a VM em execução no Lima 2.0.0 e 2.3.0 (tarefas T009 e T013); a ponte bidirecional e o `Ctrl+]` também têm testes unitários (`TestRunSerialConsole…`). Sem evidência registrada específica da restauração do terminal |
+| SC-002 | Automated Evidence: `TestIntegrationConsoleStoppedHasNoSocket`, `TestValidateSerialSocket`, `TestConsoleAvailability`, `TestTrackerConsole` e `TestConsoleUnavailableReasons` (tarefas T009 e T010) |
+| SC-003 | Sem evidência registrada: a Manual Validation (tarefa T014) não detalha o fechamento do Lima Desktop com o console aberto |
+| SC-004 | Automated Evidence: `TestConsoleButtonsFitWindowSizes`, `TestTopActionBarUsesIconsAndFits` e capturas em 800 × 600 e 1024 × 768; Quality Gates: `make verify` aprovado (tarefas T010, T013 e T014) |

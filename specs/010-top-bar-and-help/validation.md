@@ -24,3 +24,16 @@ O responsável validou a barra superior, os 3 ícones de tema, o rodapé com sep
 diálogo **Help (`?`)** e os valores em negrito (12 pt) na janela real via
 `go run ./cmd/lima-desktop`, aprovando a funcionalidade. A confirmação não detalhou
 individualmente cada item do [`quickstart.md`](quickstart.md).
+
+## Success Criteria
+
+> Rastreamento acrescentado em 2026-12-11 ([038](../038-docs-consistency-review/spec.md)): cada
+> critério da [spec.md](spec.md) aponta somente para a evidência já registrada neste arquivo ou em
+> [tasks.md](tasks.md). Nenhuma verificação nova foi executada.
+
+| Criterion | Evidence |
+|---|---|
+| SC-001 | Automated Evidence: `TestThemeFollowsTheSystemByDefault`, `TestChosenThemeIsAppliedAndRemembered` e `TestUnknownThemePreference` (tarefa T002) |
+| SC-002 | Automated Evidence: `TestEnvironmentSummaryInActivityFooter` (Activity recolhida e expandida) e `TestEnvironmentBarFitsWithOperations` com capturas em 800 × 600 e 1024 × 768 (tarefa T002). Sem evidência registrada específica da altura mínima da janela |
+| SC-003 | Automated Evidence: `TestHelpDialogContentAndFocus` (seções, `Esc` e retorno de foco) (tarefa T002); Manual Validation do diálogo **Help** na janela real. Sem evidência registrada específica do encaixe do diálogo em 800 × 600 e 1024 × 768 |
+| SC-004 | Quality Gates: `make verify` aprovado (tarefa T007) |

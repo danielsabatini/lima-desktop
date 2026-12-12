@@ -115,6 +115,14 @@ docs/architecture.md, docs/learning/036-macos-support.md, CHANGELOG.md
 `_darwin.go` de `internal/platform`; `internal/inventory` recebe só regras puras; a UI só muda
 textos, a visibilidade da opção de tela e o rótulo do atalho.
 
+> Nota de 2026-12-11 ([038](../038-docs-consistency-review/spec.md)): `internal/platform/locate_darwin.go`
+> e `internal/platform/terminal_darwin.go`, citados acima, nunca existiram no repositório. A busca nos
+> diretórios oficiais do `limactl` (R3) está em `internal/platform/lima_dirs_darwin.go`, com
+> `internal/platform/lima_dirs_other.go` para os demais sistemas, e é usada por
+> `internal/lima/locate.go` e `internal/lima/runner.go`. A abertura pelo Terminal
+> (`/usr/bin/open -a Terminal`, R5) está em `internal/platform/terminal_request.go` (build tag `unix`),
+> com `internal/platform/terminal_request_other.go` para os demais sistemas.
+
 ## Complexity Tracking
 
 Nenhuma violação da constituição.

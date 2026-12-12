@@ -400,6 +400,12 @@ essas teclas no canvas enquanto o diálogo está aberto e devolve o foco ao cont
     requests e em envios a `dev`, `stg` e `main`. A análise do SonarQube é executada com `make
     sonar` antes dessas integrações, porque o servidor do projeto é self-hosted e não é exposto ao
     CI público.
+  - **Supersessão do CI** (nota de 2026-12-11,
+    [038](../038-docs-consistency-review/spec.md)): o commit `22df13e` ("ci: remove GitHub Actions
+    workflow", 2026-11-30) removeu o `.github/workflows/ci.yml` sem spec. Os gates vigentes são o
+    `make verify` local (`CONTRIBUTING.md` e `Makefile`) antes de cada integração e o job de
+    validação do `.github/workflows/release.yml`, que executa `make check` nas tags
+    ([034](../034-release-management/spec.md)).
 - **Rationale**: Princípio VI (lint explícito, SonarQube, cobertura e quality gates) e AGENTS.md
   5.3 (sequência fixa vira script versionado). O SonarQube Community Build suporta Go e importa
   relatórios externos de `go vet`, `golangci-lint` (checkstyle) e `gosec`, além da cobertura do `go

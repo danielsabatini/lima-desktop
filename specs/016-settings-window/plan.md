@@ -24,7 +24,7 @@ selecionada à direita. A única seção é **Troubleshoot**, com o mesmo conte�
 | Principle | Obligation | Before Research | After Design | Evidence |
 |---|---|---|---|---|
 | I — Security by Design | Sem entradas, processos ou dados novos | Conforme | Conforme | Conteúdo do **Troubleshoot** reaproveitado (R4) |
-| II — Simplicity | Sem flexibilidade para requisito hipotético | Desvio aprovado | Desvio aprovado | Lista de seções com um item (R7); Complexity Tracking |
+| II — Simplicity | Sem flexibilidade para requisito hipotético | Não conforme | Não conforme | Lista de seções com um item (R7); exceção aprovada pelo responsável em 2026-12-01 (spec, Clarifications) e registrada no Complexity Tracking. A lista recebeu a seção **Monitoring** na [022](../022-resource-monitoring/spec.md) (FR-012). O rótulo original, fora das categorias da constituição, foi substituído sem mudar a decisão (nota de 2026-12-11, [038](../038-docs-consistency-review/spec.md)) |
 | III — Idiomatic Go | Funções pequenas, nomes em inglês | Conforme | Conforme | `settings_dialog.go` isolado |
 | IV — Native Lima Integration | Sem mudança no contrato com o Lima | Conforme | Conforme | Somente UI |
 | V — Robustness | Sem bloquear a UI; retrato no momento da abertura | Conforme | Conforme | R1 |

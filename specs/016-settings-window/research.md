@@ -73,3 +73,7 @@ responsável nos temas claro e escuro, em 1024 × 768 e 800 × 600.
   sem interfaces nem camadas novas.
 - **Pillar resolution**: Simplicidade (pilar 2) cede à evolução planejada pelo responsável, sem efeito
   sobre Segurança (pilar 1); a estrutura não adiciona entradas, processos nem dados.
+- **Note**: o Constitution Check do [plan.md](plan.md) classifica o Princípio II como "Não
+  conforme", com a exceção aprovada registrada no Complexity Tracking; a constituição admite
+  somente as categorias "Conforme", "N/A" e "Não conforme"
+  (nota de 2026-12-11, [038](../038-docs-consistency-review/spec.md)).
