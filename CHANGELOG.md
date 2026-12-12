@@ -12,7 +12,7 @@ O formato segue [Keep a Changelog 1.1](https://keepachangelog.com/en/1.1.0/), e 
 ### Added
 
 - Instalador `.dmg` para macOS em Apple Silicon, com o aplicativo e um atalho para
-  **Aplicativos**. O DMG e o AppImage do Linux usam a mesma versão. O aplicativo do macOS tem
+  **Applications**. O DMG e o AppImage do Linux usam a mesma versão. O aplicativo do macOS tem
   assinatura *ad-hoc* e não é notarizado.
 - Checksum, assinatura Cosign, SBOM e atestação de proveniência para o DMG, seguindo o padrão do
   AppImage. Gere e valide uma imagem local com `make package-macos-dmg validate-macos-dmg`.
@@ -48,7 +48,7 @@ O formato segue [Keep a Changelog 1.1](https://keepachangelog.com/en/1.1.0/), e 
 - A opção **Graphical display** de **Edit** depende do driver da instância: VNC em instâncias QEMU,
   a janela do Lima em instâncias `vz` e nenhuma em `krunkit`. O comportamento no Linux não muda.
 
-## [0.1.0] - 2026-12-05
+## [0.1.0] - 2026-12-06
 
 ### Added
 
@@ -103,3 +103,8 @@ O formato segue [Keep a Changelog 1.1](https://keepachangelog.com/en/1.1.0/), e 
   com SHA-256, SBOM SPDX, assinatura *keyless* Cosign e atestação de proveniência SLSA, além de
   documentação completa (`README.md`, `CONTRIBUTING.md`, `SECURITY.md`, `docs/user-guide.md`,
   `docs/release.md` e diagramas em `docs/diagrams/`).
+
+[Unreleased]: https://github.com/danielsabatini/lima-desktop/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/danielsabatini/lima-desktop/compare/v0.2.0...v0.3.0
+[0.2.0]: https://github.com/danielsabatini/lima-desktop/compare/v0.1.0...v0.2.0
+[0.1.0]: https://github.com/danielsabatini/lima-desktop/releases/tag/v0.1.0
