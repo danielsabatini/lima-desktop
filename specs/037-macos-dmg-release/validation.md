@@ -112,7 +112,7 @@ evidência já registrada acima.
 
 | Criterion | Status | Evidence |
 |---|---|---|
-| SC-001 (Mac novo chega à janela principal em até 5 minutos, com a liberação do Gatekeeper) | **Pendente** (T007) | A abertura da `v0.3.0` foi confirmada, mas sem o atributo `com.apple.quarantine`: o fluxo do Gatekeeper não foi observado e o tempo não foi medido |
+| SC-001 (Mac novo chega à janela principal em até 5 minutos, com a liberação do Gatekeeper) | Atendido (declaração do responsável, 2026-12-11) | O responsável informou que a checagem do Gatekeeper com o `.dmg` oficial da `v0.3.0` passou, seguindo só a documentação, com a janela principal em até 5 minutos. O atributo `com.apple.quarantine` no arquivo baixado, o caminho gráfico usado e o tempo exato não foram registrados |
 | SC-002 (AppImage e `.dmg` com o mesmo `X.Y.Z`) | Atendido na `v0.3.0` | Release `v0.3.0` com `lima-desktop_0.3.0_linux_amd64.AppImage` e `lima-desktop_0.3.0_darwin_arm64.dmg` ([run `48617974300`](https://github.com/danielsabatini/lima-desktop/actions/runs/48617974300)) |
 | SC-003 (três verificações passam no `.dmg` e falham no adulterado) | Atendido | `shasum -a 256 -c --strict` (equivalente ao `sha256sum --check`), `cosign verify-blob` e `gh attestation verify` aprovados nos arquivos da `v0.3.0` e recusados na cópia adulterada do `.dmg` |
 | SC-004 (falha no macOS resulta em zero arquivos publicados) | Atendido, com ressalva | [Run `48601443594`](https://github.com/danielsabatini/lima-desktop/actions/runs/48601443594): o job do macOS falhou (sem runner `macos-15`) e `publish-release` foi ignorado, com zero arquivos publicados. A falha foi de fila do runner, não de empacotamento; a recusa de publicação com conjunto incompleto também é coberta pelos testes com `gh` simulado (T009) |
@@ -122,6 +122,8 @@ evidência já registrada acima.
 
 ## Pending
 
-- Download do `.dmg` oficial com atributo `com.apple.quarantine` em ambiente sem autorização
-  prévia para confirmar o texto exato da liberação no Gatekeeper (restante de T007 / SC-001). A
-  documentação continua referenciando apenas as orientações oficiais da Apple.
+- Nenhuma pendência de T007. Em 2026-12-11, o responsável informou a conclusão da checagem do
+  Gatekeeper (T007; FR-009; SC-001). Ficam **não registrados**: o resultado de `xattr -p
+  com.apple.quarantine` no download que passou na checagem, o caminho gráfico de liberação e o tempo
+  exato. A abertura anterior da `v0.3.0` no macOS 27.2.1 (sem atributo de quarentena) permanece
+  registrada acima como evidência parcial.
