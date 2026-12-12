@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-10
 
-**Status**: Approved (2026-12-10). Nota de 2026-12-11 ([038](../038-docs-consistency-review/spec.md)): publicada na `v0.3.0`, com pendência rastreável na T007 de [tasks.md](tasks.md) (checagem do Gatekeeper com download em quarentena; SC-001 e FR-009), registrada em [validation.md](validation.md) Pending.
+**Status**: Approved (2026-12-10). Nota de 2026-12-11: publicada na `v0.3.0`; a checagem do Gatekeeper (T007; SC-001 e FR-009) foi concluída por declaração do responsável e registrada em [validation.md](validation.md) Success Criteria.
 
 **Input**: User description: "Publicar o `.dmg` do macOS nas releases do GitHub, junto com o AppImage do Linux e o checksum, com a mesma versão nas duas plataformas." Depois da [036-macos-support](../036-macos-support/spec.md), que gera e valida o `.app` somente de forma local e deixa a publicação para uma especificação própria.
 
