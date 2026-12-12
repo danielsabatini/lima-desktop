@@ -33,6 +33,8 @@
 - As notas de encerramento não substituem as validações que não foram registradas; elas tornam as
   pendências explícitas. Continuam pendentes, entre outras: o SC-001 da `037` (`T007`), o SC-006 da
   `036`, a conferência manual da `025` e o roteiro completo da `032`.
+- Atualização de 2026-12-11: a `T007` da `037` foi concluída depois, por declaração do responsável;
+  o SC-001 passou a Atendido em [037 validation.md](../037-macos-dmg-release/validation.md).
 - A `016` mantém a exceção ao Princípio II aprovada em 2026-12-01; somente o rótulo, fora das
   categorias da constituição, foi substituído por "Não conforme".
 - A criação de CI por push ou pull request fica fora do escopo e não foi iniciada.
