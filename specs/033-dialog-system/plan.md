@@ -37,7 +37,7 @@ os valores iniciais de **New instance** para 1 vCPU, 2 GiB e 10 GiB.
 | IV — Native Lima Integration | Nenhuma mudança na integração com o Lima | Conforme | Conforme | — |
 | V — Operational Robustness & Resilience | Proteção contra empilhamento de overlays, foco e `Esc`/`Enter` preservados | Conforme | Conforme | [research.md](research.md) (R1) |
 | VI — Quality & Testability | Testes antes do código; contraste WCAG AA testado; cobertura >= 80% no código novo; `make verify` no encerramento | Conforme | Conforme | [tasks.md](tasks.md) |
-| VII — UX & Portability | Protótipo HTML interativo (v1.8.0) aprovado em `.workspace/dialog-proposals/proposta-b.html`; `800 × 600` e `1024 × 768` claro/escuro; contraste AA | Conforme | Conforme | [contracts/ui.md](contracts/ui.md) |
+| VII — UX & Portability | Protótipo HTML interativo (v1.8.0), **Proposta B (Flat Editorial)**, aprovado nas Clarifications da [spec.md](spec.md) (fora do controle de versão; nota de 2026-12-11, [038](../038-docs-consistency-review/spec.md)); `800 × 600` e `1024 × 768` claro/escuro; contraste AA | Conforme | Conforme | [contracts/ui.md](contracts/ui.md) |
 | VIII — Spec-Driven Development | Spec `033`, `plan.md`, `research.md`, `contracts/ui.md`, `quickstart.md` e `tasks.md` antes da implementação | Conforme | Conforme | `specs/033-dialog-system/` |
 | IX — Language & Documentation | UI em inglês; artefatos em pt-BR; atualização de `CHANGELOG.md` e criação de `docs/learning/033-dialog-system.md` | Conforme | Conforme | Project Structure |
 

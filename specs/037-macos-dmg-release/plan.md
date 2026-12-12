@@ -57,6 +57,14 @@ localmente; o `.dmg` acrescenta segundos).
 | VIII — Spec-Driven Development | Spec `037` aprovada em 2026-12-10; decisões em `research.md` | Conforme | Conforme | [spec.md](spec.md) |
 | IX — Language & Documentation | Títulos em inglês; conteúdo em pt-BR; documentação não afirma notarização | Conforme | Conforme | FR-010; SC-006 |
 
+> Nota de 2026-12-11 ([038](../038-docs-consistency-review/spec.md)): o Princípio III foi avaliado
+> como `N/A` antes da correção de foco em `internal/ui/disk_dialog.go` e `internal/ui/network_dialog.go`
+> (T022), que alterou código de aplicação. Reavaliado como **Conforme**: a correção é Go idiomático
+> com Fyne, passa o `*keyButton` já existente como `opener`, sem estado global nem dependência nova,
+> e inclui testes de regressão em `internal/ui/disk_test.go` e `internal/ui/network_test.go` (Princípio
+> VI). Evidência: commit `bc00b0b`; `make verify` (SonarQube `PASSED`) e `make check` aprovados após a
+> correção ([validation.md](validation.md) Workflow and Quality Checks).
+
 ## Project Structure
 
 ### Documentation (this feature)
@@ -98,6 +106,13 @@ alvos de empacotamento no `Makefile` e orquestração no `release.yml`. Extrair 
 rascunho, conferência e promoção para um script testável com `gh` simulado. Nenhum pacote Go
 muda fora dos testes.
 
+> Nota de 2026-12-11 ([038](../038-docs-consistency-review/spec.md)): a frase "nenhum pacote Go muda
+> fora dos testes" deixou de valer na implementação. Durante a validação, `internal/ui/disk_dialog.go` e
+> `internal/ui/network_dialog.go` foram corrigidos para devolver o foco ao botão de origem (regressão
+> do NFR-003 da [033](../033-dialog-system/spec.md)), com testes de regressão em
+> `internal/ui/disk_test.go` e `internal/ui/network_test.go` (commit `bc00b0b`, tarefa T022 em
+> [tasks.md](tasks.md)).
+
 ## Validation Order
 
 1. Validar os scripts no macOS, a recusa fora dele e a regressão Linux. Exercitar a montagem do
@@ -117,3 +132,8 @@ muda fora dos testes.
 | Job Linux extra (`sbom-macos`) | O SBOM do binário do macOS precisa de uma ferramenta de terceiros, que não deve rodar no job com permissão de escrita, e o suporte da ação em runner macOS não está documentado | Gerar no `publish-release` — rejeitado (superfície do job privilegiado); no runner macOS — rejeitado (não documentado) |
 
 Nenhuma violação da constituição.
+
+> Nota de 2026-12-11 ([038](../038-docs-consistency-review/spec.md)): as duas linhas acima não
+> registram violações da constituição; são decisões de desenho informativas, com a justificativa em
+> [research.md](research.md) (R8 para o `workflow_dispatch` e R6 para o `sbom-macos`). O cabeçalho
+> `Exception` da tabela é mantido como registro histórico. Nenhuma violação da constituição.

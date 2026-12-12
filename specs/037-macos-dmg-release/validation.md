@@ -105,6 +105,21 @@ depreciação para criar, montar e desmontar, sem impedir o fluxo.
 - Documentação pós-release atualizada em `README.md`, `SECURITY.md`, `docs/release.md` e
   `docs/user-guide.md` sem afirmar assinatura Developer ID ou notarização (T017).
 
+## Success Criteria
+
+Seção acrescentada em 2026-12-11 ([038](../038-docs-consistency-review/spec.md)), somente com a
+evidência já registrada acima.
+
+| Criterion | Status | Evidence |
+|---|---|---|
+| SC-001 (Mac novo chega à janela principal em até 5 minutos, com a liberação do Gatekeeper) | **Pendente** (T007) | A abertura da `v0.3.0` foi confirmada, mas sem o atributo `com.apple.quarantine`: o fluxo do Gatekeeper não foi observado e o tempo não foi medido |
+| SC-002 (AppImage e `.dmg` com o mesmo `X.Y.Z`) | Atendido na `v0.3.0` | Release `v0.3.0` com `lima-desktop_0.3.0_linux_amd64.AppImage` e `lima-desktop_0.3.0_darwin_arm64.dmg` ([run `48617974300`](https://github.com/danielsabatini/lima-desktop/actions/runs/48617974300)) |
+| SC-003 (três verificações passam no `.dmg` e falham no adulterado) | Atendido | `shasum -a 256 -c --strict` (equivalente ao `sha256sum --check`), `cosign verify-blob` e `gh attestation verify` aprovados nos arquivos da `v0.3.0` e recusados na cópia adulterada do `.dmg` |
+| SC-004 (falha no macOS resulta em zero arquivos publicados) | Atendido, com ressalva | [Run `48601443594`](https://github.com/danielsabatini/lima-desktop/actions/runs/48601443594): o job do macOS falhou (sem runner `macos-15`) e `publish-release` foi ignorado, com zero arquivos publicados. A falha foi de fila do runner, não de empacotamento; a recusa de publicação com conjunto incompleto também é coberta pelos testes com `gh` simulado (T009) |
+| SC-005 (nenhum volume montado após a validação) | Atendido | Validadores e testes de `internal/platform` confirmam a desmontagem após sucesso e após falha ([Local Packaging](#local-packaging)) |
+| SC-006 (documentação não afirma assinatura ou notarização da Apple) | Atendido | Documentação pós-release atualizada sem afirmar Developer ID ou notarização (T017) |
+| SC-007 (`make verify` com SonarQube `PASSED` e execução de teste sem release nem tag) | Atendido | `make verify` com SonarQube `PASSED`; *dry-runs* [`48607745440`](https://github.com/danielsabatini/lima-desktop/actions/runs/48607745440) e [`48612561485`](https://github.com/danielsabatini/lima-desktop/actions/runs/48612561485) sem criar tag nem release |
+
 ## Pending
 
 - Download do `.dmg` oficial com atributo `com.apple.quarantine` em ambiente sem autorização

@@ -27,7 +27,7 @@ documentação oficial.
 | Concept | Explanation | Where | Reference |
 |---|---|---|---|
 | Embedding | Um tipo que contém um widget ganha seus métodos e pode trocar o tratamento de teclas | `keyCheck`, `keySelect` | [Effective Go: embedding](https://go.dev/doc/effective_go#embedding) |
-| Variadic parameter | `onClose ...func()` aceita nenhuma ou várias funções sem mudar as chamadas antigas | `showDialog` | [Variadic functions](https://go.dev/ref/spec#Passing_arguments_to_..._parameters) |
+| Variadic parameter | `onClose ...func()` aceita nenhuma ou várias funções sem mudar as chamadas antigas | `showSizedDialog` | [Variadic functions](https://go.dev/ref/spec#Passing_arguments_to_..._parameters) |
 | Stale results | A resposta que chega depois de o diálogo fechar é descartada | `createDialog.load` | [Fyne goroutines](https://docs.fyne.io/architecture/goroutines/) |
 | Integration tests | Um erro no filtro de modelos só apareceu com o `limactl` real: a resposta simulada supunha o formato errado | `create_integration_test.go` | [testing](https://pkg.go.dev/testing) |
 
@@ -47,7 +47,6 @@ documentação oficial.
 |---|---|---|---|
 | Embedded files | `//go:embed` coloca o desenho dentro do programa | `internal/ui/protection.go` | [embed](https://pkg.go.dev/embed) |
 | Themed resource | O ícone assume a cor do tema claro ou escuro | `protectionIcon` | [theme](https://pkg.go.dev/fyne.io/fyne/v2/theme#NewThemedResource) |
-| Responsive layout | Um layout próprio decide entre texto e ícone conforme a largura | `actionsRow` | [Custom layout](https://docs.fyne.io/extend/custom-layout/) |
 
 ## Instance Information
 

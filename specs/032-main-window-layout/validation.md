@@ -49,3 +49,9 @@ e FR-015 não têm confirmação visual registrada na aplicação.
 - Roteiro completo do quickstart na aplicação, incluindo redes `user-v2` reais, o alcance dos
   botões com `Tab` e o arraste do divisor da lista.
 - macOS e Windows: sem execução; a compilação dos pacotes com Fyne não é verificada neles.
+
+> Nota de encerramento de 2026-12-11 ([038](../038-docs-consistency-review/spec.md)): o roteiro completo
+> do quickstart continua sem evidência registrada e permanece pendente. No macOS, os pacotes com Fyne
+> passaram a ser compilados e testados na [036](../036-macos-support/validation.md) (`make test` com
+> `-race` no Mac, `internal/ui` 96,3 %), o que não equivale a executar este quickstart. O Windows
+> continua sem execução.

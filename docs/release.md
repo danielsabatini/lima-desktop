@@ -47,7 +47,7 @@ Convenção oficial de nomes: `lima-desktop_X.Y.Z_OS_ARCH.EXT`.
 | Linux | ARM64 (`linux/arm64`) | AppImage | `lima-desktop_X.Y.Z_linux_arm64.AppImage` | Reservado (aguarda validação própria) |
 | macOS | ARM64 (`darwin/arm64`) | Aplicativo (`.app`) | `lima-desktop_X.Y.Z_darwin_arm64.app` | Base empacotada no `.dmg` (`036`); uso local |
 | macOS | ARM64 (`darwin/arm64`) | DMG | `lima-desktop_X.Y.Z_darwin_arm64.dmg` | Publicado a partir da `v0.3.0` (`037`) |
-| macOS | AMD64 | — | — | Fora do escopo (o macOS 27 só roda em Apple Silicon) |
+| macOS | AMD64 (Intel) | — | — | Fora do escopo (as entregas do macOS cobrem só Apple Silicon; AMD64 não foi validado) |
 | Windows | AMD64 / ARM64 | MSIX (ou alternativa assinada) | `lima-desktop_X.Y.Z_windows_<arch>.msix` | Reservado (aguarda validação própria) |
 
 Conforme o Princípio VII da constituição, artefatos só passam a ser publicados após validação
@@ -86,7 +86,7 @@ open dist/lima-desktop_dev_darwin_arm64.dmg
   Silicon exige para executar código.
 - `scripts/validate-macos-app.sh` confere nome, estrutura, `Info.plist`, arquitetura, ícone, assinatura
   e a saída de `--version`.
-- O `.dmg` tem o volume **Lima Desktop**, com `Lima Desktop.app` e um atalho para **Aplicativos**.
+- O `.dmg` tem o volume **Lima Desktop**, com `Lima Desktop.app` e um atalho para **Applications**.
   O validador monta a imagem somente leitura, reutiliza a validação do `.app` e desmonta o volume.
 - O `.app` não tem Developer ID nem notarização. Ao baixar uma imagem pelo navegador, o Gatekeeper
   pode bloquear a primeira abertura. Consulte a [documentação da Apple](https://support.apple.com/pt-br/102445)
@@ -120,13 +120,14 @@ Visão geral do fluxo de promoção e publicação (fonte em
 flowchart LR
     Dev["dev<br/>(integration)"] --> Verify["Local Gate<br/>make verify + SonarQube PASSED"]
     Verify --> Stg["stg<br/>(staging)"]
-    Stg --> Main["main<br/>(production)"]
+    Stg --> Verify2["Local Gate<br/>make verify + SonarQube PASSED"]
+    Verify2 --> Main["main<br/>(production)"]
     Main -->|explicit tag vX.Y.Z| Gate1["Tag &amp; Branch Gate<br/>SemVer, origin/main, immutable, CHANGELOG"]
     Gate1 --> Linux["Linux AMD64<br/>make check, AppImage, SPDX SBOM"]
     Manual["workflow_dispatch<br/>VERSION=dev"] --> Linux
     Linux --> Mac["macOS arm64<br/>make check, DMG, mounted bundle validation"]
     Mac --> Candidate["Release Candidate<br/>SPDX SBOM for macOS + checksum verification"]
-    Candidate -->|push da tag com sucesso| Supply["Supply Chain<br/>Cosign keyless + SLSA Provenance"]
+    Candidate -->|on tag push| Supply["Supply Chain<br/>Cosign keyless + SLSA Provenance"]
     Supply --> Publish["GitHub Release<br/>Verify eight uploaded draft assets, then publish"]
 ```
 
@@ -148,10 +149,12 @@ Execute exatamente nesta ordem:
    git switch stg && git merge --no-ff -m "chore(repo): promote dev to stg" dev && git push origin stg
    git switch main && git merge --no-ff -m "chore(repo): promote stg to main" stg && git push origin main
    ```
+   Repita `make verify` com SonarQube `PASSED` antes de cada integração, na `stg` e na `main`.
    Nunca pule etapas nem faça commits diretos em `stg` ou `main`.
 4. **Criar e enviar a tag oficial na `main`:**
-   Antes da primeira tag com `.dmg`, confirme um teste manual aprovado do workflow, conforme a
-   [037](../specs/037-macos-dmg-release/quickstart.md).
+   Para testar o pipeline antes da tag sem publicar nada, execute o workflow manualmente
+   (`workflow_dispatch`), que valida e empacota as duas plataformas sem assinatura, atestação nem
+   release, conforme o [roteiro de validação](../specs/037-macos-dmg-release/quickstart.md).
    ```sh
    git tag -a vX.Y.Z -m "Release vX.Y.Z"
    git push origin vX.Y.Z

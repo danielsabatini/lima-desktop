@@ -151,3 +151,26 @@ sobre o `HEAD` `c1de2af` (as mudanças posteriores são só de documentação):
 4. **Declarar o macOS "suportado"** (FR-017): a documentação diz que o macOS roda a partir do código-fonte
    e de um `.app` local; só deve passar a "suportado" depois do primeiro run do pipeline e da publicação
    do `.app`, que exige especificação própria (assinatura e notarização).
+
+## Closure
+
+Seção acrescentada em 2026-12-11 ([038](../038-docs-consistency-review/spec.md)), somente com a
+evidência registrada em outras specs; nada foi executado de novo.
+
+- **Job `validate-macos` no GitHub (Pending 1; parte "Não executado" do SC-005):** encerrado. O
+  [pipeline da `v0.2.0`](https://github.com/danielsabatini/lima-desktop/actions/runs/48583607976)
+  aprovou `make check` no Linux AMD64 e no macOS ARM64, com Lima `2.0.0` e `2.3.0`
+  ([037 validation.md](../037-macos-dmg-release/validation.md) Baseline). O SonarQube não faz parte do
+  `make check` do pipeline; o *quality gate* aprovado é o da execução local registrada acima.
+- **Gates por alteração no código:** não há CI por push desde a remoção do `ci.yml` (commit
+  `22df13e`); os gates em macOS rodam no `release.yml` e com `make verify` local (nota em
+  [spec.md](spec.md) FR-014).
+- **Assinatura e notarização (Pending 4):** a exigência de "assinatura e notarização" para publicar o
+  aplicativo foi superada pela decisão da [037](../037-macos-dmg-release/spec.md) (Clarifications,
+  2026-12-10) de publicar o `.dmg` com assinatura *ad-hoc*, sem Developer ID e sem notarização. O
+  `.dmg` foi publicado na `v0.3.0`, e a documentação foi atualizada para a disponibilidade no macOS na
+  T017 da [037](../037-macos-dmg-release/tasks.md).
+- **Causa da diferença do `revive` (Pending 2):** continua não investigada; o código corrigido passa
+  nas duas plataformas.
+- **SC-006 (fechar o app mantém as VMs no Mac):** continua **Pendente**; não há evidência registrada
+  de verificação com uma VM ligada no Mac.

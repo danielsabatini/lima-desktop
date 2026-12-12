@@ -5,8 +5,9 @@ A segurança é o pilar de maior prioridade do **Lima Desktop** (Princípio I da
 
 ## Supported Versions
 
-Somente a release mais recente publicada na branch `main` (e a branch de integração `dev`) recebe
-correções de segurança:
+Somente a release mais recente publicada a partir da branch `main` recebe correções de segurança.
+As correções seguem o fluxo de promoção `dev` → `stg` → `main` e chegam ao usuário na release
+seguinte:
 
 | Version | Supported |
 |---|---|

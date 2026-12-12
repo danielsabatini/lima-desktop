@@ -7,6 +7,9 @@ no código e documentação oficial.
 | Concept | Explanation | Where | Reference |
 |---|---|---|---|
 | Whole-disk filtering via `/sys/block` | `/proc/diskstats` mistura discos e partições; cruzar com `/sys/block` (excluindo virtuais/empilhados) evita contabilizar I/O duas vezes | `internal/lima/guest_metrics.go` | [Linux `iostats.rst`](https://docs.kernel.org/admin-guide/iostats.html) |
-| Bounded circular history with gaps | `HistorySeries` mantém timestamps reais com teto `MaxHistoryPoints` e janela de retenção configurável, preservando lacunas `Valid: false` sem interpolar | `internal/inventory/monitoring_history.go` | [`slices.Clone`](https://pkg.go.dev/slices#Clone) |
-| Custom `canvas` chart widget | `timeSeriesChart` implementa `widget.BaseWidget` usando apenas `canvas.Rectangle`, `canvas.Line` e `canvas.Text`, evitando dependências externas e seguindo o tema | `internal/ui/chart_widget.go` | [Fyne Extending Widgets](https://docs.fyne.io/extend/custom-widget/) |
-| Accessible clickable caption | `metricTrigger` implementa `fyne.Tappable`, `fyne.Focusable` e `desktop.Hoverable` para responder a clique, `Enter`, `Space` e `Esc` | `internal/ui/chart_trigger.go` | [`fyne.Focusable`](https://pkg.go.dev/fyne.io/fyne/v2#Focusable) |
+
+O histórico em memória com lacunas, o widget de gráfico desenhado com `canvas` e a legenda
+clicável que abria os gráficos foram retirados em entregas posteriores, nas funcionalidades
+[027-host-io-activity](../../specs/027-host-io-activity/spec.md) e
+[030-monitoring-cleanup](../../specs/030-monitoring-cleanup/spec.md); o código atual não tem
+equivalente.

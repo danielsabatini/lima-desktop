@@ -38,3 +38,11 @@ esse arquivo na cópia, conforme o [roteiro](quickstart.md). Esses comportamento
 verificados separadamente no experimento descrito acima.
 
 Com essa ressalva registrada, o responsável pediu a integração da funcionalidade na `dev`.
+
+## Traceability
+
+Ligação de requisitos e critérios sem rastreamento às tarefas e evidências existentes (nota de 2026-12-11, [038](../038-docs-consistency-review/spec.md)).
+
+| Item | Evidence |
+|---|---|
+| [SC-003](spec.md) (mensagem de falha lista tudo o que foi criado) | [tasks.md](tasks.md) T001 (falhas, spec FR-007); **Automated Checks** acima (testes do cliente que verificam a orientação de recuperação quando uma cópia de disco ou o clone falha) |

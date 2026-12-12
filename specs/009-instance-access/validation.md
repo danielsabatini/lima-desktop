@@ -23,3 +23,15 @@ sem vulnerabilidades e quality gate do SonarQube **PASSED**.
 O responsável validou o layout em 3 colunas (valores em 12 pt) e os detalhes de acesso na janela
 real via `go run ./cmd/lima-desktop`, aprovando a funcionalidade e a integração na `dev`. A
 confirmação não detalhou individualmente cada item do [`quickstart.md`](quickstart.md).
+
+## Success Criteria
+
+> Rastreamento acrescentado em 2026-12-11 ([038](../038-docs-consistency-review/spec.md)): cada
+> critério da [spec.md](spec.md) aponta somente para a evidência já registrada neste arquivo ou em
+> [tasks.md](tasks.md). Nenhuma verificação nova foi executada.
+
+| Criterion | Evidence |
+|---|---|
+| SC-001 | Automated Evidence: `TestIntegrationAccess` aprovado no Lima 2.0.0 e 2.3.0 (tarefas T004 e T008); o registro não detalha os estados `Stopped` e `Running` no teste de integração, cobertos na UI por `TestAccessDetailsStoppedAndRunning` |
+| SC-002 | Automated Evidence: `TestSSHCommand` rejeita valores inseguros e `TestCLIDialogIncludesCopyableSSHCommand` (tarefas T002 e T005) |
+| SC-003 | Automated Evidence: `TestAccessDetailsFitSmallestWindow`, `TestDetailsFitWithTheActivity` e capturas em 800 × 600 e 1024 × 768; Quality Gates: `make verify` aprovado (tarefas T005 e T008) |

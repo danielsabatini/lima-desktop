@@ -37,7 +37,7 @@ e imagens.
 | IV — Native Lima Integration (NON-NEGOTIABLE) | Só `limactl` (`template yq`, `create --set`); modelo oficial preservado; a cópia do ISO é do Lima; comando equivalente reproduzível | Conforme | Conforme | R1, R2, R7 |
 | V — Operational Robustness & Resilience | Inspeção assíncrona com prazo de 5 s e resultado obsoleto descartado; revalidação antes de executar; nenhuma criação sem arquivo válido | Conforme | Conforme | R3 |
 | VI — Quality & Testability | Testes de contrato com saídas reais de `template yq`; integração 2.0.0/2.3.0; testes antes da implementação; `make verify` | Conforme | Conforme | quickstart.md |
-| VII — UX & Portability | Protótipo aprovado (2026-12-01); cabe em 800 × 600 e 1024 × 768; inspeção em `platform` | Conforme | Conforme | `.workspace/spec-014/` |
+| VII — UX & Portability | Protótipo aprovado (2026-12-01); cabe em 800 × 600 e 1024 × 768; inspeção em `platform` | Conforme | Conforme | Protótipo aprovado em 2026-12-01 (fora do controle de versão), aprovação registrada em [checklists/requirements.md](checklists/requirements.md); caminho local retirado (nota de 2026-12-11, [038](../038-docs-consistency-review/spec.md)) |
 | VIII — Spec-Driven Development | Spec aprovada → plano → tarefas → implementação → validação | Conforme | Conforme | Fluxo completo |
 | IX — Language & Documentation | Títulos em inglês, conteúdo em pt-BR; `README.md`, `CHANGELOG.md`, `docs/architecture.md`, nota de aprendizado | Conforme | Conforme | Tarefas de documentação |
 

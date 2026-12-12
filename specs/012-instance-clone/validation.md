@@ -58,3 +58,23 @@ O responsável validou em 2026-12-01 na janela real, clonando uma instância Alp
 e reiniciando a cópia, e a considerou funcionando. A inspeção somente leitura da cópia confirmou o
 marcador da redefinição, chave de host ED25519 diferente da fixada na origem, as três chaves de host
 iguais antes e depois do reinício e nenhum aviso no log do Lima.
+
+## Success Criteria
+
+> Rastreamento acrescentado em 2026-12-11 ([038](../038-docs-consistency-review/spec.md)): cada
+> critério da [spec.md](spec.md) aponta somente para a evidência já registrada neste arquivo ou em
+> [tasks.md](tasks.md). Nenhuma verificação nova foi executada.
+
+| Criterion | Evidence |
+|---|---|
+| SC-001 | Automated Evidence: `TestIntegrationClone` no Lima 2.0.0 e 2.3.0 e confirmação de origem e cópia em `internal/inventory/cloning_test.go` (tarefas T005, T013 e T015) |
+| SC-002 | Automated Evidence: `TestClientCloneRefusesUnsafeInput`, `internal/inventory/cloning_test.go` (disponibilidade e revalidação) e bloqueios em `internal/ui/clone_test.go` (tarefas T005 e T009) |
+| SC-003 | Sem evidência registrada da contagem de interações; a Manual Validation (tarefa T016) registra só a aprovação do responsável |
+| SC-004 | Automated Evidence: `internal/ui/clone_test.go` e capturas em 800 × 600 e 1024 × 768; Quality Gates: `make verify` aprovado (tarefa T015); protótipo nos temas claro e escuro aprovado (tarefa T001). Sem evidência registrada da implementação no tema escuro |
+| SC-005 | Revision: Identity Reset, Real Guests: cópia redefinida inicia, com identidade nova e origem inalterada, em Debian 13, Alpine 3.24 e Fedora 45 (2.3.0) e Debian 13 (2.0.0) (tarefa T023). Ver a nota abaixo |
+
+> Limite do SC-005 (nota de 2026-12-11, [038](../038-docs-consistency-review/spec.md)): o Alpine
+> 3.24 não tem `machine-id`, e nele só as chaves de host foram comparadas. A cópia de cópia só foi
+> validada no Debian 13 (2.3.0); nos demais convidados está registrada como "Não testado". No
+> Debian 13 (2.0.0), as chaves de host mudam a cada boot, também na origem. O critério não foi
+> alterado.
