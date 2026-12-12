@@ -88,6 +88,12 @@ Quem contribui com o projeto em um Mac executa todos os quality gates do projeto
 2. **Given** os testes de integração, **When** executados no Mac, **Then** usam binários oficiais do Lima para macOS verificados por checksum, em diretório isolado, sem tocar no `~/.lima` do usuário.
 3. **Given** uma alteração no código, **When** o pipeline automatizado roda, **Then** os gates também executam em macOS.
 
+> Nota de 2026-12-11 ([038](../038-docs-consistency-review/spec.md)): o projeto não tem pipeline
+> disparado por alteração no código; o `.github/workflows/ci.yml` foi removido no commit `22df13e`
+> (2026-11-30). O único workflow é o `.github/workflows/release.yml`, disparado por tag `v*` ou por
+> `workflow_dispatch`, cujo job `validate-macos` executa os gates em macOS. Fora dele, os gates em macOS
+> rodam com `make verify` local em um Mac. Este cenário vale nesse escopo.
+
 ---
 
 ### User Story 5 - Get Lima Desktop for macOS (Priority: P3)
@@ -133,6 +139,7 @@ O usuário obtém o Lima Desktop para macOS como aplicativo do Mac, com ícone e
 - **FR-012**: Log, canal de instância única e preferências MUST usar os diretórios do usuário no macOS e MUST NOT gravar em `~/.lima`.
 - **FR-013**: Os atalhos de teclado MUST usar `Command` no macOS, e a ajuda (**Help → Keyboard shortcuts**) e o `docs/user-guide.md` MUST mostrar a tecla correta para cada plataforma.
 - **FR-014**: Todos os quality gates do projeto MUST executar e ser aprovados em macOS, localmente e no pipeline automatizado.
+  - Nota de 2026-12-11 ([038](../038-docs-consistency-review/spec.md)): "pipeline automatizado" é o `.github/workflows/release.yml` (tag `v*` ou `workflow_dispatch`, job `validate-macos`); não há CI por push desde a remoção do `ci.yml` no commit `22df13e`. Localmente, os gates em macOS rodam com `make verify`.
 - **FR-015**: Os testes de integração MUST executar em macOS contra a versão mínima e a mais recente validada do Lima, com binários oficiais verificados por checksum e diretório do Lima isolado.
 - **FR-016**: O projeto MUST gerar localmente, sem credenciais, um aplicativo macOS com nome, ícone e metadados de versão do Lima Desktop; o pipeline de release MUST NOT publicar artefatos macOS nesta entrega.
 - **FR-017**: A documentação (`README.md`, `CONTRIBUTING.md`, `docs/user-guide.md`, `docs/release.md`, `docs/architecture.md` e `SECURITY.md`) MUST refletir o suporte ao macOS e suas limitações conhecidas, e MUST NOT declarar o macOS suportado antes de FR-014 e FR-015 serem atendidos.

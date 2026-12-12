@@ -42,3 +42,11 @@ Validação em 2026-12-06, Linux AMD64.
   emissor OIDC do GitHub).
 - Abertura gráfica do `.AppImage` em sessão desktop com **Shell** e **Console** reais (validada a
   extração/execução CLI sem FUSE e a estrutura do `AppDir`).
+
+> Nota de encerramento de 2026-12-11 ([038](../038-docs-consistency-review/spec.md)): o workflow
+> `.github/workflows/release.yml` foi executado no GitHub Actions para a tag `v0.1.0` (run
+> `47661181654`, commit `e54500e`), com `golangci-lint` `0 issues`, e a `v0.1.0` foi publicada pelo
+> pipeline, conforme a [036](../036-macos-support/validation.md) (T006). Não há registro, nesta spec ou
+> na `036`, da verificação dos assets da `v0.1.0` com `sha256sum`, `cosign verify-blob` e
+> `gh attestation verify`. A abertura gráfica do `.AppImage` em sessão desktop continua sem evidência
+> registrada.

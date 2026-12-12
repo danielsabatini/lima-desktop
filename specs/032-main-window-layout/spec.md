@@ -155,6 +155,8 @@ vezes na **Activity** vazia.
   continuar visíveis.
 - **FR-002**: A contagem acima da lista MUST ser `<N> instances | <R> running | <S> stopped`, com o
   mesmo separador das linhas das instâncias e com `running` em verde.
+  - Nota de 2026-12-11 ([038](../038-docs-consistency-review/spec.md)): substitui o FR-008 da
+    [028](../028-instance-list-usage/spec.md), que usava o separador `·`.
 - **FR-003**: O painel de detalhes MUST mostrar um 4º cartão, **Connected network**, ao lado de
   **Allocated CPUs**, **Allocated memory** e **Allocated disk**.
 - **FR-004**: O valor de **Connected network** MUST ser o nome da rede da conexão do Lima (`eth0`):

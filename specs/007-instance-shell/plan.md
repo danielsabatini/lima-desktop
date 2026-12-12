@@ -32,6 +32,25 @@ solicitação de abertura na **Activity**.
 | VIII — Spec Kit | Conforme: escopo do terminal externo aceito | Conforme: contratos e tarefas antecedem a implementação |
 | IX — Documentação | Conforme: documentação em pt-BR, títulos em inglês | Conforme: atualizar documentação e nota de aprendizado na entrega |
 
+### Retroactive Record
+
+> Registro retroativo (nota de 2026-12-11, [038](../038-docs-consistency-review/spec.md)): a
+> tabela acima, mantida como registrada, não tem as colunas Obligation e Evidence e deixou VI e
+> VII pendentes. A tabela abaixo completa a classificação com a evidência registrada em
+> [validation.md](validation.md) e [tasks.md](tasks.md) após a entrega.
+
+| Principle | Obligation | Status | Evidence |
+|---|---|---|---|
+| I | Entradas validadas; sem shell; menor privilégio | Conforme | R1, R2; `TestShellRequest` (argumentos separados) em validation.md |
+| II | Simplicidade; sem dependências | Conforme | Terminal do host, sem biblioteca nova (Technical Context) |
+| III | Go idiomático | Conforme | Limites entre composição, argumentos, lançamento e UI (tabela acima); `make verify` aprovado |
+| IV | Lima como fonte da verdade | Conforme | `TestTrackerShell` (revalidação do estado) e `TestIntegrationShellDoesNotStart` em validation.md |
+| V | Estado observado distinto do solicitado; concorrência | Conforme | `TestTrackerShell`; `TestIntegrationShellInteractive` mantém a VM ligada após `exit` |
+| VI | Testes e quality gates | Conforme | validation.md, Quality Gates: `make verify` aprovado, integração em Lima 2.0.0 e 2.3.0, SonarQube aprovado |
+| VII | Multiplataforma; identidade própria | Conforme | validation.md: capturas em 800 × 600 e 1024 × 768 e validação manual pelo responsável; `make verify` inclui `go vet` com `GOOS=darwin` e `GOOS=windows`; convidados Windows sem validação registrada |
+| VIII | Spec-Driven Development | Conforme | Spec, contratos e tarefas antecedem a implementação |
+| IX | Idioma e documentação | Conforme | Títulos em inglês e conteúdo em pt-BR; a tarefa T012 de `tasks.md` atualizou `README.md`, `CHANGELOG.md`, `docs/architecture.md` e `docs/learning/007-instance-shell.md` |
+
 ## Project Structure
 
 | Path | Responsibility |

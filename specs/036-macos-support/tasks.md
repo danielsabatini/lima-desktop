@@ -56,6 +56,7 @@ description: "Task list for macOS Support (036)"
 ### Implementation for User Story 1
 
 - [X] T011 [US1] Implementar a busca nos diretórios oficiais em `internal/platform/locate_darwin.go` (com equivalente vazio para os demais sistemas) e usá-la em `internal/lima/locate.go` (FR-003; data-model.md `limactl` Search Path)
+  - Nota de 2026-12-11 ([038](../038-docs-consistency-review/spec.md)): `internal/platform/locate_darwin.go` nunca existiu; a busca está em `internal/platform/lima_dirs_darwin.go` (`LimaInstallDirs`), com o equivalente vazio em `internal/platform/lima_dirs_other.go`.
 - [X] T012 [US1] Implementar o ajuste de `PATH` dos processos do Lima em `internal/lima/runner.go` (research R3)
 - [X] T013 [P] [US1] Implementar `HostMemory` e `FreeSpace` no macOS em `internal/platform/resources_darwin.go` com `hw.memsize` e `Statfs`, restringindo `internal/platform/resources_other.go` aos demais sistemas (FR-004)
 - [X] T014 [P] [US1] Implementar pré-requisitos e orientação de instalação do macOS em `internal/environment/discovery.go` e `internal/environment/guidance.go`, sem exigir QEMU (FR-002, FR-006)
@@ -84,6 +85,7 @@ description: "Task list for macOS Support (036)"
 
 - [X] T022 [US2] Implementar as regras de **Console** e **Display** por driver em `internal/inventory/availability.go`, mantendo os textos do Linux (FR-007, FR-008, FR-018)
 - [X] T023 [US2] Implementar a criação, leitura, validação e execução da requisição do Terminal em `internal/platform/terminal_request.go` e a abertura pelo Terminal em `internal/platform/terminal_darwin.go`, restringindo `terminalCommand` de `internal/platform/terminal.go` por plataforma (FR-005; research R5)
+  - Nota de 2026-12-11 ([038](../038-docs-consistency-review/spec.md)): `internal/platform/terminal_darwin.go` nunca existiu; a abertura pelo Terminal (`terminalOpenCommand`, `/usr/bin/open -a Terminal`) está em `internal/platform/terminal_request.go` (build tag `unix`), com `internal/platform/terminal_request_other.go` para os demais sistemas.
 - [X] T024 [US2] Tratar a flag interna `--terminal-request` antes do lock de instância única em `cmd/lima-desktop/main.go` ([contracts/macos.md](contracts/macos.md))
 - [X] T025 [US2] Aceitar `video.display` `vz` em `internal/lima/edit.go` (FR-007; research R7)
 - [X] T026 [US2] Mostrar a opção de tela conforme o driver e os novos motivos em `internal/ui/edit_dialog.go` e `internal/ui/actions.go` ([contracts/ui.md](contracts/ui.md))

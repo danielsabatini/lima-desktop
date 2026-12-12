@@ -31,7 +31,7 @@ desligamentos que não pediu, mostra as etapas do desligamento e permite desliga
 | VI | Testes e quality gates | Conforme | Testes antes da implementação; `make verify` |
 | VII | Multiplataforma; identidade própria | Conforme | Sem código de plataforma |
 | VIII | Spec-Driven Development | Conforme | Spec aprovada |
-| IX | Idioma e documentação | Conforme | |
+| IX | Idioma e documentação | Conforme | Títulos em inglês e conteúdo em pt-BR nos artefatos; a tarefa T014 de `tasks.md` atualizou `README.md`, `CHANGELOG.md` e `docs/learning/005-long-operations.md` (evidência preenchida em 2026-12-11, [038](../038-docs-consistency-review/spec.md)) |
 
 Revisado após o desenho: sem violações.
 

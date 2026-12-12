@@ -6,6 +6,8 @@
 
 **Status**: Approved (2026-12-03)
 
+**Supersession** *(não normativa; nota de 2026-12-11, [038](../038-docs-consistency-review/spec.md))*: Parcialmente substituída por [026](../026-monitoring-cards/spec.md) (FR-004: **Network total** e demais campos removidos da aba **Monitoring**), [027](../027-host-io-activity/spec.md) (FR-006: gráficos sob demanda do FR-011 e do FR-012 e edição da retenção do FR-013 e do FR-014 desta spec; FR-010: aba **Monitoring**) e [030](../030-monitoring-cleanup/spec.md) (FR-001: histórico do FR-007 ao FR-015; FR-002: CPU por vCPU; FR-003: totais de rede). Arquivos como `internal/ui/chart_*.go` e `internal/inventory/monitoring_history.go` foram removidos nos commits `53a0097` (`027`) e `49a46e8` (`030`).
+
 **Input**: Segunda fatia (de 3) da funcionalidade Resource Monitoring do Lima Desktop: adicionar taxas de atividade de armazenamento (leitura/escrita em IEC bytes/s) e de rede (RX/TX em bits/s e volumes acumulados em IEC bytes) na aba **Monitoring**, manter histórico temporal limitado em memória (sem persistência), abrir gráficos temporais em diálogo separado ao clicar (ou acionar por teclado) nas métricas da VM (incluindo detalhamento por vCPU) e do Host, e expandir **Settings → Monitoring** com configuração persistida de intervalo de coleta e janela de retenção do histórico.
 
 ## Clarifications

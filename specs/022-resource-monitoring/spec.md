@@ -6,6 +6,8 @@
 
 **Status**: Approved (2026-12-03)
 
+**Supersession** *(não normativa; nota de 2026-12-11, [038](../038-docs-consistency-review/spec.md))*: Parcialmente substituída por [026](../026-monitoring-cards/spec.md) (FR-004: campos da aba **Monitoring**), [027](../027-host-io-activity/spec.md) (FR-010: aba **Monitoring**; FR-011: resumo de instâncias em **Resources**), [029](../029-global-monitoring-toggle/spec.md) (FR-001: remove os controles rápidos do FR-014 desta spec, que a `026`, a `027` e a `028` mantiveram) e [030](../030-monitoring-cleanup/spec.md) (FR-002: load average, swap e kernel; FR-004: **Host disk used**). Arquivos do monitoramento como `internal/ui/chart_*.go` e `internal/inventory/monitoring_history.go` foram removidos nos commits `53a0097` (`027`) e `49a46e8` (`030`).
+
 **Input**: Primeira fatia (de 3) da funcionalidade Resource Monitoring do Lima Desktop: visão textual do consumo de recursos do sistema operacional hospedeiro (Host) e consolidação dos recursos configurados nas instâncias em um diálogo modal acessível pela barra superior (**Resources**), visão textual do uso atual de recursos da instância Linux selecionada e do espaço efetivamente ocupado no disco do host na nova aba **Monitoring** do painel de detalhes, e seção **Monitoring** em **Settings** com habilitação independente para Host e Instâncias (ambos desabilitados por padrão), sincronizada com controles rápidos nas respectivas visões.
 
 ## Clarifications
@@ -154,7 +156,7 @@ O usuário gerencia de forma centralizada a habilitação do monitoramento do ho
 
 #### Configuration, Controls and Persistence
 
-- **FR-012**: O diálogo **Settings** ([016](../016-settings-window/spec.md)) MUST incluir a nova seção **Monitoring** na lista de seções, preservando **Troubleshoot** como a primeira seção selecionada ao abrir **Settings**.
+- **FR-012**: O diálogo **Settings** ([016](../016-settings-window/spec.md)) MUST incluir a nova seção **Monitoring** na lista de seções, preservando **Troubleshoot** como a primeira seção selecionada ao abrir **Settings**. Este requisito substitui o FR-003 e o FR-009 da [016-settings-window](../016-settings-window/spec.md), mantendo `016` inalterada como registro histórico (nota de 2026-12-11, [038](../038-docs-consistency-review/spec.md)).
 - **FR-013**: A seção **Monitoring** em **Settings** MUST oferecer dois controles independentes:
   - **Host monitoring** (desabilitado por padrão);
   - **Instance monitoring** (desabilitado por padrão).

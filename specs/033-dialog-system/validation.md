@@ -25,6 +25,17 @@ Executado sobre o conjunto final das mudanças: `make verify` aprovado (`exit 0`
 | FR-011: selos suaves tingidos (**Proposta 2**) na **Activity** | `TestDialogSurfaceContrast`, `TestStartingStaysAVerb`, `TestSlowOperationIsAWarningWithDetails`, `TestErrorAndWarningIconsDiffer`, `steps_test.go` | Aprovado |
 | FR-012: estado sem seleção unificado em **Instances**, **Disks** e **Networks** (`instanceIcon`) | `TestWindowShowsTheInventory`, `TestDisk*`, `TestNetwork*` e inspeção visual | Aprovado |
 | NFR-001, SC-002: contraste WCAG AA (`>= 4,5:1`) das novas superfícies nos temas claro e escuro | `TestDialogSurfaceContrast`, `TestThemeContrast` | Aprovado |
+| NFR-002, SC-003: encaixe em `800 × 600` e `1024 × 768`, claro e escuro (linha acrescentada em 2026-12-11) | `TestSettingsFitsWindowSizesAndThemes` (**Settings** nos dois tamanhos e temas), `TestDeleteConfirmationsFitWithoutVerticalScroll`, `TestLogPathWrapsWithoutHorizontalScrolling` | Parcial: sem evidência registrada de teste ou captura para cada diálogo migrado nos dois tamanhos e temas |
+| NFR-003: `Tab`, `Shift+Tab`, `Esc`, `Enter` e retorno de foco (linha acrescentada em 2026-12-11) | `TestSettingsCloseAndTabNavigationReturnFocus`, `TestSettingsHeaderCloseReturnsFocus`, `TestHelpDialogContentAndFocus` | Parcial: regressão em **Disks** e **Networks**, corrigida na `037` (ver nota abaixo) |
+| NFR-004: modal isolado em `internal/ui`, sem dependência nova (linha acrescentada em 2026-12-11) | `internal/ui/modal.go`; `go.mod` sem alteração desde o commit `0cac222` (2026-11-30), anterior a esta entrega | Aprovado |
+
+> Nota de 2026-12-11 ([038](../038-docs-consistency-review/spec.md)): as três últimas linhas foram
+> acrescentadas somente com evidência existente no repositório; não houve nova execução. O retorno de
+> foco do NFR-003 tinha regressão em `internal/ui/disk_dialog.go` e `internal/ui/network_dialog.go`:
+> os diálogos de confirmação e de **CLI commands** recebiam `&d.*.Button` em vez do `*keyButton` como
+> `opener`, e o foco não voltava ao botão de origem. A correção, com testes de regressão em
+> `internal/ui/disk_test.go` e `internal/ui/network_test.go`, foi feita na
+> [037](../037-macos-dmg-release/tasks.md) (T022, commit `bc00b0b`).
 
 ## Review by the Maintainer
 

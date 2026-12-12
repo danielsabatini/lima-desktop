@@ -30,3 +30,8 @@ novo **92,2%**, duplicação **0,30%**, **0** apontamentos abertos).
 ## Manual Validation
 
 Pendente: conferência pelo responsável na janela real usando o [roteiro](quickstart.md).
+
+> Nota de encerramento de 2026-12-11 ([038](../038-docs-consistency-review/spec.md)): não há evidência
+> registrada da conferência na janela real; a pendência continua aberta. O comportamento automatizado
+> continua coberto pelos testes listados em [Automated Checks](#automated-checks), inclusive o encaixe
+> em `800 × 600` e `1024 × 768` nos temas claro e escuro.

@@ -44,3 +44,11 @@ quatro pontos de refatoração (dois textos repetidos, a rotina que pergunta aos
 O responsável validou em 2026-12-01 na janela real, via `go run ./cmd/lima-desktop`, todos os
 cenários do [`quickstart.md`](quickstart.md) com a instância `debian-13-gui`, e aprovou a
 funcionalidade.
+
+## Traceability
+
+Ligação de requisitos e critérios sem rastreamento às tarefas e evidências existentes (nota de 2026-12-11, [038](../038-docs-consistency-review/spec.md)).
+
+| Item | Evidence |
+|---|---|
+| [FR-010](spec.md) (comportamentos anteriores e redação de caminhos pessoais preservados) | Evidência indireta: suíte de regressão do `make verify` aprovada (**Quality Gates** acima; [tasks.md](tasks.md) T013) e validação manual do [quickstart.md](quickstart.md) aprovada ([tasks.md](tasks.md) T014). Teste específico da redação de caminhos pessoais nesta entrega: sem evidência registrada |
